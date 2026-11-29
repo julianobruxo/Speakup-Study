@@ -10,11 +10,28 @@ import {
 import { recordGameRoundEngagement } from "../services/progress/engagement";
 import "../styles/activities.css";
 
-interface MemoryCard {
+export interface MemoryCard {
   uid: string;
   pairId: string;
   side: "en" | "pt";
   item: BookVocabularyItem;
+}
+
+export interface MemoryRoundDeal {
+  cards: MemoryCard[];
+  nextUsedIds: Set<string>;
+  remainingUnusedCount: number;
+  cycled: boolean;
+}
+
+interface RoundState {
+  setId: string | undefined;
+  cards: MemoryCard[];
+  usedIds: Set<string>;
+  remainingUnusedCount: number;
+  cycled: boolean;
+  roundNumber: number;
+  cycleNumber: number;
 }
 
 const PAIRS_PER_ROUND = 6;
@@ -30,11 +47,9 @@ function shuffleCards<T>(source: readonly T[]): T[] {
   return result;
 }
 
-function buildDeck(items: readonly BookVocabularyItem[]): MemoryCard[] {
-  const chosen = shuffleCards(items).slice(
-    0,
-    Math.min(PAIRS_PER_ROUND, items.length),
-  );
+function buildDeckFromItems(
+  chosen: readonly BookVocabularyItem[],
+): MemoryCard[] {
   const cards: MemoryCard[] = chosen.flatMap((item) => [
     { uid: `${item.id}:en`, pairId: item.id, side: "en", item },
     { uid: `${item.id}:pt`, pairId: item.id, side: "pt", item },
@@ -42,13 +57,105 @@ function buildDeck(items: readonly BookVocabularyItem[]): MemoryCard[] {
   return shuffleCards(cards);
 }
 
+export function dealNextRound(
+  items: readonly BookVocabularyItem[],
+  usedIds: ReadonlySet<string>,
+  pairsPerRound: number = PAIRS_PER_ROUND,
+): MemoryRoundDeal {
+  const targetPairs = Math.min(Math.max(0, pairsPerRound), items.length);
+  if (targetPairs === 0) {
+    return {
+      cards: [],
+      nextUsedIds: new Set<string>(),
+      remainingUnusedCount: 0,
+      cycled: false,
+    };
+  }
+
+  const validItemIds = new Set(items.map((item) => item.id));
+  const sanitizedUsedIds = new Set<string>();
+  usedIds.forEach((id) => {
+    if (validItemIds.has(id)) {
+      sanitizedUsedIds.add(id);
+    }
+  });
+
+  const unused = items.filter((item) => !sanitizedUsedIds.has(item.id));
+
+  let chosen: BookVocabularyItem[];
+  let nextUsedIds: Set<string>;
+  let cycled: boolean;
+
+  if (unused.length >= targetPairs) {
+    chosen = shuffleCards(unused).slice(0, targetPairs);
+    nextUsedIds = new Set(sanitizedUsedIds);
+    chosen.forEach((item) => nextUsedIds.add(item.id));
+    cycled = false;
+  } else if (unused.length > 0) {
+    const remainingIdSet = new Set(unused.map((item) => item.id));
+    const backfillCandidates = items.filter(
+      (item) => !remainingIdSet.has(item.id),
+    );
+    const backfill = shuffleCards(backfillCandidates).slice(
+      0,
+      targetPairs - unused.length,
+    );
+    chosen = [...unused, ...backfill];
+    nextUsedIds = new Set(chosen.map((item) => item.id));
+    cycled = true;
+  } else {
+    chosen = shuffleCards(items).slice(0, targetPairs);
+    nextUsedIds = new Set(chosen.map((item) => item.id));
+    cycled = true;
+  }
+
+  const remainingUnusedCount = items.filter(
+    (item) => !nextUsedIds.has(item.id),
+  ).length;
+
+  return {
+    cards: buildDeckFromItems(chosen),
+    nextUsedIds,
+    remainingUnusedCount,
+    cycled,
+  };
+}
+
+function createInitialRoundState(
+  setId: string | undefined,
+  items: readonly BookVocabularyItem[] | undefined,
+): RoundState {
+  if (!items || items.length === 0) {
+    return {
+      setId,
+      cards: [],
+      usedIds: new Set<string>(),
+      remainingUnusedCount: 0,
+      cycled: false,
+      roundNumber: 1,
+      cycleNumber: 1,
+    };
+  }
+
+  const initialDeal = dealNextRound(items, new Set<string>(), PAIRS_PER_ROUND);
+  return {
+    setId,
+    cards: initialDeal.cards,
+    usedIds: initialDeal.nextUsedIds,
+    remainingUnusedCount: initialDeal.remainingUnusedCount,
+    cycled: initialDeal.cycled,
+    roundNumber: 1,
+    cycleNumber: 1,
+  };
+}
+
 export default function BookVocabularyMemoryPage() {
   const navigate = useNavigate();
   const { setId } = useParams();
   const vocabSet = getIntroVocabularySet(setId);
 
-  const [cards, setCards] = useState<MemoryCard[]>(() =>
-    vocabSet ? buildDeck(vocabSet.items) : [],
+  const [round, setRound] = useState<RoundState>(() =>
+    createInitialRoundState(vocabSet?.id, vocabSet?.items),
   );
   const [openIndices, setOpenIndices] = useState<number[]>([]);
   const [matchedIds, setMatchedIds] = useState<string[]>([]);
@@ -60,6 +167,7 @@ export default function BookVocabularyMemoryPage() {
     kind: "match" | "mismatch";
   } | null>(null);
 
+  const activeSetIdRef = useRef<string | undefined>(vocabSet?.id);
   const lockedRef = useRef(false);
   const mismatchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sessionIdRef = useRef(crypto.randomUUID());
@@ -72,31 +180,58 @@ export default function BookVocabularyMemoryPage() {
     }
   }, []);
 
-  const resetRound = useCallback(
-    (items: readonly BookVocabularyItem[]) => {
-      clearPendingTimer();
-      lockedRef.current = false;
-      completionRecordedRef.current = false;
-      sessionIdRef.current = crypto.randomUUID();
-      setLocked(false);
-      setOpenIndices([]);
-      setMatchedIds([]);
-      setMoves(0);
-      setCombo(0);
-      setFeedbackFx(null);
-      setCards(buildDeck(items));
+  const resetBoardControls = useCallback(() => {
+    clearPendingTimer();
+    lockedRef.current = false;
+    completionRecordedRef.current = false;
+    sessionIdRef.current = crypto.randomUUID();
+    setLocked(false);
+    setOpenIndices([]);
+    setMatchedIds([]);
+    setMoves(0);
+    setCombo(0);
+    setFeedbackFx(null);
+  }, [clearPendingTimer]);
+
+  const startNextRound = useCallback(
+    (targetSetId: string, items: readonly BookVocabularyItem[]) => {
+      resetBoardControls();
+      setRound((prev) => {
+        const isSameSet = prev.setId === targetSetId;
+        const baseUsedIds = isSameSet ? prev.usedIds : new Set<string>();
+        const nextDeal = dealNextRound(items, baseUsedIds, PAIRS_PER_ROUND);
+        return {
+          setId: targetSetId,
+          cards: nextDeal.cards,
+          usedIds: nextDeal.nextUsedIds,
+          remainingUnusedCount: nextDeal.remainingUnusedCount,
+          cycled: nextDeal.cycled,
+          roundNumber: isSameSet ? prev.roundNumber + 1 : 1,
+          cycleNumber: isSameSet
+            ? nextDeal.cycled
+              ? prev.cycleNumber + 1
+              : prev.cycleNumber
+            : 1,
+        };
+      });
     },
-    [clearPendingTimer],
+    [resetBoardControls],
   );
 
   useEffect(() => {
-    if (vocabSet) {
-      resetRound(vocabSet.items);
+    if (activeSetIdRef.current === vocabSet?.id) {
+      return;
     }
+    activeSetIdRef.current = vocabSet?.id;
+    resetBoardControls();
+    setRound(createInitialRoundState(vocabSet?.id, vocabSet?.items));
+  }, [resetBoardControls, vocabSet]);
+
+  useEffect(() => {
     return () => {
       clearPendingTimer();
     };
-  }, [clearPendingTimer, resetRound, vocabSet]);
+  }, [clearPendingTimer]);
 
   if (!vocabSet) {
     return (
@@ -121,10 +256,36 @@ export default function BookVocabularyMemoryPage() {
     );
   }
 
+  const isSetSynced = round.setId === vocabSet.id;
+  const cards = isSetSynced ? round.cards : [];
+  const totalItems = vocabSet.items.length;
+  const seenInCycle = isSetSynced ? round.usedIds.size : 0;
+  const remainingUnusedCount = isSetSynced
+    ? round.remainingUnusedCount
+    : totalItems;
+  const roundNumber = isSetSynced ? round.roundNumber : 1;
+  const cycleNumber = isSetSynced ? round.cycleNumber : 1;
+  const cycled = isSetSynced ? round.cycled : false;
+
   const totalPairs = Math.floor(cards.length / 2);
   const done = totalPairs > 0 && matchedIds.length === totalPairs;
   const progress =
     totalPairs > 0 ? Math.round((matchedIds.length / totalPairs) * 100) : 0;
+
+  const remainingWordsLabel =
+    remainingUnusedCount === 1
+      ? "palavra nova restante"
+      : "palavras novas restantes";
+  const nextRoundLabel =
+    remainingUnusedCount > 0
+      ? "Nova rodada (palavras novas)"
+      : "Novo ciclo (novas palavras)";
+  const completionSummary =
+    remainingUnusedCount === 0
+      ? `Todas as ${totalItems} palavras deste grupo já apareceram! Comece um novo ciclo ou escolha outro grupo.`
+      : cycled
+        ? `Você completou todas as ${totalItems} palavras deste grupo! Novo ciclo iniciado: ${remainingUnusedCount} ${remainingWordsLabel} neste grupo.`
+        : `${remainingUnusedCount} ${remainingWordsLabel} neste grupo (${seenInCycle}/${totalItems} vistas).`;
 
   function handleCardClick(index: number) {
     if (lockedRef.current || done) return;
@@ -214,7 +375,15 @@ export default function BookVocabularyMemoryPage() {
       <div className="memory-body">
         <div className="memory-stats">
           <span>
-            <strong>{vocabSet.title}</strong> · Combine {totalPairs} pares
+            <strong>{vocabSet.title}</strong> · Rodada {roundNumber}
+            {cycleNumber > 1 ? ` (Ciclo ${cycleNumber})` : ""}
+          </span>
+          <span className="memory-stats__progress">
+            Vistas:{" "}
+            <strong>
+              {seenInCycle}/{totalItems}
+            </strong>{" "}
+            · Restantes: <strong>{remainingUnusedCount}</strong>
           </span>
           {combo >= 2 && (
             <span className="combo-pill" aria-live="polite">
@@ -232,18 +401,21 @@ export default function BookVocabularyMemoryPage() {
               <AppIcon name="check" size={30} />
             </span>
             <span className="activity-completion__kicker">
-              Rodada concluída · +{ROUND_XP} XP
+              Rodada {roundNumber} concluída · +{ROUND_XP} XP
             </span>
-            <h3>Todos os pares encontrados em {moves} tentativas!</h3>
-            <p>Continue treinando para fixar o vocabulário em inglês.</p>
+            <h3>
+              Todos os pares encontrados em {moves}{" "}
+              {moves === 1 ? "tentativa" : "tentativas"}!
+            </h3>
+            <p className="memory-completion__meta">{completionSummary}</p>
             <div className="activity-completion__actions">
               <button
                 className="btn-3d-primary"
-                onClick={() => resetRound(vocabSet.items)}
+                onClick={() => startNextRound(vocabSet.id, vocabSet.items)}
                 type="button"
               >
                 <AppIcon name="refresh" size={18} />
-                <span>Jogar novamente</span>
+                <span>{nextRoundLabel}</span>
               </button>
               <button
                 className="btn-pill-outline"
@@ -251,8 +423,30 @@ export default function BookVocabularyMemoryPage() {
                 type="button"
               >
                 <AppIcon name="book" size={18} />
-                <span>Outros conjuntos</span>
+                <span>Escolher outro grupo</span>
               </button>
+              <div className="memory-completion__game-row">
+                <button
+                  className="btn-soft"
+                  onClick={() =>
+                    navigate(`/livro/intro/vocabulario/${vocabSet.id}/flashcards`)
+                  }
+                  type="button"
+                >
+                  <AppIcon name="sparkles" size={16} />
+                  <span>Flashcards</span>
+                </button>
+                <button
+                  className="btn-soft"
+                  onClick={() =>
+                    navigate(`/livro/intro/vocabulario/${vocabSet.id}/quiz`)
+                  }
+                  type="button"
+                >
+                  <AppIcon name="game" size={16} />
+                  <span>Quiz Rápido</span>
+                </button>
+              </div>
             </div>
           </section>
         )}
@@ -276,7 +470,7 @@ export default function BookVocabularyMemoryPage() {
                   isMatched ? " is-matched" : ""
                 }${isMismatching ? " is-mismatching" : ""}`}
                 disabled={isMatched || locked || openIndices.includes(index)}
-                key={card.uid}
+                key={`${vocabSet.id}:${roundNumber}:${card.uid}`}
                 onClick={() => handleCardClick(index)}
                 type="button"
               >

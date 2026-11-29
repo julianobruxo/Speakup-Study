@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import AppIcon from "../components/AppIcon";
 import { AppShell } from "../components/AppShell";
@@ -14,11 +14,26 @@ import {
 import "../styles/activities.css";
 
 const MAX_QUESTIONS = 8;
+const QUESTION_TIME_MS = 3000;
+const FEEDBACK_DELAY_MS = 1000;
+const TIMER_TICK_MS = 50;
 
 interface QuizQuestion {
   item: BookVocabularyItem;
   options: string[];
 }
+
+type QuizFeedback =
+  | {
+      kind: "wrong";
+      itemId: string;
+      selectedOption: string;
+    }
+  | {
+      kind: "timeout";
+      itemId: string;
+      selectedOption: null;
+    };
 
 function shuffleArray<T>(list: readonly T[]): T[] {
   const copy = [...list];
@@ -34,12 +49,12 @@ function buildQuizQuestions(items: readonly BookVocabularyItem[]): QuizQuestion[
   return selected.map((item) => {
     const distractors = shuffleArray(
       items
-        .filter((candidate) => candidate.id !== item.id && candidate.pt !== item.pt)
-        .map((candidate) => candidate.pt),
+        .filter((candidate) => candidate.id !== item.id && candidate.en !== item.en)
+        .map((candidate) => candidate.en),
     )
-      .filter((pt, idx, arr) => arr.indexOf(pt) === idx)
+      .filter((en, idx, arr) => arr.indexOf(en) === idx)
       .slice(0, 3);
-    const options = shuffleArray([item.pt, ...distractors]);
+    const options = shuffleArray([item.en, ...distractors]);
     return { item, options };
   });
 }
@@ -56,8 +71,10 @@ export default function BookVocabularyQuizPage() {
     [vocabSet, roundSeed],
   );
 
+  const [syncedSetId, setSyncedSetId] = useState(setId);
   const [index, setIndex] = useState(0);
-  const [selectedOption, setSelectedOption] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<QuizFeedback | null>(null);
+  const [remainingMs, setRemainingMs] = useState(QUESTION_TIME_MS);
   const [correctCount, setCorrectCount] = useState(0);
   const [streak, setStreak] = useState(0);
   const [bestStreak, setBestStreak] = useState(0);
@@ -67,24 +84,198 @@ export default function BookVocabularyQuizPage() {
   const sessionIdRef = useRef(crypto.randomUUID());
   const engagementQueueRef = useRef<Promise<void>>(Promise.resolve());
   const completedRef = useRef(false);
+  const answeredRef = useRef(false);
+  const correctCountRef = useRef(0);
+  const streakRef = useRef(0);
+  const bestStreakRef = useRef(0);
+  const xpFloatSeqRef = useRef(0);
+  const prevSetIdRef = useRef(setId);
 
-  const current = questions[index];
-  const answered = selectedOption !== null;
-  const isCorrect = answered && current !== undefined && selectedOption === current.item.pt;
+  const countdownIntervalRef = useRef<number | null>(null);
+  const questionTimeoutRef = useRef<number | null>(null);
+  const advanceTimeoutRef = useRef<number | null>(null);
 
-  useEffect(() => {
+  const clearQuestionTimers = useCallback(() => {
+    if (countdownIntervalRef.current !== null) {
+      window.clearInterval(countdownIntervalRef.current);
+      countdownIntervalRef.current = null;
+    }
+    if (questionTimeoutRef.current !== null) {
+      window.clearTimeout(questionTimeoutRef.current);
+      questionTimeoutRef.current = null;
+    }
+  }, []);
+
+  const clearAllTimers = useCallback(() => {
+    clearQuestionTimers();
+    if (advanceTimeoutRef.current !== null) {
+      window.clearTimeout(advanceTimeoutRef.current);
+      advanceTimeoutRef.current = null;
+    }
+  }, [clearQuestionTimers]);
+
+  const finishSession = useCallback(
+    (totalQuestions: number, finalCorrectCount: number, finalBestStreak: number) => {
+      clearAllTimers();
+      setFeedback(null);
+      setFinished(true);
+      if (!completedRef.current && totalQuestions > 0) {
+        completedRef.current = true;
+        const percentage = Math.round((finalCorrectCount / totalQuestions) * 100);
+        const sid = sessionIdRef.current;
+        void engagementQueueRef.current
+          .then(() => recordGrammarSessionEngagement(sid, percentage, finalBestStreak))
+          .catch(() => undefined);
+      }
+    },
+    [clearAllTimers],
+  );
+
+  const advanceFromQuestion = useCallback(
+    (
+      questionIndex: number,
+      totalQuestions: number,
+      nextCorrectCount: number,
+      nextBestStreak: number,
+    ) => {
+      if (questionIndex >= totalQuestions - 1) {
+        finishSession(totalQuestions, nextCorrectCount, nextBestStreak);
+        return;
+      }
+      setFeedback(null);
+      setRemainingMs(QUESTION_TIME_MS);
+      setIndex(questionIndex + 1);
+    },
+    [finishSession],
+  );
+
+  const resetRoundState = useCallback(() => {
+    clearAllTimers();
+    sessionIdRef.current = crypto.randomUUID();
+    engagementQueueRef.current = Promise.resolve();
+    completedRef.current = false;
+    answeredRef.current = false;
+    correctCountRef.current = 0;
+    streakRef.current = 0;
+    bestStreakRef.current = 0;
     setIndex(0);
-    setSelectedOption(null);
+    setFeedback(null);
+    setRemainingMs(QUESTION_TIME_MS);
     setCorrectCount(0);
     setStreak(0);
     setBestStreak(0);
     setFinished(false);
     setXpFloat(null);
-    sessionIdRef.current = crypto.randomUUID();
-    completedRef.current = false;
-  }, [setId, roundSeed]);
+  }, [clearAllTimers]);
 
-  if (!vocabSet || questions.length === 0) {
+  useEffect(() => {
+    if (prevSetIdRef.current === setId) return;
+    prevSetIdRef.current = setId;
+    setSyncedSetId(setId);
+    resetRoundState();
+  }, [setId, resetRoundState]);
+
+  useEffect(() => {
+    return () => {
+      clearAllTimers();
+    };
+  }, [clearAllTimers]);
+
+  const isSetSynced = syncedSetId === setId;
+  const effectiveIndex = isSetSynced ? index : 0;
+  const effectiveFinished = isSetSynced ? finished : false;
+  const effectiveRemainingMs = isSetSynced ? remainingMs : QUESTION_TIME_MS;
+  const effectiveStreak = isSetSynced ? streak : 0;
+  const effectiveCorrectCount = isSetSynced ? correctCount : 0;
+  const effectiveBestStreak = isSetSynced ? bestStreak : 0;
+  const effectiveXpFloat = isSetSynced ? xpFloat : null;
+
+  const total = questions.length;
+  const current = questions[effectiveIndex];
+  const activeFeedback =
+    isSetSynced && feedback && current && feedback.itemId === current.item.id
+      ? feedback
+      : null;
+
+  useEffect(() => {
+    if (!vocabSet || !isSetSynced || effectiveFinished || !current) {
+      clearQuestionTimers();
+      return;
+    }
+
+    clearQuestionTimers();
+    answeredRef.current = false;
+    setRemainingMs(QUESTION_TIME_MS);
+
+    const questionSessionId = sessionIdRef.current;
+    const questionIndex = effectiveIndex;
+    const questionItem = current.item;
+    const deadline = Date.now() + QUESTION_TIME_MS;
+
+    const triggerTimeout = () => {
+      if (answeredRef.current || sessionIdRef.current !== questionSessionId) {
+        return;
+      }
+      answeredRef.current = true;
+      clearQuestionTimers();
+      setRemainingMs(0);
+
+      const nextCorrectCount = correctCountRef.current;
+      const nextBestStreak = bestStreakRef.current;
+      streakRef.current = 0;
+      setStreak(0);
+      setXpFloat(null);
+      setFeedback({
+        kind: "timeout",
+        itemId: questionItem.id,
+        selectedOption: null,
+      });
+
+      const eventId = `book-vocab-quiz:${questionSessionId}:${questionItem.id}`;
+      engagementQueueRef.current = engagementQueueRef.current
+        .then(() => recordGrammarAnswerEngagement(eventId, false))
+        .then(() => undefined)
+        .catch(() => undefined);
+
+      if (advanceTimeoutRef.current !== null) {
+        window.clearTimeout(advanceTimeoutRef.current);
+      }
+      advanceTimeoutRef.current = window.setTimeout(() => {
+        advanceTimeoutRef.current = null;
+        if (sessionIdRef.current !== questionSessionId) return;
+        advanceFromQuestion(questionIndex, total, nextCorrectCount, nextBestStreak);
+      }, FEEDBACK_DELAY_MS);
+    };
+
+    countdownIntervalRef.current = window.setInterval(() => {
+      const left = Math.max(0, deadline - Date.now());
+      setRemainingMs(left);
+      if (left <= 0) {
+        triggerTimeout();
+      }
+    }, TIMER_TICK_MS);
+
+    questionTimeoutRef.current = window.setTimeout(() => {
+      triggerTimeout();
+    }, QUESTION_TIME_MS);
+
+    return () => {
+      clearQuestionTimers();
+    };
+  }, [
+    vocabSet,
+    setId,
+    isSetSynced,
+    roundSeed,
+    effectiveIndex,
+    effectiveFinished,
+    current,
+    total,
+    clearQuestionTimers,
+    advanceFromQuestion,
+  ]);
+
+  if (!vocabSet || total === 0) {
     return (
       <AppShell className="quiz-session-page" hideNavigation>
         <div className="quiz-body">
@@ -106,50 +297,75 @@ export default function BookVocabularyQuizPage() {
     );
   }
 
-  const total = questions.length;
-  const progressPercent = finished
+  const isLocked = activeFeedback !== null;
+  const progressPercent = effectiveFinished
     ? 100
-    : Math.round(((index + (answered ? 1 : 0)) / total) * 100);
+    : Math.round(((effectiveIndex + (isLocked ? 1 : 0)) / total) * 100);
+  const timerPercent = Math.max(
+    0,
+    Math.min(100, (effectiveRemainingMs / QUESTION_TIME_MS) * 100),
+  );
+  const timerLabel = `${(effectiveRemainingMs / 1000).toFixed(1)}s`;
+  const isUrgent = !isLocked && effectiveRemainingMs <= 1000;
+  const hasVisualAsset = Boolean(current?.item.clipartUrl || current?.item.imageUrl);
 
   function handleSelect(option: string) {
-    if (answered || !current) return;
-    const right = option === current.item.pt;
-    const nextStreak = right ? streak + 1 : 0;
+    if (answeredRef.current || !isSetSynced || effectiveFinished || !current) return;
 
-    setSelectedOption(option);
-    if (right) {
-      setCorrectCount((prev) => prev + 1);
-    }
+    answeredRef.current = true;
+    clearQuestionTimers();
+
+    const questionSessionId = sessionIdRef.current;
+    const questionIndex = effectiveIndex;
+    const questionItem = current.item;
+    const right = option === questionItem.en;
+
+    const nextCorrectCount = right
+      ? correctCountRef.current + 1
+      : correctCountRef.current;
+    const nextStreak = right ? streakRef.current + 1 : 0;
+    const nextBestStreak = Math.max(bestStreakRef.current, nextStreak);
+
+    correctCountRef.current = nextCorrectCount;
+    streakRef.current = nextStreak;
+    bestStreakRef.current = nextBestStreak;
+
+    setCorrectCount(nextCorrectCount);
     setStreak(nextStreak);
-    setBestStreak((prev) => Math.max(prev, nextStreak));
-    setXpFloat({ key: Date.now(), label: right ? "+10 XP" : "+2 XP" });
+    setBestStreak(nextBestStreak);
 
-    const eventId = `book-vocab-quiz:${sessionIdRef.current}:${current.item.id}`;
+    const eventId = `book-vocab-quiz:${questionSessionId}:${questionItem.id}`;
     engagementQueueRef.current = engagementQueueRef.current
       .then(() => recordGrammarAnswerEngagement(eventId, right))
       .then(() => undefined)
       .catch(() => undefined);
-  }
 
-  function handleNext() {
-    if (index >= total - 1) {
-      setFinished(true);
-      if (!completedRef.current) {
-        completedRef.current = true;
-        const percentage = Math.round((correctCount / total) * 100);
-        const sid = sessionIdRef.current;
-        const finalBestStreak = bestStreak;
-        void engagementQueueRef.current
-          .then(() => recordGrammarSessionEngagement(sid, percentage, finalBestStreak))
-          .catch(() => undefined);
-      }
+    if (right) {
+      xpFloatSeqRef.current += 1;
+      setXpFloat({ key: xpFloatSeqRef.current, label: "+10 XP" });
+      advanceFromQuestion(questionIndex, total, nextCorrectCount, nextBestStreak);
       return;
     }
-    setIndex((prev) => prev + 1);
-    setSelectedOption(null);
+
+    setXpFloat(null);
+    setFeedback({
+      kind: "wrong",
+      itemId: questionItem.id,
+      selectedOption: option,
+    });
+
+    if (advanceTimeoutRef.current !== null) {
+      window.clearTimeout(advanceTimeoutRef.current);
+    }
+    advanceTimeoutRef.current = window.setTimeout(() => {
+      advanceTimeoutRef.current = null;
+      if (sessionIdRef.current !== questionSessionId) return;
+      advanceFromQuestion(questionIndex, total, nextCorrectCount, nextBestStreak);
+    }, FEEDBACK_DELAY_MS);
   }
 
   function handleRestart() {
+    resetRoundState();
     setRoundSeed((prev) => prev + 1);
   }
 
@@ -169,7 +385,7 @@ export default function BookVocabularyQuizPage() {
           aria-label="Progresso do quiz"
           aria-valuemax={total}
           aria-valuemin={1}
-          aria-valuenow={Math.min(index + 1, total)}
+          aria-valuenow={Math.min(effectiveIndex + 1, total)}
           className="fc-topbar__progress"
           role="progressbar"
         >
@@ -180,12 +396,12 @@ export default function BookVocabularyQuizPage() {
         </div>
 
         <span className="fc-counter-pill">
-          {finished ? `${total}/${total}` : `${index + 1}/${total}`}
+          {effectiveFinished ? `${total}/${total}` : `${effectiveIndex + 1}/${total}`}
         </span>
       </header>
 
       <div className="quiz-body">
-        {finished ? (
+        {effectiveFinished ? (
           <section className="activity-completion" role="status">
             <span className="activity-completion__icon" aria-hidden="true">
               <AppIcon name="trophy" size={30} />
@@ -193,12 +409,12 @@ export default function BookVocabularyQuizPage() {
             <span className="activity-completion__kicker">Quiz concluído</span>
             <h2>{vocabSet.title}</h2>
             <p>
-              Você acertou <strong>{correctCount}</strong> de <strong>{total}</strong>{" "}
-              ({Math.round((correctCount / total) * 100)}%).
+              Você acertou <strong>{effectiveCorrectCount}</strong> de <strong>{total}</strong>{" "}
+              ({Math.round((effectiveCorrectCount / total) * 100)}%).
             </p>
-            {bestStreak >= 2 && (
+            {effectiveBestStreak >= 2 && (
               <span className="combo-pill">
-                Melhor sequência: {bestStreak} seguidas!
+                Melhor sequência: {effectiveBestStreak} seguidas!
               </span>
             )}
             <div className="activity-completion__actions">
@@ -242,41 +458,91 @@ export default function BookVocabularyQuizPage() {
             <section className="quiz-card">
               <div className="quiz-card__top">
                 <span className="pill-tag pill-tag--blue">Quiz Rápido</span>
-                {streak >= 2 && (
-                  <span className="combo-pill" aria-live="polite">
-                    {streak} seguidas!
+                <div className="quiz-card__meta">
+                  {effectiveStreak >= 2 && (
+                    <span
+                      aria-label={`Sequência de ${effectiveStreak} acertos`}
+                      aria-live="polite"
+                      className="combo-pill"
+                    >
+                      {effectiveStreak}x
+                    </span>
+                  )}
+                  <span
+                    aria-label={`Tempo restante: ${timerLabel}`}
+                    className={`quiz-timer-pill${isUrgent ? " is-urgent" : ""}${
+                      isLocked ? " is-paused" : ""
+                    }`}
+                  >
+                    <AppIcon name="clock" size={14} strokeWidth={2} />
+                    <span>{timerLabel}</span>
                   </span>
-                )}
+                </div>
               </div>
 
-              {xpFloat && answered && (
-                <span className="fc-xp-float" key={xpFloat.key} aria-live="polite">
-                  {xpFloat.label}
+              <div
+                aria-label="Tempo restante"
+                aria-valuemax={QUESTION_TIME_MS}
+                aria-valuemin={0}
+                aria-valuenow={effectiveRemainingMs}
+                className="quiz-timer-bar"
+                role="progressbar"
+              >
+                <span
+                  className={`quiz-timer-bar__fill${isUrgent ? " is-urgent" : ""}`}
+                  key={`${setId}-${roundSeed}-${effectiveIndex}`}
+                  style={{ width: `${timerPercent}%` }}
+                />
+              </div>
+
+              {effectiveXpFloat && !isLocked && (
+                <span
+                  aria-hidden="true"
+                  className="fc-xp-float quiz-xp-float"
+                  key={effectiveXpFloat.key}
+                >
+                  {effectiveXpFloat.label}
                 </span>
               )}
 
               <div className="quiz-visual-wrap">
-                <BookVisual item={current.item} size={104} />
-                <h2 className="fc-word">{current.item.en}</h2>
-                <span className="fc-pos">Escolha a tradução em português</span>
+                {hasVisualAsset ? (
+                  <BookVisual decorative item={current.item} size={120} />
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className="quiz-emoji-fallback"
+                  >
+                    {current.item.emoji}
+                  </span>
+                )}
               </div>
 
-              <div className="quiz-options" role="group" aria-label="Opções de resposta">
+              <div
+                aria-label="Opções em inglês"
+                className="quiz-options"
+                role="group"
+              >
                 {current.options.map((option) => {
-                  const isOptionCorrect = answered && option === current.item.pt;
+                  const isOptionCorrect =
+                    isLocked && option === current.item.en;
                   const isOptionWrong =
-                    answered && option === selectedOption && option !== current.item.pt;
+                    activeFeedback?.kind === "wrong" &&
+                    option === activeFeedback.selectedOption &&
+                    option !== current.item.en;
                   const stateClass = isOptionCorrect
                     ? "correct"
                     : isOptionWrong
                       ? "wrong"
-                      : answered
+                      : isLocked
                         ? "dimmed"
                         : "";
                   return (
                     <button
-                      className={`quiz-option ${stateClass}`}
-                      disabled={answered}
+                      className={
+                        stateClass ? `quiz-option ${stateClass}` : "quiz-option"
+                      }
+                      disabled={isLocked}
                       key={option}
                       onClick={() => handleSelect(option)}
                       type="button"
@@ -289,30 +555,25 @@ export default function BookVocabularyQuizPage() {
                 })}
               </div>
 
-              {answered && (
-                <div className="quiz-footer">
-                  <div
-                    aria-live="polite"
-                    className={`status-banner ${
-                      isCorrect ? "status-banner--success" : "status-banner--error"
-                    }`}
-                  >
-                    <AppIcon name={isCorrect ? "check" : "close"} size={18} />
+              <div
+                aria-live="assertive"
+                className="quiz-feedback-slot"
+                role="status"
+              >
+                {activeFeedback && (
+                  <div className="status-banner status-banner--error quiz-feedback-reveal">
+                    <AppIcon
+                      name={activeFeedback.kind === "timeout" ? "clock" : "close"}
+                      size={18}
+                    />
                     <span>
-                      {isCorrect
-                        ? `Correto! ${current.item.en} = ${current.item.pt}.`
-                        : `Resposta correta: ${current.item.pt}.`}
+                      {activeFeedback.kind === "timeout"
+                        ? `Tempo esgotado! ${current.item.en} = ${current.item.pt}`
+                        : `${current.item.en} = ${current.item.pt}`}
                     </span>
                   </div>
-                  <button
-                    className="btn-3d-primary"
-                    onClick={handleNext}
-                    type="button"
-                  >
-                    {index === total - 1 ? "Concluir quiz" : "Próxima"}
-                  </button>
-                </div>
-              )}
+                )}
+              </div>
             </section>
           )
         )}

@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Ground shadow -->
+  <ellipse cx="58" cy="106" rx="44" ry="5" fill="#DCE4EE"/>
+  <!-- Ribbed red-coral bottle screw cap -->
+  <rect x="33" y="14" width="26" height="12" rx="3.5" fill="#FF6E54" stroke="#2D3A42" stroke-width="3.2" stroke-linejoin="round"/>
+  <line x1="40" y1="16" x2="40" y2="24" stroke="#2D3A42" stroke-width="2" stroke-linecap="round"/>
+  <line x1="46" y1="16" x2="46" y2="24" stroke="#2D3A42" stroke-width="2" stroke-linecap="round"/>
+  <line x1="52" y1="16" x2="52" y2="24" stroke="#2D3A42" stroke-width="2" stroke-linecap="round"/>
+  <!-- Bottle neck -->
+  <rect x="37" y="26" width="18" height="10" fill="#F0B167" stroke="#2D3A42" stroke-width="3"/>
+  <!-- Amber glass syrup bottle body -->
+  <path d="M24 46C24 39 30 35 37 35H55C62 35 68 39 68 46V96C68 100.4 64.4 104 60 104H32C27.6 104 24 100.4 24 96V46Z" fill="#E99B48" stroke="#2D3A42" stroke-width="3.4" stroke-linejoin="round"/>
+  <!-- Right bottle glass cel-shading -->
+  <path d="M58 37C63 38 66 42 66 47V95C66 99 63 102 59 102H56V37H58Z" fill="#CE7F2F" opacity="0.6"/>
+  <!-- Left glass shine -->
+  <line x1="31" y1="45" x2="31" y2="54" stroke="#FFE2B8" stroke-width="3.2" stroke-linecap="round"/>
+  <!-- Crisp white medical label (zero English text) -->
+  <rect x="28" y="54" width="36" height="36" rx="4" fill="#FFFFFF" stroke="#2D3A42" stroke-width="2.8"/>
+  <!-- Red medical cross on label -->
+  <path d="M46 61V75M39 68H53" stroke="#FF6E54" stroke-width="4.4" stroke-linecap="round"/>
+  <!-- Subtle syrup wave line at bottom of label -->
+  <path d="M34 83C38 80.5 42 85.5 46 83C50 80.5 54 85.5 58 83" stroke="#7AD2F0" stroke-width="2.8" stroke-linecap="round"/>
+  <!-- Glossy falling golden syrup droplet above spoon -->
+  <path d="M80 54C80 54 74 62 74 66.5C74 69.8 76.7 72.5 80 72.5C83.3 72.5 86 69.8 86 66.5C86 62 80 54 80 54Z" fill="#E99B48" stroke="#2D3A42" stroke-width="2.8" stroke-linejoin="round"/>
+  <circle cx="78" cy="66" r="1.6" fill="#FFE2B8"/>
+  <!-- Spoon handle (wider dark outline first, silver fill on top) -->
+  <path d="M92 89L108 86" stroke="#2D3A42" stroke-width="10.5" stroke-linecap="round"/>
+  <path d="M92 89L108 86" stroke="#DCE4EE" stroke-width="5" stroke-linecap="round"/>
+  <!-- Spoon bowl -->
+  <path d="M62 86H96C95 96.5 87.5 103 79 103C70.5 103 63 96.5 62 86Z" fill="#DCE4EE" stroke="#2D3A42" stroke-width="3.2" stroke-linejoin="round"/>
+  <!-- Amber syrup pooling in spoon -->
+  <ellipse cx="79" cy="86" rx="15" ry="5.5" fill="#E99B48" stroke="#2D3A42" stroke-width="2.8"/>
+  <path d="M71 85C74 83.5 78 83.2 82 83.8" stroke="#FFE2B8" stroke-width="2.2" stroke-linecap="round"/>
+</svg>

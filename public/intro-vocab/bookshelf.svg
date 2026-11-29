@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Ground shadow -->
+  <ellipse cx="60" cy="108" rx="40" ry="4.5" fill="#DCE4EE"/>
+  <!-- Outer wooden bookcase frame -->
+  <rect x="20" y="12" width="80" height="94" rx="6" fill="#B57F5C" stroke="#2D3A42" stroke-width="3.4" stroke-linejoin="round"/>
+  <!-- Top cornice accent -->
+  <rect x="17" y="10" width="86" height="8" rx="3.5" fill="#C98C56" stroke="#2D3A42" stroke-width="3" stroke-linejoin="round"/>
+  <!-- 3 warm cream interior shelf bays -->
+  <rect x="27" y="23" width="66" height="22" rx="2" fill="#FFF7EB" stroke="#2D3A42" stroke-width="2.6"/>
+  <rect x="27" y="51" width="66" height="22" rx="2" fill="#FFF7EB" stroke="#2D3A42" stroke-width="2.6"/>
+  <rect x="27" y="79" width="66" height="21" rx="2" fill="#FFF7EB" stroke="#2D3A42" stroke-width="2.6"/>
+  <!-- Shelf 1 books (zero text) -->
+  <rect x="30" y="27" width="9" height="18" rx="1.5" fill="#F68B9C" stroke="#2D3A42" stroke-width="2.2"/>
+  <line x1="32" y1="32" x2="37" y2="32" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+  <rect x="39" y="29" width="9" height="16" rx="1.5" fill="#6CA1FF" stroke="#2D3A42" stroke-width="2.2"/>
+  <rect x="48" y="26" width="10" height="19" rx="1.5" fill="#65C68E" stroke="#2D3A42" stroke-width="2.2"/>
+  <line x1="50.5" y1="31" x2="55.5" y2="31" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+  <!-- Slightly leaning book -->
+  <g transform="rotate(-14 66 36)">
+    <rect x="61" y="28" width="9" height="17" rx="1.5" fill="#FBAC5B" stroke="#2D3A42" stroke-width="2.2"/>
+  </g>
+  <!-- Cute tiny potted plant on Shelf 1 right -->
+  <path d="M80 39H90L88.5 45H81.5L80 39Z" fill="#FF8B6A" stroke="#2D3A42" stroke-width="2"/>
+  <path d="M85 39C82 35 81 31 85 30C89 31 88 35 85 39Z" fill="#65C68E" stroke="#2D3A42" stroke-width="2" stroke-linejoin="round"/>
+  <!-- Shelf 2 books -->
+  <rect x="31" y="55" width="10" height="18" rx="1.5" fill="#BE8BEA" stroke="#2D3A42" stroke-width="2.2"/>
+  <rect x="41" y="57" width="9" height="16" rx="1.5" fill="#F9CA54" stroke="#2D3A42" stroke-width="2.2"/>
+  <rect x="50" y="54" width="10" height="19" rx="1.5" fill="#50C0D8" stroke="#2D3A42" stroke-width="2.2"/>
+  <line x1="52.5" y1="59" x2="57.5" y2="59" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+  <rect x="60" y="56" width="9" height="17" rx="1.5" fill="#FF8B6A" stroke="#2D3A42" stroke-width="2.2"/>
+  <rect x="69" y="55" width="10" height="18" rx="1.5" fill="#6CA1FF" stroke="#2D3A42" stroke-width="2.2"/>
+  <rect x="79" y="58" width="9" height="15" rx="1.5" fill="#65C68E" stroke="#2D3A42" stroke-width="2.2"/>
+  <!-- Shelf 3 books (horizontal stack + upright) -->
+  <rect x="31" y="93" width="24" height="7" rx="1.5" fill="#6CA1FF" stroke="#2D3A42" stroke-width="2.2"/>
+  <rect x="33" y="86" width="20" height="7" rx="1.5" fill="#F68B9C" stroke="#2D3A42" stroke-width="2.2"/>
+  <rect x="62" y="83" width="9" height="17" rx="1.5" fill="#FBAC5B" stroke="#2D3A42" stroke-width="2.2"/>
+  <rect x="71" y="82" width="10" height="18" rx="1.5" fill="#BE8BEA" stroke="#2D3A42" stroke-width="2.2"/>
+  <rect x="81" y="84" width="9" height="16" rx="1.5" fill="#50C0D8" stroke="#2D3A42" stroke-width="2.2"/>
+</svg>

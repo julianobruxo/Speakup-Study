@@ -132,7 +132,7 @@ export default function BookIntroPage({
           id: "quiz",
           icon: <AppIcon name="sparkles" size={20} />,
           title: "Quiz Rápido",
-          description: "Veja a imagem e a palavra em inglês e marque a tradução certa.",
+          description: "Veja a imagem e escolha a palavra em inglês antes do tempo acabar.",
           onSelect: () => {
             const id = pickerTarget.setId;
             setPickerTarget(null);

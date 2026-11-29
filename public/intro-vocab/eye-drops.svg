@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Tilted plastic squeeze eye-dropper bottle (upper-left) -->
+  <g transform="rotate(-32 45 28)">
+    <!-- Bottle body -->
+    <rect x="27" y="6" width="32" height="34" rx="9" fill="#6AD0EE" stroke="#2D3A42" stroke-width="3.4" stroke-linejoin="round"/>
+    <!-- Right bottle shading -->
+    <path d="M50 8H51C54.5 8 57 10.5 57 14V32C57 35.5 54.5 38 51 38H50V8Z" fill="#4DB8D8"/>
+    <!-- White bottle band (no text) -->
+    <rect x="30" y="16" width="26" height="14" rx="2.5" fill="#FFFFFF" stroke="#2D3A42" stroke-width="2.2"/>
+    <path d="M43 20V26M40 23H46" stroke="#6AD0EE" stroke-width="2.6" stroke-linecap="round"/>
+    <!-- Bottle collar -->
+    <rect x="35" y="40" width="16" height="6" rx="2" fill="#DCE4EE" stroke="#2D3A42" stroke-width="2.6"/>
+    <!-- Tapered white dropper nozzle -->
+    <polygon points="38,46 48,46 44.5,57 41.5,57" fill="#FFFFFF" stroke="#2D3A42" stroke-width="2.8" stroke-linejoin="round"/>
+  </g>
+  <!-- Falling sky-blue eye drop (cleanly above the open eye) -->
+  <path d="M62 49C62 49 55 58 55 62.8C55 66.7 58.1 69.8 62 69.8C65.9 69.8 69 66.7 69 62.8C69 58 62 49 62 49Z" fill="#6CA1FF" stroke="#2D3A42" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="59.8" cy="62.2" r="1.9" fill="#FFFFFF"/>
+  <!-- Delicate eyelashes above open eye -->
+  <path d="M36 81L31 75M48 77L45 71M76 77L79 71M88 81L93 75" stroke="#2D3A42" stroke-width="3" stroke-linecap="round"/>
+  <!-- Large friendly open eye below -->
+  <path d="M18 93C29 79 45 74 62 74C79 74 95 79 106 93C95 106 79 111 62 111C45 111 29 106 18 93Z" fill="#FFFFFF" stroke="#2D3A42" stroke-width="3.4" stroke-linejoin="round"/>
+  <!-- Iris & pupil looking up at the drop -->
+  <circle cx="62" cy="92.5" r="13.5" fill="#6CA1FF" stroke="#2D3A42" stroke-width="3"/>
+  <circle cx="62" cy="91.5" r="6" fill="#2D3A42"/>
+  <!-- Eye specular glints -->
+  <circle cx="57" cy="87.5" r="3" fill="#FFFFFF"/>
+  <circle cx="66.5" cy="95.5" r="1.5" fill="#FFFFFF"/>
+</svg>

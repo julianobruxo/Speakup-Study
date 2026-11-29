@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Sidewalk ground strip -->
+  <rect x="8" y="100" width="104" height="7" rx="3.5" fill="#DCE4EE" stroke="#2D3A42" stroke-width="2.8"/>
+  <!-- Rooftop green signboard with bold white medical cross (ZERO English text!) -->
+  <rect x="34" y="13" width="52" height="24" rx="6" fill="#59C48E" stroke="#2D3A42" stroke-width="3.2" stroke-linejoin="round"/>
+  <path d="M60 18.5V31.5M53.5 25H66.5" stroke="#FFFFFF" stroke-width="4.8" stroke-linecap="round"/>
+  <!-- Main storefront facade -->
+  <rect x="16" y="36" width="88" height="64" rx="5" fill="#FFFFFF" stroke="#2D3A42" stroke-width="3.4" stroke-linejoin="round"/>
+  <!-- Subtle bottom plinth shading -->
+  <rect x="18" y="92" width="84" height="6" fill="#EEF3FA"/>
+  <!-- Striped mint-green & white shop awning -->
+  <path d="M12 46L17 35H103L108 46V51C108 54 105.5 56 102.5 56H17.5C14.5 56 12 54 12 51V46Z" fill="#65C68E"/>
+  <!-- White awning stripes -->
+  <polygon points="30,36 42,36 40,55 27,55" fill="#FFFFFF"/>
+  <polygon points="54,36 66,36 66,55 54,55" fill="#FFFFFF"/>
+  <polygon points="78,36 90,36 93,55 80,55" fill="#FFFFFF"/>
+  <!-- Awning stripe borders -->
+  <line x1="29" y1="36" x2="27" y2="55" stroke="#2D3A42" stroke-width="2.2"/>
+  <line x1="42" y1="36" x2="40" y2="55" stroke="#2D3A42" stroke-width="2.2"/>
+  <line x1="54" y1="36" x2="54" y2="55" stroke="#2D3A42" stroke-width="2.2"/>
+  <line x1="66" y1="36" x2="66" y2="55" stroke="#2D3A42" stroke-width="2.2"/>
+  <line x1="78" y1="36" x2="80" y2="55" stroke="#2D3A42" stroke-width="2.2"/>
+  <line x1="90" y1="36" x2="93" y2="55" stroke="#2D3A42" stroke-width="2.2"/>
+  <!-- Crisp outer awning stroke on top -->
+  <path d="M12 46L17 35H103L108 46V51C108 54 105.5 56 102.5 56H17.5C14.5 56 12 54 12 51V46Z" fill="none" stroke="#2D3A42" stroke-width="3.2" stroke-linejoin="round"/>
+  <!-- Center glass entrance door -->
+  <rect x="49" y="64" width="22" height="36" rx="3" fill="#7AD2F0" stroke="#2D3A42" stroke-width="3" stroke-linejoin="round"/>
+  <line x1="54" y1="70" x2="59" y2="70" stroke="#FFFFFF" stroke-opacity="0.7" stroke-width="2.4" stroke-linecap="round"/>
+  <circle cx="66" cy="83" r="2.2" fill="#F9CA54" stroke="#2D3A42" stroke-width="1.6"/>
+  <!-- Left display window with cute tilted capsule pill icon -->
+  <rect x="23" y="64" width="20" height="22" rx="3" fill="#E5F4EC" stroke="#2D3A42" stroke-width="2.6"/>
+  <g transform="rotate(-35 33 75)">
+    <rect x="26" y="71.5" width="14" height="7" rx="3.5" fill="#FF7A59" stroke="#2D3A42" stroke-width="2"/>
+    <path d="M33 71.5H36.5C38.4 71.5 40 73.1 40 75C40 76.9 38.4 78.5 36.5 78.5H33V71.5Z" fill="#FFFFFF" stroke="#2D3A42" stroke-width="2"/>
+  </g>
+  <!-- Right display window with small medicine cross emblem -->
+  <rect x="77" y="64" width="20" height="22" rx="3" fill="#E5F4EC" stroke="#2D3A42" stroke-width="2.6"/>
+  <path d="M87 70V80M82 75H92" stroke="#59C48E" stroke-width="3.6" stroke-linecap="round"/>
+</svg>

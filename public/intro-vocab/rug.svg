@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Soft floor shadow -->
+  <ellipse cx="60" cy="94" rx="48" ry="8" fill="#DCE4EE"/>
+  <!-- Left fringe tassels -->
+  <path d="M8 38H18M8 46H18M8 54H18M8 62H18M8 70H18M8 78H18M8 84H18" stroke="#E5C8A3" stroke-width="3.6" stroke-linecap="round"/>
+  <path d="M8 38H18M8 46H18M8 54H18M8 62H18M8 70H18M8 78H18M8 84H18" stroke="#2D3A42" stroke-width="1.8" stroke-linecap="round"/>
+  <!-- Right fringe tassels -->
+  <path d="M102 38H112M102 46H112M102 54H112M102 62H112M102 70H112M102 78H112M102 84H112" stroke="#E5C8A3" stroke-width="3.6" stroke-linecap="round"/>
+  <path d="M102 38H112M102 46H112M102 54H112M102 62H112M102 70H112M102 78H112M102 84H112" stroke="#2D3A42" stroke-width="1.8" stroke-linecap="round"/>
+  <!-- Outer woven coral-terracotta rug body -->
+  <rect x="17" y="30" width="86" height="62" rx="6" fill="#F07C74" stroke="#2D3A42" stroke-width="3.4" stroke-linejoin="round"/>
+  <!-- Cream woven inner frame -->
+  <rect x="24" y="37" width="72" height="48" rx="3.5" fill="#FFF7EB" stroke="#2D3A42" stroke-width="2.6" stroke-linejoin="round"/>
+  <!-- Inner sage-mint field -->
+  <rect x="30" y="43" width="60" height="36" rx="2.5" fill="#C3E8D6" stroke="#2D3A42" stroke-width="2.2"/>
+  <!-- Corner accent dots -->
+  <circle cx="35.5" cy="48.5" r="2.2" fill="#F07C74"/>
+  <circle cx="84.5" cy="48.5" r="2.2" fill="#F07C74"/>
+  <circle cx="35.5" cy="73.5" r="2.2" fill="#F07C74"/>
+  <circle cx="84.5" cy="73.5" r="2.2" fill="#F07C74"/>
+  <!-- Center geometric diamond medallion -->
+  <polygon points="60,46 80,61 60,76 40,61" fill="#FBAC5B" stroke="#2D3A42" stroke-width="2.6" stroke-linejoin="round"/>
+  <polygon points="60,52 71,61 60,70 49,61" fill="#6CA1FF" stroke="#2D3A42" stroke-width="2.2" stroke-linejoin="round"/>
+  <circle cx="60" cy="61" r="3.6" fill="#FFF7EB" stroke="#2D3A42" stroke-width="2"/>
+</svg>

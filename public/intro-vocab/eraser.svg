@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Soft erased pencil trail & shavings -->
+  <line x1="16" y1="94" x2="102" y2="94" stroke="#C5CFD9" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="7 7"/>
+  <path d="M18 94H46" stroke="#8F9BB0" stroke-width="3.2" stroke-linecap="round"/>
+  <ellipse cx="40" cy="87" rx="4.2" ry="2.2" transform="rotate(-14 40 87)" fill="#F68B9C" stroke="#2D3A42" stroke-width="2"/>
+  <ellipse cx="52" cy="90" rx="3.2" ry="1.8" transform="rotate(18 52 90)" fill="#F68B9C" stroke="#2D3A42" stroke-width="2"/>
+  <circle cx="30" cy="89" r="2.2" fill="#F68B9C" stroke="#2D3A42" stroke-width="1.8"/>
+  <!-- Angled two-tone rubber eraser -->
+  <g transform="rotate(-26 62 56)">
+    <!-- Underside 3D thickness -->
+    <rect x="19" y="54" width="84" height="22" rx="7" fill="#D4667B" stroke="#2D3A42" stroke-width="3.2" stroke-linejoin="round"/>
+    <!-- Blue half underside -->
+    <path d="M68 54H96C99.9 54 103 57.1 103 61V69C103 72.9 99.9 76 96 76H68V54Z" fill="#5482DB" stroke="#2D3A42" stroke-width="3.2" stroke-linejoin="round"/>
+    <!-- Main pink front body -->
+    <rect x="19" y="34" width="84" height="32" rx="7" fill="#F68B9C" stroke="#2D3A42" stroke-width="3.2" stroke-linejoin="round"/>
+    <!-- Main blue rear body -->
+    <path d="M68 34H96C99.9 34 103 37.1 103 41V59C103 62.9 99.9 66 96 66H68V34Z" fill="#7CA8F7" stroke="#2D3A42" stroke-width="3.2" stroke-linejoin="round"/>
+    <!-- White paper sleeve -->
+    <rect x="54" y="33" width="20" height="44" rx="2" fill="#FFFFFF" stroke="#2D3A42" stroke-width="3" stroke-linejoin="round"/>
+    <rect x="54" y="65" width="20" height="12" rx="1.5" fill="#E5E9F0" stroke="#2D3A42" stroke-width="2.6" stroke-linejoin="round"/>
+    <!-- Decorative pastel stripe on sleeve (no text) -->
+    <line x1="60" y1="42" x2="60" y2="57" stroke="#9EB9F0" stroke-width="3" stroke-linecap="round"/>
+    <line x1="68" y1="45" x2="68" y2="55" stroke="#F68B9C" stroke-width="3" stroke-linecap="round"/>
+    <!-- Soft specular highlights -->
+    <line x1="27" y1="42" x2="46" y2="42" stroke="#FFFFFF" stroke-opacity="0.7" stroke-width="3.4" stroke-linecap="round"/>
+    <line x1="80" y1="42" x2="94" y2="42" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="3" stroke-linecap="round"/>
+  </g>
+</svg>

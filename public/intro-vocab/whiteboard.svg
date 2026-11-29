@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Wall mount shadow -->
+  <rect x="14" y="25" width="96" height="68" rx="8" fill="#DCE4EE"/>
+  <!-- Outer anodized pastel-blue frame -->
+  <rect x="10" y="20" width="100" height="68" rx="8" fill="#9EB9F0" stroke="#2D3A42" stroke-width="3.2" stroke-linejoin="round"/>
+  <!-- White glossy dry-erase surface -->
+  <rect x="17" y="27" width="86" height="54" rx="4" fill="#FFFFFF" stroke="#2D3A42" stroke-width="2.6"/>
+  <!-- Subtle gloss reflection -->
+  <path d="M22 32H34L22 44V32Z" fill="#EEF4FF"/>
+  <!-- Abstract dry-erase marker diagrams & lines (zero letters/text) -->
+  <line x1="25" y1="39" x2="58" y2="39" stroke="#6CA1FF" stroke-width="4" stroke-linecap="round"/>
+  <line x1="25" y1="50" x2="66" y2="50" stroke="#F68B9C" stroke-width="4" stroke-linecap="round"/>
+  <line x1="25" y1="61" x2="49" y2="61" stroke="#65C68E" stroke-width="4" stroke-linecap="round"/>
+  <path d="M25 71C31 67 37 75 43 71C49 67 55 75 61 71" stroke="#FBAC5B" stroke-width="3.4" stroke-linecap="round"/>
+  <!-- Small geometric chart circle on right side of board -->
+  <circle cx="84" cy="53" r="11" fill="#E5F4EC" stroke="#2D3A42" stroke-width="2.4"/>
+  <path d="M84 42A11 11 0 0 1 95 53H84V42Z" fill="#6CA1FF" stroke="#2D3A42" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M84 53H95A11 11 0 0 1 84 64V53Z" fill="#FBAC5B" stroke="#2D3A42" stroke-width="2.4" stroke-linejoin="round"/>
+  <!-- Bottom marker tray -->
+  <rect x="24" y="88" width="72" height="9" rx="3.5" fill="#DCE4EE" stroke="#2D3A42" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Blue dry-erase marker on tray -->
+  <rect x="30" y="82.5" width="22" height="6.5" rx="2.5" fill="#FFFFFF" stroke="#2D3A42" stroke-width="2.2"/>
+  <rect x="44" y="82.5" width="8" height="6.5" rx="2" fill="#6CA1FF" stroke="#2D3A42" stroke-width="2.2"/>
+  <!-- Coral dry-erase marker on tray -->
+  <rect x="56" y="82.5" width="18" height="6.5" rx="2.5" fill="#FFFFFF" stroke="#2D3A42" stroke-width="2.2"/>
+  <rect x="56" y="82.5" width="6.5" height="6.5" rx="2" fill="#F68B9C" stroke="#2D3A42" stroke-width="2.2"/>
+  <!-- Felt board eraser on tray -->
+  <rect x="78" y="80" width="14" height="8.5" rx="2.2" fill="#F9CA54" stroke="#2D3A42" stroke-width="2.2"/>
+  <rect x="78" y="85.5" width="14" height="3.2" rx="1" fill="#4A5A70" stroke="#2D3A42" stroke-width="1.8"/>
+</svg>

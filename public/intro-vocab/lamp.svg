@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Soft floor shadow -->
+  <ellipse cx="60" cy="105" rx="28" ry="4.5" fill="#DCE4EE"/>
+  <!-- Warm glowing light cone radiating from under shade -->
+  <polygon points="28,60 92,60 105,94 15,94" fill="#FFE87C" opacity="0.38"/>
+  <ellipse cx="60" cy="61" rx="30" ry="7.5" fill="#FFE066" opacity="0.65"/>
+  <!-- Lamp stem / neck -->
+  <rect x="55" y="56" width="10" height="22" rx="3" fill="#9EB9F0" stroke="#2D3A42" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Ceramic pastel-blue rounded body base -->
+  <path d="M40 94C40 81 48 72 60 72C72 72 80 81 80 94H40Z" fill="#7CA8F7" stroke="#2D3A42" stroke-width="3.2" stroke-linejoin="round"/>
+  <!-- Base highlight -->
+  <path d="M47 89C48 82 52 77 56 76" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="3" stroke-linecap="round"/>
+  <!-- Base pedestal foot -->
+  <rect x="34" y="93" width="52" height="10" rx="5" fill="#5E8EE8" stroke="#2D3A42" stroke-width="3.2" stroke-linejoin="round"/>
+  <!-- Pull-chain & golden bead -->
+  <line x1="72" y1="60" x2="72" y2="75" stroke="#2D3A42" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="72" cy="78" r="3.8" fill="#F9CA54" stroke="#2D3A42" stroke-width="2.4"/>
+  <!-- Lampshade top finial -->
+  <circle cx="60" cy="17" r="4" fill="#F9CA54" stroke="#2D3A42" stroke-width="2.6"/>
+  <!-- Conical pastel-amber lampshade -->
+  <polygon points="39,21 81,21 95,60 25,60" fill="#FBAC5B" stroke="#2D3A42" stroke-width="3.4" stroke-linejoin="round"/>
+  <!-- Lampshade right cel-shading -->
+  <polygon points="73,23 80,23 92.5,58 78,58" fill="#E6913E" opacity="0.65"/>
+  <!-- Lampshade highlight -->
+  <line x1="43" y1="28" x2="36" y2="51" stroke="#FFE0B5" stroke-width="3.4" stroke-linecap="round"/>
+  <!-- Lampshade decorative bottom rim band -->
+  <rect x="24" y="54" width="72" height="6.5" rx="3" fill="#F9CA54" stroke="#2D3A42" stroke-width="3" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Soft drop shadow -->
+  <ellipse cx="60" cy="109" rx="32" ry="4.5" fill="#DCE4EE"/>
+  <!-- Calculator casing -->
+  <rect x="24" y="10" width="72" height="98" rx="12" fill="#DCE4EE" stroke="#2D3A42" stroke-width="3.4" stroke-linejoin="round"/>
+  <!-- Right cel-shading -->
+  <path d="M84 12H86C91 12 94.5 16 94.5 21V97C94.5 102 91 106 86 106H84V12Z" fill="#C3CEDC"/>
+  <!-- Left specular highlight -->
+  <line x1="31" y1="20" x2="31" y2="40" stroke="#FFFFFF" stroke-opacity="0.7" stroke-width="3" stroke-linecap="round"/>
+  <!-- Solar strip -->
+  <rect x="64" y="17" width="22" height="6" rx="2" fill="#5D707F" stroke="#2D3A42" stroke-width="2"/>
+  <line x1="71.3" y1="17" x2="71.3" y2="23" stroke="#2D3A42" stroke-width="1.6"/>
+  <line x1="78.6" y1="17" x2="78.6" y2="23" stroke="#2D3A42" stroke-width="1.6"/>
+  <!-- Mint LCD screen (pure geometric bars, zero text tags) -->
+  <rect x="33" y="27" width="54" height="20" rx="4.5" fill="#C3E8D6" stroke="#2D3A42" stroke-width="2.8"/>
+  <path d="M38 43L47 30H53L44 43H38Z" fill="#E5F6EE" opacity="0.75"/>
+  <!-- Geometric LCD segment readout bars -->
+  <path d="M62 33H67M67 33V41M73 33H80V37H73V41H80" stroke="#2D3A42" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Row 1 buttons -->
+  <rect x="33" y="54" width="11" height="10" rx="3" fill="#F68B9C" stroke="#2D3A42" stroke-width="2.2"/>
+  <rect x="47.5" y="54" width="11" height="10" rx="3" fill="#FFFFFF" stroke="#2D3A42" stroke-width="2.2"/>
+  <rect x="62" y="54" width="11" height="10" rx="3" fill="#FFFFFF" stroke="#2D3A42" stroke-width="2.2"/>
+  <rect x="76.5" y="54" width="10.5" height="10" rx="3" fill="#FBAC5B" stroke="#2D3A42" stroke-width="2.2"/>
+  <!-- Division icon -->
+  <line x1="79.5" y1="59" x2="84" y2="59" stroke="#2D3A42" stroke-width="1.8" stroke-linecap="round"/>
+  <circle cx="81.75" cy="56.6" r="0.9" fill="#2D3A42"/>
+  <circle cx="81.75" cy="61.4" r="0.9" fill="#2D3A42"/>
+  <!-- Row 2 buttons -->
+  <rect x="33" y="67.5" width="11" height="10" rx="3" fill="#FFFFFF" stroke="#2D3A42" stroke-width="2.2"/>
+  <rect x="47.5" y="67.5" width="11" height="10" rx="3" fill="#FFFFFF" stroke="#2D3A42" stroke-width="2.2"/>
+  <rect x="62" y="67.5" width="11" height="10" rx="3" fill="#FFFFFF" stroke="#2D3A42" stroke-width="2.2"/>
+  <rect x="76.5" y="67.5" width="10.5" height="10" rx="3" fill="#FBAC5B" stroke="#2D3A42" stroke-width="2.2"/>
+  <!-- Minus icon -->
+  <line x1="79.5" y1="72.5" x2="84" y2="72.5" stroke="#2D3A42" stroke-width="2" stroke-linecap="round"/>
+  <!-- Row 3 buttons -->
+  <rect x="33" y="81" width="11" height="10" rx="3" fill="#FFFFFF" stroke="#2D3A42" stroke-width="2.2"/>
+  <rect x="47.5" y="81" width="11" height="10" rx="3" fill="#FFFFFF" stroke="#2D3A42" stroke-width="2.2"/>
+  <rect x="62" y="81" width="11" height="10" rx="3" fill="#FFFFFF" stroke="#2D3A42" stroke-width="2.2"/>
+  <rect x="76.5" y="81" width="10.5" height="10" rx="3" fill="#FBAC5B" stroke="#2D3A42" stroke-width="2.2"/>
+  <!-- Plus icon -->
+  <path d="M81.75 83.6V88.4M79.35 86H84.15" stroke="#2D3A42" stroke-width="1.9" stroke-linecap="round"/>
+  <!-- Row 4 buttons -->
+  <rect x="33" y="94.5" width="25.5" height="8.5" rx="3" fill="#FFFFFF" stroke="#2D3A42" stroke-width="2.2"/>
+  <rect x="62" y="94.5" width="11" height="8.5" rx="3" fill="#FFFFFF" stroke="#2D3A42" stroke-width="2.2"/>
+  <rect x="76.5" y="94.5" width="10.5" height="8.5" rx="3" fill="#65C68E" stroke="#2D3A42" stroke-width="2.2"/>
+  <!-- Equals icon -->
+  <path d="M79.5 97.6H84M79.5 100H84" stroke="#2D3A42" stroke-width="1.8" stroke-linecap="round"/>
+</svg>

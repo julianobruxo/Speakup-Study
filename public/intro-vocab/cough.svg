@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Soft background halo -->
+  <circle cx="52" cy="58" r="42" fill="#FFF3EE"/>
+  <!-- Shoulders / pastel-blue sweater -->
+  <path d="M16 104C16 84 28 73 46 73C64 73 74 84 74 104H16Z" fill="#7CA8F7" stroke="#2D3A42" stroke-width="3.4" stroke-linejoin="round"/>
+  <!-- Neck -->
+  <rect x="39" y="64" width="13" height="14" rx="5" fill="#F0C49E" stroke="#2D3A42" stroke-width="3"/>
+  <!-- Head profile facing right -->
+  <circle cx="46" cy="46" r="22" fill="#FCE1C6" stroke="#2D3A42" stroke-width="3.4"/>
+  <!-- Hair cap -->
+  <path d="M24 44C24 29 35 21 49 23C58 24 65 29 67 36C61 33 54 33 47 34C38 35 32 40 31 48C27 48 25 46 24 44Z" fill="#7E5238" stroke="#2D3A42" stroke-width="3.2" stroke-linejoin="round"/>
+  <!-- Ear -->
+  <circle cx="28" cy="49" r="4.5" fill="#FCE1C6" stroke="#2D3A42" stroke-width="2.6"/>
+  <!-- Squinted discomfort eye -->
+  <path d="M52 42L58 45L52 48" stroke="#2D3A42" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Flushed cheek -->
+  <circle cx="51" cy="53" r="4" fill="#F68B9C" opacity="0.5"/>
+  <!-- Open coughing mouth -->
+  <ellipse cx="64" cy="55" rx="5.2" ry="6.2" fill="#D9485F" stroke="#2D3A42" stroke-width="2.8"/>
+  <!-- Raised arm (wider dark outline first, narrower pastel sleeve on top) -->
+  <path d="M52 103L64 73" stroke="#2D3A42" stroke-width="16" stroke-linecap="round"/>
+  <path d="M52 103L64 73" stroke="#7CA8F7" stroke-width="9.6" stroke-linecap="round"/>
+  <!-- Fist near chin/mouth -->
+  <circle cx="66" cy="70" r="8.5" fill="#FCE1C6" stroke="#2D3A42" stroke-width="3"/>
+  <!-- Cough air/sound burst arcs & droplets radiating outward -->
+  <path d="M77 48C84 48 90 52 93 58" stroke="#FF6E54" stroke-width="3.6" stroke-linecap="round"/>
+  <path d="M78 58C87 58 95 62 101 69" stroke="#FF6E54" stroke-width="3.6" stroke-linecap="round"/>
+  <path d="M84 40C91 41 97 44 102 49" stroke="#FBAC5B" stroke-width="3.2" stroke-linecap="round"/>
+  <circle cx="105" cy="58" r="3.4" fill="#FF6E54"/>
+  <circle cx="98" cy="77" r="3" fill="#FF6E54"/>
+  <circle cx="108" cy="43" r="2.6" fill="#FBAC5B"/>
+</svg>

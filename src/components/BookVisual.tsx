@@ -543,205 +543,6 @@ const VSOT_ITEM_SVGS: Record<string, () => ReactNode> = {
   ),
 
   "intro-place-coffee-shop": () => VSOT_ITEM_SVGS["intro-food-coffee"](),
-
-  "intro-school-desk": () => (
-    <svg aria-hidden="true" fill="none" viewBox="0 0 64 64" width="88%" height="88%">
-      <rect x="14" y="14" width="16" height="5.5" rx="1.8" fill="#6FA6F7" stroke={STROKE} strokeWidth="2" />
-      <rect x="35" y="17" width="14" height="3" rx="1.2" fill="#FBAC5B" stroke={STROKE} strokeWidth="1.6" />
-      <rect x="7" y="20" width="50" height="6.5" rx="2.2" fill="#D99B66" stroke={STROKE} strokeWidth="2.2" />
-      <rect x="36" y="26.5" width="17" height="15.5" rx="2" fill="#B57F5C" stroke={STROKE} strokeWidth="2.2" />
-      <rect x="42" y="30.5" width="5" height="1.8" rx="0.9" fill="#FFE45E" />
-      <rect x="42" y="36.5" width="5" height="1.8" rx="0.9" fill="#FFE45E" />
-      <rect x="11" y="26.5" width="4.5" height="25.5" rx="1.5" fill="#9C6B4B" stroke={STROKE} strokeWidth="2" />
-      <rect x="48.5" y="42" width="4.5" height="10" rx="1.5" fill="#9C6B4B" stroke={STROKE} strokeWidth="2" />
-      <rect x="36" y="42" width="4" height="10" rx="1.5" fill="#9C6B4B" stroke={STROKE} strokeWidth="2" />
-    </svg>
-  ),
-
-  "intro-school-eraser": () => (
-    <svg aria-hidden="true" fill="none" viewBox="0 0 64 64" width="88%" height="88%">
-      <g transform="rotate(-22 32 32)">
-        <rect x="10" y="21" width="44" height="22" rx="4.5" fill="#F68B9C" stroke={STROKE} strokeWidth="2.4" />
-        <path d="M35 21H49.5C52 21 54 23 54 25.5V38.5C54 41 52 43 49.5 43H35V21Z" fill="#6FA6F7" stroke={STROKE} strokeWidth="2.4" />
-        <rect x="30" y="21" width="7" height="22" fill="#FFFFFF" stroke={STROKE} strokeWidth="2" />
-        <path d="M14 25.5H25" stroke="#FFFFFF" strokeLinecap="round" strokeOpacity="0.65" strokeWidth="2.5" />
-      </g>
-      <line x1="12" y1="52" x2="52" y2="52" stroke="#9CA5B0" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="5 5" />
-    </svg>
-  ),
-
-  "intro-school-calculator": () => (
-    <svg aria-hidden="true" fill="none" viewBox="0 0 64 64" width="88%" height="88%">
-      <rect x="14" y="7" width="36" height="50" rx="6" fill="#E5E9F0" stroke={STROKE} strokeWidth="2.4" />
-      <rect x="19" y="12" width="26" height="11" rx="2.5" fill="#C3E8D6" stroke={STROKE} strokeWidth="2" />
-      <text x="42" y="20.5" textAnchor="end" fontSize="9" fontWeight="700" fontFamily="monospace" fill="#2D3A42">
-        123
-      </text>
-      <rect x="19" y="27" width="6" height="6" rx="1.8" fill="#FFFFFF" stroke={STROKE} strokeWidth="1.6" />
-      <rect x="29" y="27" width="6" height="6" rx="1.8" fill="#FFFFFF" stroke={STROKE} strokeWidth="1.6" />
-      <rect x="39" y="27" width="6" height="6" rx="1.8" fill="#FBAC5B" stroke={STROKE} strokeWidth="1.6" />
-      <rect x="19" y="36" width="6" height="6" rx="1.8" fill="#FFFFFF" stroke={STROKE} strokeWidth="1.6" />
-      <rect x="29" y="36" width="6" height="6" rx="1.8" fill="#FFFFFF" stroke={STROKE} strokeWidth="1.6" />
-      <rect x="39" y="36" width="6" height="6" rx="1.8" fill="#FBAC5B" stroke={STROKE} strokeWidth="1.6" />
-      <rect x="19" y="45" width="16" height="6" rx="1.8" fill="#FFFFFF" stroke={STROKE} strokeWidth="1.6" />
-      <rect x="39" y="45" width="6" height="6" rx="1.8" fill="#65C68E" stroke={STROKE} strokeWidth="1.6" />
-    </svg>
-  ),
-
-  "intro-school-whiteboard": () => (
-    <svg aria-hidden="true" fill="none" viewBox="0 0 64 64" width="88%" height="88%">
-      <rect x="7" y="12" width="50" height="34" rx="4" fill="#9EB9F0" stroke={STROKE} strokeWidth="2.4" />
-      <rect x="11" y="16" width="42" height="26" rx="2" fill="#FFFFFF" stroke={STROKE} strokeWidth="1.8" />
-      <line x1="16" y1="23" x2="36" y2="23" stroke="#5C92F4" strokeWidth="2.6" strokeLinecap="round" />
-      <line x1="16" y1="30" x2="45" y2="30" stroke="#F68B9C" strokeWidth="2.6" strokeLinecap="round" />
-      <line x1="16" y1="36.5" x2="31" y2="36.5" stroke="#65C68E" strokeWidth="2.6" strokeLinecap="round" />
-      <rect x="16" y="46" width="32" height="4.5" rx="2" fill="#E5E9F0" stroke={STROKE} strokeWidth="2" />
-    </svg>
-  ),
-
-  "intro-clothes-skirt": () => (
-    <svg aria-hidden="true" fill="none" viewBox="0 0 64 64" width="88%" height="88%">
-      <polygon points="20,18 44,18 53,51 11,51" fill="#F68B9C" stroke={STROKE} strokeLinejoin="round" strokeWidth="2.4" />
-      <rect x="20" y="12" width="24" height="6.5" rx="2" fill="#BE8BEA" stroke={STROKE} strokeWidth="2.2" />
-      <line x1="27" y1="19" x2="22" y2="50" stroke={STROKE} strokeOpacity="0.35" strokeWidth="2" />
-      <line x1="37" y1="19" x2="42" y2="50" stroke={STROKE} strokeOpacity="0.35" strokeWidth="2" />
-    </svg>
-  ),
-
-  "intro-house-table": () => (
-    <svg aria-hidden="true" fill="none" viewBox="0 0 64 64" width="88%" height="88%">
-      <rect x="16" y="33" width="4" height="17" rx="1.2" fill="#9C6B4B" stroke={STROKE} strokeWidth="2" />
-      <rect x="44" y="33" width="4" height="17" rx="1.2" fill="#9C6B4B" stroke={STROKE} strokeWidth="2" />
-      <rect x="10" y="33" width="4.5" height="21" rx="1.5" fill="#B57F5C" stroke={STROKE} strokeWidth="2" />
-      <rect x="49.5" y="33" width="4.5" height="21" rx="1.5" fill="#B57F5C" stroke={STROKE} strokeWidth="2" />
-      <polygon points="10,21 54,21 58,28 6,28" fill="#E5A86E" stroke={STROKE} strokeLinejoin="round" strokeWidth="2.2" />
-      <rect x="6" y="28" width="52" height="5.5" rx="1.5" fill="#B57F5C" stroke={STROKE} strokeWidth="2.2" />
-    </svg>
-  ),
-
-  "intro-house-lamp": () => (
-    <svg aria-hidden="true" fill="none" viewBox="0 0 64 64" width="88%" height="88%">
-      <ellipse cx="32" cy="35" rx="17" ry="6.5" fill="#FFE45E" opacity="0.45" />
-      <rect x="29.5" y="32" width="5" height="18" fill="#9EB9F0" stroke={STROKE} strokeWidth="2" />
-      <ellipse cx="32" cy="51.5" rx="12.5" ry="4" fill="#6FA6F7" stroke={STROKE} strokeWidth="2.2" />
-      <polygon points="21,12 43,12 50,32 14,32" fill="#FBAC5B" stroke={STROKE} strokeLinejoin="round" strokeWidth="2.4" />
-      <line x1="38" y1="32" x2="38" y2="39" stroke={STROKE} strokeWidth="1.8" />
-      <circle cx="38" cy="40.5" r="2" fill="#FFE45E" stroke={STROKE} strokeWidth="1.5" />
-    </svg>
-  ),
-
-  "intro-house-kitchen": () => (
-    <svg aria-hidden="true" fill="none" viewBox="0 0 64 64" width="88%" height="88%">
-      <rect x="8" y="9" width="22" height="13" rx="2.5" fill="#E5E9F0" stroke={STROKE} strokeWidth="2" />
-      <rect x="34" y="9" width="22" height="13" rx="2.5" fill="#E5E9F0" stroke={STROKE} strokeWidth="2" />
-      <rect x="8" y="34" width="48" height="21" rx="2.5" fill="#FFFFFF" stroke={STROKE} strokeWidth="2.2" />
-      <rect x="6.5" y="30.5" width="51" height="4.5" rx="1.8" fill="#9EB9F0" stroke={STROKE} strokeWidth="2" />
-      <rect x="24" y="38.5" width="16" height="13" rx="2" fill="#6FA6F7" stroke={STROKE} strokeWidth="2" />
-      <rect x="27" y="24" width="10" height="6.5" rx="1.8" fill="#FF7A59" stroke={STROKE} strokeWidth="2" />
-      <path d="M14 30.5V26a3 3 0 0 1 6 0v1" stroke={STROKE} strokeWidth="2.2" strokeLinecap="round" />
-    </svg>
-  ),
-
-  "intro-house-refrigerator": () => (
-    <svg aria-hidden="true" fill="none" viewBox="0 0 64 64" width="88%" height="88%">
-      <rect x="17" y="8" width="30" height="48" rx="5" fill="#E5F4EC" stroke={STROKE} strokeWidth="2.4" />
-      <line x1="17" y1="25" x2="47" y2="25" stroke={STROKE} strokeWidth="2.2" />
-      <rect x="21" y="13.5" width="3" height="7" rx="1.5" fill="#5C92F4" />
-      <rect x="21" y="30" width="3" height="14" rx="1.5" fill="#5C92F4" />
-    </svg>
-  ),
-
-  "intro-house-bookshelf": () => (
-    <svg aria-hidden="true" fill="none" viewBox="0 0 64 64" width="88%" height="88%">
-      <rect x="11" y="8" width="42" height="48" rx="3.5" fill="#B57F5C" stroke={STROKE} strokeWidth="2.4" />
-      <rect x="15" y="12" width="34" height="11.5" fill="#FFF7EB" stroke={STROKE} strokeWidth="1.6" />
-      <rect x="15" y="27" width="34" height="11.5" fill="#FFF7EB" stroke={STROKE} strokeWidth="1.6" />
-      <rect x="15" y="42" width="34" height="10" fill="#FFF7EB" stroke={STROKE} strokeWidth="1.6" />
-      <rect x="17" y="14" width="5.5" height="9.5" fill="#F68B9C" stroke={STROKE} strokeWidth="1.4" />
-      <rect x="23" y="15" width="5.5" height="8.5" fill="#6FA6F7" stroke={STROKE} strokeWidth="1.4" />
-      <rect x="29" y="13.5" width="5.5" height="10" fill="#65C68E" stroke={STROKE} strokeWidth="1.4" />
-      <rect x="17" y="29" width="6" height="9.5" fill="#BE8BEA" stroke={STROKE} strokeWidth="1.4" />
-      <rect x="24" y="30" width="6" height="8.5" fill="#FBAC5B" stroke={STROKE} strokeWidth="1.4" />
-      <rect x="31" y="28.5" width="6" height="10" fill="#50C0D8" stroke={STROKE} strokeWidth="1.4" />
-      <rect x="18" y="44" width="7" height="8" fill="#5C92F4" stroke={STROKE} strokeWidth="1.4" />
-      <rect x="26" y="43.5" width="7" height="8.5" fill="#65C68E" stroke={STROKE} strokeWidth="1.4" />
-    </svg>
-  ),
-
-  "intro-house-wardrobe": () => (
-    <svg aria-hidden="true" fill="none" viewBox="0 0 64 64" width="88%" height="88%">
-      <rect x="13" y="9" width="38" height="45" rx="4" fill="#B57F5C" stroke={STROKE} strokeWidth="2.4" />
-      <rect x="16.5" y="12.5" width="14.5" height="32" rx="1.8" fill="#D99B66" stroke={STROKE} strokeWidth="1.8" />
-      <rect x="33" y="12.5" width="14.5" height="32" rx="1.8" fill="#D99B66" stroke={STROKE} strokeWidth="1.8" />
-      <rect x="16.5" y="47" width="31" height="4.5" rx="1.5" fill="#9C6B4B" stroke={STROKE} strokeWidth="1.6" />
-      <circle cx="28.5" cy="29" r="1.8" fill="#FFE45E" stroke={STROKE} strokeWidth="1.2" />
-      <circle cx="35.5" cy="29" r="1.8" fill="#FFE45E" stroke={STROKE} strokeWidth="1.2" />
-    </svg>
-  ),
-
-  "intro-house-rug": () => (
-    <svg aria-hidden="true" fill="none" viewBox="0 0 64 64" width="88%" height="88%">
-      <rect x="12" y="17" width="40" height="30" rx="4" fill="#F68B9C" stroke={STROKE} strokeWidth="2.4" />
-      <rect x="16.5" y="21.5" width="31" height="21" rx="2" fill="#FFF7EB" stroke={STROKE} strokeWidth="1.8" />
-      <polygon points="32,24 41,32 32,40 23,32" fill="#FBAC5B" stroke={STROKE} strokeWidth="1.8" />
-      <circle cx="32" cy="32" r="3" fill="#5C92F4" />
-    </svg>
-  ),
-
-  "intro-bhr-cough": () => (
-    <svg aria-hidden="true" fill="none" viewBox="0 0 64 64" width="88%" height="88%">
-      <path d="M11 52c0-8 5-13 13-13s13 5 13 13" fill="#6FA6F7" stroke={STROKE} strokeWidth="2.2" />
-      <circle cx="24" cy="25" r="11" fill="#FCE1C6" stroke={STROKE} strokeWidth="2.2" />
-      <ellipse cx="32.5" cy="28.5" rx="2.6" ry="3.2" fill="#D9485F" stroke={STROKE} strokeWidth="1.5" />
-      <path d="M39 24c3 1 5 3 6 6M40 31c4 0 7 1 10 4" stroke="#FF6E54" strokeWidth="2.5" strokeLinecap="round" />
-      <circle cx="51" cy="24" r="2.2" fill="#FF6E54" />
-      <circle cx="53" cy="31" r="2.4" fill="#FF6E54" />
-    </svg>
-  ),
-
-  "intro-bhr-stomachache": () => (
-    <svg aria-hidden="true" fill="none" viewBox="0 0 64 64" width="88%" height="88%">
-      <circle cx="32" cy="14" r="7" fill="#FCE1C6" stroke={STROKE} strokeWidth="2.2" />
-      <rect x="20" y="23" width="24" height="31" rx="8" fill="#6FA6F7" stroke={STROKE} strokeWidth="2.2" />
-      <circle cx="32" cy="39" r="7.5" fill="#FF6E54" stroke={STROKE} strokeWidth="2" />
-      <path d="M12 36l4 2-3 3 4 2M52 36l-4 2 3 3-4 2" stroke="#D9485F" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  ),
-
-  "intro-bhr-cough-syrup": () => (
-    <svg aria-hidden="true" fill="none" viewBox="0 0 64 64" width="88%" height="88%">
-      <rect x="20" y="10" width="12" height="6" rx="1.8" fill="#FF6E54" stroke={STROKE} strokeWidth="2" />
-      <rect x="14" y="20" width="24" height="34" rx="5.5" fill="#FBAC5B" stroke={STROKE} strokeWidth="2.4" />
-      <rect x="17" y="28" width="18" height="16" rx="2.5" fill="#FFFFFF" stroke={STROKE} strokeWidth="1.8" />
-      <path d="M26 32v8M22 36h8" stroke="#FF6E54" strokeLinecap="round" strokeWidth="2.8" />
-      <ellipse cx="48" cy="45" rx="6" ry="4" fill="#E5E9F0" stroke={STROKE} strokeWidth="2" />
-      <line x1="48" y1="49" x2="48" y2="56" stroke={STROKE} strokeWidth="2.8" strokeLinecap="round" />
-    </svg>
-  ),
-
-  "intro-bhr-eye-drops": () => (
-    <svg aria-hidden="true" fill="none" viewBox="0 0 64 64" width="88%" height="88%">
-      <g transform="rotate(-28 24 20)">
-        <rect x="16" y="7" width="16" height="18" rx="4" fill="#50C0D8" stroke={STROKE} strokeWidth="2.2" />
-        <polygon points="21,25 27,25 24,33" fill="#FFFFFF" stroke={STROKE} strokeWidth="2" />
-      </g>
-      <path d="M33 32c0 0-3.5 4.5-3.5 6.8a3.5 3.5 0 0 0 7 0C36.5 36.5 33 32 33 32Z" fill="#5C92F4" stroke={STROKE} strokeWidth="1.8" />
-      <path d="M12 49c6-8 14-11 21-11s15 3 21 11c-6 8-14 11-21 11s-15-3-21-11Z" fill="#FFFFFF" stroke={STROKE} strokeWidth="2.4" />
-      <circle cx="33" cy="49" r="5.5" fill="#5C92F4" stroke={STROKE} strokeWidth="1.8" />
-      <circle cx="33" cy="49" r="2.2" fill={STROKE} />
-    </svg>
-  ),
-
-  "intro-place-pharmacy": () => (
-    <svg aria-hidden="true" fill="none" viewBox="0 0 64 64" width="88%" height="88%">
-      <rect x="10" y="20" width="44" height="34" rx="3.5" fill="#FFFFFF" stroke={STROKE} strokeWidth="2.4" />
-      <rect x="16" y="10" width="32" height="12" rx="3" fill="#65C68E" stroke={STROKE} strokeWidth="2.2" />
-      <path d="M32 13v6M29 16h6" stroke="#FFFFFF" strokeLinecap="round" strokeWidth="2.6" />
-      <rect x="26" y="36" width="12" height="18" rx="2" fill="#50C0D8" stroke={STROKE} strokeWidth="2" />
-      <rect x="14" y="27" width="9" height="10" rx="2" fill="#E5F4EC" stroke={STROKE} strokeWidth="1.8" />
-      <rect x="41" y="27" width="9" height="10" rx="2" fill="#E5F4EC" stroke={STROKE} strokeWidth="1.8" />
-    </svg>
-  ),
 };
 
 type FallbackStage = "clipart" | "image" | "svg" | "emoji";
@@ -778,11 +579,13 @@ export function BookVisual({
   size = 96,
   className = "",
   variant = "card",
+  decorative = false,
 }: {
   item: BookVocabularyItem;
   size?: number;
   className?: string;
   variant?: "badge" | "card";
+  decorative?: boolean;
 }) {
   const preferBadge = variant === "badge";
   const [stage, setStage] = useState<FallbackStage>(() =>
@@ -812,7 +615,8 @@ export function BookVisual({
   if (src) {
     return (
       <img
-        alt={item.en}
+        alt={decorative ? "" : item.en}
+        aria-hidden={decorative || undefined}
         className={className}
         loading="lazy"
         onError={() => setStage((current) => nextStage(current, item))}
@@ -834,9 +638,10 @@ export function BookVisual({
     if (customRender) {
       return (
         <div
-          aria-label={item.en}
+          aria-hidden={decorative || undefined}
+          aria-label={decorative ? undefined : item.en}
           className={className}
-          role="img"
+          role={decorative ? undefined : "img"}
           style={{
             width: size,
             height: size,
@@ -853,9 +658,10 @@ export function BookVisual({
     if (item.svgVariant) {
       return (
         <div
-          aria-label={item.en}
+          aria-hidden={decorative || undefined}
+          aria-label={decorative ? undefined : item.en}
           className={className}
-          role="img"
+          role={decorative ? undefined : "img"}
           style={{
             width: size,
             height: size,
@@ -872,9 +678,10 @@ export function BookVisual({
 
   return (
     <span
-      aria-label={item.en}
+      aria-hidden={decorative || undefined}
+      aria-label={decorative ? undefined : item.en}
       className={className}
-      role="img"
+      role={decorative ? undefined : "img"}
       style={{
         width: size,
         height: size,

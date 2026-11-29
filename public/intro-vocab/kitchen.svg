@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Soft kitchen wall backsplash backdrop -->
+  <rect x="12" y="14" width="96" height="90" rx="10" fill="#FFF7EB" stroke="#2D3A42" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Subtle tile lines on backsplash -->
+  <line x1="14" y1="48" x2="106" y2="48" stroke="#EADBC8" stroke-width="2"/>
+  <line x1="36" y1="36" x2="36" y2="58" stroke="#EADBC8" stroke-width="2"/>
+  <line x1="84" y1="36" x2="84" y2="58" stroke="#EADBC8" stroke-width="2"/>
+  <!-- Upper left & right wall cabinets -->
+  <rect x="14" y="16" width="28" height="22" rx="3" fill="#DCE8FA" stroke="#2D3A42" stroke-width="2.6" stroke-linejoin="round"/>
+  <rect x="78" y="16" width="28" height="22" rx="3" fill="#DCE8FA" stroke="#2D3A42" stroke-width="2.6" stroke-linejoin="round"/>
+  <line x1="36" y1="28" x2="36" y2="33" stroke="#2D3A42" stroke-width="2.4" stroke-linecap="round"/>
+  <line x1="84" y1="28" x2="84" y2="33" stroke="#2D3A42" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- Range hood above stove -->
+  <rect x="54" y="16" width="12" height="10" fill="#C5CFD9" stroke="#2D3A42" stroke-width="2.4"/>
+  <polygon points="46,35 74,35 67,26 53,26" fill="#DCE4EE" stroke="#2D3A42" stroke-width="2.6" stroke-linejoin="round"/>
+  <!-- Steam wisps above cooking pot -->
+  <path d="M55 45C54 42 56 40 55 38" stroke="#8F9BB0" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M64 45C63 42 65 40 64 38" stroke="#8F9BB0" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- Cooking pot on stove -->
+  <rect x="49" y="49" width="22" height="12" rx="3" fill="#FF7A59" stroke="#2D3A42" stroke-width="2.6" stroke-linejoin="round"/>
+  <line x1="45" y1="53" x2="49" y2="53" stroke="#2D3A42" stroke-width="2.6" stroke-linecap="round"/>
+  <line x1="71" y1="53" x2="75" y2="53" stroke="#2D3A42" stroke-width="2.6" stroke-linecap="round"/>
+  <line x1="56" y1="46.5" x2="64" y2="46.5" stroke="#2D3A42" stroke-width="2.6" stroke-linecap="round"/>
+  <!-- Sink faucet on left counter -->
+  <path d="M23 61V52C23 48.5 29.5 48.5 29.5 52V54" stroke="#2D3A42" stroke-width="2.8" stroke-linecap="round"/>
+  <!-- Countertop slab -->
+  <rect x="10" y="61" width="100" height="7" rx="2.5" fill="#9EB9F0" stroke="#2D3A42" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Lower cabinet left -->
+  <rect x="14" y="68" width="28" height="36" rx="2" fill="#FFFFFF" stroke="#2D3A42" stroke-width="2.6"/>
+  <line x1="36" y1="77" x2="36" y2="85" stroke="#2D3A42" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- Lower cabinet right (drawers) -->
+  <rect x="78" y="68" width="28" height="18" rx="2" fill="#FFFFFF" stroke="#2D3A42" stroke-width="2.6"/>
+  <rect x="78" y="86" width="28" height="18" rx="2" fill="#FFFFFF" stroke="#2D3A42" stroke-width="2.6"/>
+  <line x1="88" y1="77" x2="96" y2="77" stroke="#2D3A42" stroke-width="2.4" stroke-linecap="round"/>
+  <line x1="88" y1="95" x2="96" y2="95" stroke="#2D3A42" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- Built-in oven/stove center -->
+  <rect x="42" y="68" width="36" height="36" rx="2" fill="#E5E9F0" stroke="#2D3A42" stroke-width="2.8"/>
+  <!-- Stove control knobs -->
+  <circle cx="50" cy="73.5" r="2.1" fill="#2D3A42"/>
+  <circle cx="60" cy="73.5" r="2.1" fill="#2D3A42"/>
+  <circle cx="70" cy="73.5" r="2.1" fill="#2D3A42"/>
+  <!-- Oven handle & glass door -->
+  <line x1="50" y1="79.5" x2="70" y2="79.5" stroke="#2D3A42" stroke-width="2.6" stroke-linecap="round"/>
+  <rect x="48" y="83" width="24" height="15" rx="3" fill="#6CA1FF" stroke="#2D3A42" stroke-width="2.4"/>
+  <line x1="52" y1="87" x2="58" y2="87" stroke="#FFFFFF" stroke-opacity="0.7" stroke-width="2.2" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Ground shadow -->
+  <ellipse cx="60" cy="108" rx="40" ry="4.5" fill="#DCE4EE"/>
+  <!-- Tapered wooden wardrobe feet -->
+  <rect x="26" y="98" width="8" height="9" rx="2.5" fill="#8C5D3F" stroke="#2D3A42" stroke-width="2.6"/>
+  <rect x="86" y="98" width="8" height="9" rx="2.5" fill="#8C5D3F" stroke="#2D3A42" stroke-width="2.6"/>
+  <!-- Main wardrobe cabinet box -->
+  <rect x="20" y="16" width="80" height="84" rx="5" fill="#B57F5C" stroke="#2D3A42" stroke-width="3.4" stroke-linejoin="round"/>
+  <!-- Top crown molding -->
+  <rect x="16" y="11" width="88" height="8" rx="3.5" fill="#C98C56" stroke="#2D3A42" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Left closed paneled door -->
+  <rect x="25" y="23" width="33" height="56" rx="3" fill="#E3AA74" stroke="#2D3A42" stroke-width="2.8" stroke-linejoin="round"/>
+  <rect x="30" y="28" width="23" height="46" rx="2" fill="#D5965E" stroke="#2D3A42" stroke-width="1.8"/>
+  <!-- Left golden doorknob -->
+  <circle cx="52.5" cy="51" r="3" fill="#F9CA54" stroke="#2D3A42" stroke-width="2"/>
+  <!-- Right open bay revealing hanging rod & clothes (unmistakably wardrobe!) -->
+  <rect x="61" y="23" width="34" height="56" rx="3" fill="#FFF7EB" stroke="#2D3A42" stroke-width="2.8"/>
+  <!-- Clothes rail bar -->
+  <line x1="62" y1="31" x2="94" y2="31" stroke="#8F9BB0" stroke-width="3.2" stroke-linecap="round"/>
+  <!-- Coat hanger 1 + pastel-blue shirt -->
+  <path d="M72 31C72 28.5 74 28.5 74 31L66 36H80L74 31" stroke="#2D3A42" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M66 36H80L82 57H64L66 36Z" fill="#7CA8F7" stroke="#2D3A42" stroke-width="2.2" stroke-linejoin="round"/>
+  <!-- Coat hanger 2 + coral garment behind/beside -->
+  <path d="M84 31C84 28.5 86 28.5 86 31L79 36H91L86 31" stroke="#2D3A42" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M80 36H91L93 66H78L80 36Z" fill="#F68B9C" stroke="#2D3A42" stroke-width="2.2" stroke-linejoin="round"/>
+  <!-- Open right door swung slightly outward on hinge -->
+  <polygon points="95,23 108,27 108,82 95,79" fill="#E3AA74" stroke="#2D3A42" stroke-width="2.8" stroke-linejoin="round"/>
+  <!-- Bottom full-width storage drawer -->
+  <rect x="25" y="83" width="70" height="12" rx="2.5" fill="#D99B66" stroke="#2D3A42" stroke-width="2.6" stroke-linejoin="round"/>
+  <circle cx="46" cy="89" r="2.4" fill="#F9CA54" stroke="#2D3A42" stroke-width="1.8"/>
+  <circle cx="74" cy="89" r="2.4" fill="#F9CA54" stroke="#2D3A42" stroke-width="1.8"/>
+</svg>
