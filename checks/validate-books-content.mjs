@@ -25,17 +25,18 @@ const VALID_SVG_VARIANTS = new Set([
 
 const EXPECTED_GRAMMAR_ORDER = [
   "possessives-simple",
-  "to-be-intro",
   "articles",
   "demonstratives",
+  "to-be-intro",
+  "to-be-yes-no",
+  "to-be-wh-questions",
+  "present-continuous",
   "plurals",
   "prepositions-of-place",
-  "to-be-wh-questions",
   "possessives-whose",
-  "present-continuous",
-  "present-time-expressions",
-  "simple-present",
   "there-is-there-are",
+  "simple-present",
+  "present-time-expressions",
   "some-and-any",
   "adverbs-of-frequency",
   "can-ability-requests",
@@ -44,17 +45,29 @@ const EXPECTED_GRAMMAR_ORDER = [
   "object-pronouns",
 ];
 
-// 1. Validate Livro Intro metadata & 18 grammar topics in exact order 1..18
+const CURATED_MODE_COUNTS = {
+  "possessives-simple": 10,
+  articles: 5,
+  demonstratives: 10,
+  "to-be-intro": 10,
+  "to-be-yes-no": 10,
+  "to-be-wh-questions": 10,
+  "present-continuous": 10,
+  "there-is-there-are": 10,
+  "simple-present": 10,
+};
+
+// 1. Validate Livro Intro metadata & 19 grammar topics in exact order 1..19
 assert.equal(LIVRO_INTRO.id, "intro", "Expected book id 'intro'");
 assert.equal(
   INTRO_GRAMMAR_TOPICS.length,
-  18,
-  `Expected 18 Livro Intro grammar topics, got ${INTRO_GRAMMAR_TOPICS.length}`,
+  19,
+  `Expected 19 Livro Intro grammar topics, got ${INTRO_GRAMMAR_TOPICS.length}`,
 );
 assert.deepEqual(
   INTRO_GRAMMAR_TOPICS.map((t) => t.id),
   EXPECTED_GRAMMAR_ORDER,
-  "Livro Intro grammar topics must preserve exact 1..18 curriculum order",
+  "Livro Intro grammar topics must preserve exact 1..19 curriculum order",
 );
 
 const exerciseIds = new Set();
@@ -70,6 +83,25 @@ for (let idx = 0; idx < INTRO_GRAMMAR_TOPICS.length; idx += 1) {
   assert(topic.examples.length >= 3, `Expected at least 3 examples in ${topic.id}`);
   for (const example of topic.examples) {
     assert(example.en && example.pt, `Incomplete example in ${topic.id}`);
+  }
+
+  const expectedModeCount = CURATED_MODE_COUNTS[topic.id];
+  if (expectedModeCount !== undefined) {
+    assert.equal(
+      topic.fill_in_gaps.length,
+      expectedModeCount,
+      `Expected ${expectedModeCount} fill_in_gaps in ${topic.id}, got ${topic.fill_in_gaps.length}`,
+    );
+    assert.equal(
+      topic.multiple_choice.length,
+      expectedModeCount,
+      `Expected ${expectedModeCount} multiple_choice in ${topic.id}, got ${topic.multiple_choice.length}`,
+    );
+    assert.equal(
+      topic.word_scramble.length,
+      expectedModeCount,
+      `Expected ${expectedModeCount} word_scramble in ${topic.id}, got ${topic.word_scramble.length}`,
+    );
   }
 
   assert(topic.fill_in_gaps.length >= 3, `Expected >= 3 fill_in_gaps in ${topic.id}`);
@@ -203,7 +235,7 @@ assert(
 );
 
 // F2: Verify Portuguese-option MC items do not set audioText and BookGrammarTopicPage only speaks explicit audioText
-const ptOnlyMcIds = new Set(["g3-mc-2", "g6-mc-1", "g13-mc-2", "g14-mc-3"]);
+const ptOnlyMcIds = new Set(["g6-mc-1", "g13-mc-2", "g14-mc-3"]);
 for (const topic of INTRO_GRAMMAR_TOPICS) {
   for (const item of topic.multiple_choice) {
     if (ptOnlyMcIds.has(item.id)) {
@@ -271,6 +303,47 @@ const chairItem = houseSet.items.find((i) => i.id === "intro-house-chair");
 assert(tableItem && chairItem, "Missing intro-house-table or intro-house-chair");
 assert.notEqual(tableItem.clipartUrl, chairItem.clipartUrl, "table and chair must have distinct clipartUrl");
 assert.notEqual(tableItem.emoji, chairItem.emoji, "table and chair must have distinct emoji");
+
+// Slice 5B remediation guards (F1-F3): prevent forward-referenced grammar & scope leaks
+const topicById = new Map(INTRO_GRAMMAR_TOPICS.map((t) => [t.id, t]));
+const collectTopicEnglishTexts = (topic) => [
+  ...topic.fill_in_gaps.flatMap((i) => [i.sentence, ...i.options]),
+  ...topic.multiple_choice.flatMap((i) => [i.prompt, ...i.options, i.audioText ?? ""]),
+  ...topic.word_scramble.map((i) => i.target),
+];
+
+const presentContinuousTopic = topicById.get("present-continuous");
+assert(presentContinuousTopic, "Missing present-continuous topic");
+for (const item of [...presentContinuousTopic.fill_in_gaps, ...presentContinuousTopic.multiple_choice]) {
+  for (const opt of item.options) {
+    assert(
+      !/\b(Does|rains|make)\b/.test(opt),
+      `present-continuous option in ${item.id} must not use forward Simple Present distractor: "${opt}"`,
+    );
+  }
+}
+
+const demonstrativesTopic = topicById.get("demonstratives");
+assert(demonstrativesTopic, "Missing demonstratives topic");
+for (const text of collectTopicEnglishTexts(demonstrativesTopic)) {
+  assert(
+    !/\bmine\b/i.test(text),
+    `demonstratives must not use forward standalone possessive 'mine': "${text}"`,
+  );
+  assert(
+    !/\bthe\b/i.test(text),
+    `demonstratives must remain isolated from definite article 'the': "${text}"`,
+  );
+}
+
+const possessivesSimpleTopic = topicById.get("possessives-simple");
+assert(possessivesSimpleTopic, "Missing possessives-simple topic");
+for (const text of collectTopicEnglishTexts(possessivesSimpleTopic)) {
+  assert(
+    !/\bhim\b/i.test(text),
+    `possessives-simple must not use forward object pronoun 'Him': "${text}"`,
+  );
+}
 
 console.log(
   JSON.stringify(

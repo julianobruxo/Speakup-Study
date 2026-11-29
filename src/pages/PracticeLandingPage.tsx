@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppIcon from "../components/AppIcon";
 import { AppShell } from "../components/AppShell";
+import { LIVRO_INTRO } from "../content/books/intro";
 import {
   ACTIVE_GRAMMAR_TOPICS,
   ACTIVE_VOCABULARY_CATEGORIES,
@@ -54,8 +55,7 @@ export default function PracticeLandingPage() {
                 {
                   id: "livro-intro-grammar",
                   title: "Livro Intro · Gramática",
-                  description:
-                    "18 tópicos com explicação, áudio en-US e 3 modos de prática.",
+                  description: `${LIVRO_INTRO.grammarTopics.length} tópicos com explicação, áudio en-US e 3 modos de prática.`,
                   available: true,
                   action: () => navigate("/livro/intro/gramatica"),
                   tag: "Livro Intro",

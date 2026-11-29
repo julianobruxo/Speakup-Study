@@ -4,6 +4,7 @@ import AppDialog from "../components/AppDialog";
 import AppIcon from "../components/AppIcon";
 import { AppShell } from "../components/AppShell";
 import Toast from "../components/Toast";
+import { LIVRO_INTRO } from "../content/books/intro";
 import {
   getLeagueStandings,
   getWeekRemaining,
@@ -260,7 +261,7 @@ export default function HomePage() {
           <div className="dash-path-grid">
             <PathCard
               badgeClass="category-badge--orange"
-              copy={`18 tópicos do Livro Intro · ${practiced} questões de TO BE praticadas`}
+              copy={`${LIVRO_INTRO.grammarTopics.length} tópicos do Livro Intro · ${practiced} questões de TO BE praticadas`}
               icon={<GrammarBadgeIllustration />}
               onClick={() => navigate("/livro/intro/gramatica")}
               progress={Math.min(100, Math.round((practiced / 130) * 100))}
@@ -300,7 +301,7 @@ export default function HomePage() {
             </span>
             <strong>Gramática</strong>
             <span>
-              18 tópicos do Livro Intro com explicação, áudio e prática.
+              {LIVRO_INTRO.grammarTopics.length} tópicos do Livro Intro com explicação, áudio e prática.
             </span>
           </button>
           <button
