@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import AppIcon from "../components/AppIcon";
 import { AppShell, PageHeader } from "../components/AppShell";
@@ -454,19 +454,19 @@ function GrammarActivityRunner({
   const [selectedMcIndex, setSelectedMcIndex] = useState<number | null>(null);
   const [placedTokens, setPlacedTokens] = useState<IndexedToken[]>([]);
 
-  const sessionIdRef = useRef(crypto.randomUUID());
+  const [sessionId, setSessionId] = useState(() => crypto.randomUUID());
   const engagementWriteRef = useRef<Promise<void>>(Promise.resolve());
   const completedRef = useRef(false);
 
   const mcItems = useMemo(() => {
-    if (!isSprint) return topic.multiple_choice;
+    if (!isSprint || !sessionId) return topic.multiple_choice;
     const shuffled = [...topic.multiple_choice];
     for (let i = shuffled.length - 1; i > 0; i -= 1) {
       const j = Math.floor(Math.random() * (i + 1));
       [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
     }
     return shuffled;
-  }, [isSprint, topic.multiple_choice]);
+  }, [isSprint, sessionId, topic.multiple_choice]);
 
   const total =
     mode === "fill_in_gaps"
@@ -483,29 +483,29 @@ function GrammarActivityRunner({
     if (!gapItem) return [];
     return orderQuestionOptions(
       gapItem.options,
-      `${sessionIdRef.current}:${gapItem.id}`,
+      `${sessionId}:${gapItem.id}`,
     );
-  }, [gapItem]);
+  }, [gapItem, sessionId]);
 
   const orderedMcOptions = useMemo(() => {
     if (!mcItem) return [];
     const orderedTexts = orderQuestionOptions(
       mcItem.options,
-      `${sessionIdRef.current}:${mcItem.id}`,
+      `${sessionId}:${mcItem.id}`,
     );
     return orderedTexts.map((text) => ({
       text,
       optIdx: mcItem.options.indexOf(text),
     }));
-  }, [mcItem]);
+  }, [mcItem, sessionId]);
 
   const scrambledBank = useMemo(() => {
     if (!scrambleItem) return [];
     return deterministicShuffleTokens(
       scrambleItem.tokens,
-      `${sessionIdRef.current}:${scrambleItem.id}`,
+      `${sessionId}:${scrambleItem.id}`,
     );
-  }, [scrambleItem]);
+  }, [scrambleItem, sessionId]);
 
   const placedIds = new Set(placedTokens.map((t) => t.idx));
 
@@ -543,11 +543,27 @@ function GrammarActivityRunner({
     setStreak(nextStreak);
     setBestStreak((prev) => Math.max(prev, nextStreak));
 
-    const eventId = `book-intro:${sessionIdRef.current}:${itemId}`;
+    const eventId = `book-intro:${sessionId}:${itemId}`;
     engagementWriteRef.current = engagementWriteRef.current
       .then(() => recordGrammarAnswerEngagement(eventId, right))
       .then(() => undefined)
       .catch(() => undefined);
+  }
+
+  function handleRestart() {
+    setIndex(0);
+    setSubmitted(false);
+    setIsCorrect(false);
+    setCorrectCount(0);
+    setStreak(0);
+    setBestStreak(0);
+    setFinished(false);
+    setXpFloat(null);
+    setSelectedGapOption(null);
+    setSelectedMcIndex(null);
+    setPlacedTokens([]);
+    setSessionId(crypto.randomUUID());
+    completedRef.current = false;
   }
 
   function handleNext() {
@@ -558,9 +574,10 @@ function GrammarActivityRunner({
         playSfx("complete");
         const percentage = total > 0 ? Math.round((correctCount / total) * 100) : 0;
         const finalBestStreak = bestStreak;
-        const sid = sessionIdRef.current;
-        void engagementWriteRef.current
+        const sid = sessionId;
+        engagementWriteRef.current = engagementWriteRef.current
           .then(() => recordGrammarSessionEngagement(sid, percentage, finalBestStreak))
+          .then(() => undefined)
           .catch(() => undefined);
       }
       return;
@@ -609,6 +626,13 @@ function GrammarActivityRunner({
         <div className="activity-completion__actions">
           <button
             className="btn-3d-primary btn-tactile"
+            onClick={handleRestart}
+            type="button"
+          >
+            Tentar novamente
+          </button>
+          <button
+            className="btn-pill-outline btn-tactile"
             onClick={onBackToGrammar}
             type="button"
           >
@@ -676,7 +700,28 @@ function GrammarActivityRunner({
 
       {mode === "fill_in_gaps" && gapItem && (
         <>
-          <h4 className="grammar-question-prompt">{gapItem.sentence}</h4>
+          <h4 className="grammar-question-prompt">
+            {gapItem.sentence.split("___").map((part, partIdx, parts) => (
+              <Fragment key={partIdx}>
+                {part}
+                {partIdx < parts.length - 1 && (
+                  <span
+                    className={`grammar-gap-blank${
+                      submitted
+                        ? isCorrect
+                          ? " is-correct"
+                          : " is-wrong"
+                        : selectedGapOption
+                          ? " is-filled"
+                          : ""
+                    }`}
+                  >
+                    {submitted ? gapItem.answer : (selectedGapOption ?? "___")}
+                  </span>
+                )}
+              </Fragment>
+            ))}
+          </h4>
           <div className="grammar-options-list">
             {orderedGapOptions.map((option) => {
               const state = submitted

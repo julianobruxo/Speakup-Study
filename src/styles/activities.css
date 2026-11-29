@@ -1156,6 +1156,37 @@
   line-height: 1.35;
 }
 
+.grammar-gap-blank {
+  display: inline-block;
+  min-width: 2.5ch;
+  padding: 1px 10px;
+  margin: 0 2px;
+  border-radius: var(--radius-sm);
+  border-bottom: 2px solid var(--brand-blue-outline);
+  background: var(--surface-card);
+  color: var(--text-muted);
+  text-align: center;
+  transition: background-color var(--ease-fast), border-color var(--ease-fast), color var(--ease-fast);
+}
+
+.grammar-gap-blank.is-filled {
+  border-color: var(--brand-blue);
+  background: var(--semantic-info-bg);
+  color: var(--brand-blue);
+}
+
+.grammar-gap-blank.is-correct {
+  border-color: var(--semantic-success);
+  background: var(--semantic-success-bg);
+  color: var(--semantic-success);
+}
+
+.grammar-gap-blank.is-wrong {
+  border-color: var(--semantic-error);
+  background: var(--semantic-error-bg);
+  color: var(--semantic-error);
+}
+
 .grammar-options-list {
   display: grid;
   grid-template-columns: 1fr;
