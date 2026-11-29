@@ -20,6 +20,14 @@ rules_version = '2';
 //   - processedEventIds: list (required, max 500 items) - deduplication IDs for XP events
 //   - updatedAt: timestamp | string (required, string max 64 chars) - last sync timestamp
 //
+// Collection: users/{uid}/srs
+// Document ID: {bookId} (allowed values: intro)
+// Visibility: Private to the authenticated owner only; deletes denied (allow delete: if false)
+// Fields (all required; NO PII such as email, photoURL, fullName, or classCode):
+//   - schemaVersion: int (required, must equal 1) - SRS state schema version
+//   - items: map (required, max 700 entries) - per-item spaced repetition scheduling map
+//   - updatedAt: timestamp | string (required, string max 64 chars) - last sync timestamp
+//
 // Collection: leaderboard_weekly/{weekKey}/entries
 // Document ID: {uid} (Firebase Auth UID)
 // Visibility: Readable by any authenticated user; creatable/updatable only by owner {uid}; deletes denied (allow delete: if false)
@@ -120,6 +128,11 @@ service cloud.firestore {
       return nextXp >= prevXp && (nextXp - prevXp) <= maxDelta;
     }
 
+    // Validate SRS bookId against the allowed book catalog
+    function isValidSrsBookId(bookId) {
+      return bookId is string && bookId in ['intro'];
+    }
+
     // ===============================================================
     // Domain Validators (Called in BOTH create and update)
     // ===============================================================
@@ -190,6 +203,22 @@ service cloud.firestore {
              isValidXpDelta(resource.data.totalXp, request.resource.data.totalXp, 500);
     }
 
+    // Strict schema validator for private users/{uid}/srs/{bookId} spaced repetition state
+    function isValidSrsBookState(data) {
+      let allowedFields = [
+        'schemaVersion',
+        'items',
+        'updatedAt'
+      ];
+      return hasOnlyAllowedFields(data, allowedFields) &&
+             hasRequiredFields(data, allowedFields) &&
+             data.schemaVersion is int &&
+             data.schemaVersion == 1 &&
+             data.items is map &&
+             data.items.size() <= 700 &&
+             isValidUpdatedAt(data.updatedAt);
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -205,6 +234,15 @@ service cloud.firestore {
       allow update: if isOwner(uid) &&
                        isValidUserProgress(request.resource.data) &&
                        isValidUserXpTransition();
+    }
+
+    // Private cross-device Spaced Repetition state per book (no PII stored; owner-only access)
+    match /users/{uid}/srs/{bookId} {
+      allow read: if isOwner(uid) && isValidSrsBookId(bookId);
+      allow create, update: if isOwner(uid) &&
+                               isValidSrsBookId(bookId) &&
+                               isValidSrsBookState(request.resource.data);
+      allow delete: if false;
     }
 
     // Authenticated global weekly leaderboard entries (strictly non-PII)

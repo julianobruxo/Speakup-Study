@@ -9,6 +9,7 @@ import ProfilePage from "./pages/ProfilePage";
 import ProgressPage from "./pages/ProgressPage";
 import BookGrammarTopicPage from "./pages/BookGrammarTopicPage";
 import BookIntroPage from "./pages/BookIntroPage";
+import BookIntroReviewPage from "./pages/BookIntroReviewPage";
 import BookVocabularyFlashcardsPage from "./pages/BookVocabularyFlashcardsPage";
 import BookVocabularyMemoryPage from "./pages/BookVocabularyMemoryPage";
 import BookVocabularyQuizPage from "./pages/BookVocabularyQuizPage";
@@ -47,6 +48,7 @@ export default function App() {
       <Route path="/livro/intro/gramatica" element={<BookIntroPage section="gramatica" />} />
       <Route path="/livro/intro/gramatica/:topicId" element={<BookGrammarTopicPage />} />
       <Route path="/livro/intro/vocabulario" element={<BookIntroPage section="vocabulario" />} />
+      <Route path="/livro/intro/revisao" element={<BookIntroReviewPage />} />
       <Route
         path="/livro/intro/vocabulario/:setId/flashcards"
         element={<BookVocabularyFlashcardsPage />}

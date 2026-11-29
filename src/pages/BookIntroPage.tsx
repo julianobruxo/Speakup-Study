@@ -14,7 +14,10 @@ import {
   type LeagueStanding,
 } from "../services/progress/engagement";
 import { useEngagement } from "../services/progress/useEngagement";
+import { getCollectionMasteryRatio } from "../services/progress/spacedRepetition";
+import { useSpacedRepetition } from "../services/progress/useSpacedRepetition";
 import { fetchGlobalWeeklyStandings } from "../services/firebase/leaderboardSync";
+import { subscribeAuthStatus, type AuthStatus } from "../services/firebase/auth";
 import "../styles/estudar.css";
 
 const BADGE_TONES = ["orange", "green", "cyan", "purple"] as const;
@@ -73,9 +76,19 @@ export default function BookIntroPage({
 }) {
   const navigate = useNavigate();
   const { snapshot } = useEngagement();
+  const { itemsById: srsItemsById, dueCount, items: srsItems } = useSpacedRepetition();
+  const [authStatus, setAuthStatus] = useState<AuthStatus>({
+    configured: false,
+    ready: false,
+    uid: null,
+    isAnonymous: false,
+    isGoogleLinked: false,
+  });
   const [pickerTarget, setPickerTarget] = useState<PickerTarget>(null);
   const [bookMenuOpen, setBookMenuOpen] = useState(false);
   const selectorRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => subscribeAuthStatus(setAuthStatus), []);
 
   useEffect(() => {
     if (!bookMenuOpen) return;
@@ -247,6 +260,51 @@ export default function BookIntroPage({
         {/* 2-Column Category Grid + Right-Rail Leaderboard */}
         <div className="estudar-layout">
           <div className="estudar-main-col">
+            <section
+              aria-label="Revisão espaçada do dia"
+              className="srs-review-banner"
+            >
+              <div className="srs-review-banner__copy">
+                <div className="srs-review-banner__kicker-row">
+                  <span className="pill-tag pill-tag--blue">
+                    Revisão Espaçada
+                  </span>
+                  <span className="srs-review-banner__sync">
+                    {authStatus.isGoogleLinked
+                      ? "Sincronizado na nuvem"
+                      : authStatus.configured
+                        ? "Conecte Google no Perfil para sincronizar"
+                        : "Salvo neste aparelho"}
+                  </span>
+                </div>
+                <h2 className="srs-review-banner__title">
+                  {dueCount > 0
+                    ? `${dueCount} ${dueCount === 1 ? "item pronto" : "itens prontos"} para revisar hoje`
+                    : srsItems.length > 0
+                      ? "Revisão do dia em dia!"
+                      : "Revisão do dia"}
+                </h2>
+                <p className="srs-review-banner__desc">
+                  {dueCount > 0
+                    ? "Itens que você errou voltam primeiro para fixar na memória."
+                    : srsItems.length > 0
+                      ? `${srsItems.length} itens acompanhados. Volte quando novos itens vencerem.`
+                      : "Pratique Gramática ou Vocabulário para criar sua fila personalizada."}
+                </p>
+              </div>
+              <button
+                className={
+                  dueCount > 0
+                    ? "btn-3d-primary btn-3d-primary--sm btn-tactile"
+                    : "btn-pill-outline btn-tactile"
+                }
+                onClick={() => navigate("/livro/intro/revisao")}
+                type="button"
+              >
+                {dueCount > 0 ? "Revisar agora" : "Ver revisão"}
+              </button>
+            </section>
+
             {section === "vocabulario" ? (
               <div
                 aria-label="Conjuntos de vocabulário do Livro Intro"
@@ -259,8 +317,13 @@ export default function BookIntroPage({
                   const studiedCount = set.items.filter((it) =>
                     revealedSet.has(it.id),
                   ).length;
-                  const ratio =
+                  const dailyRatio =
                     set.items.length > 0 ? studiedCount / set.items.length : 0;
+                  const srsRatio = getCollectionMasteryRatio(
+                    srsItemsById,
+                    set.items.map((it) => it.id),
+                  );
+                  const ratio = Math.max(srsRatio, dailyRatio);
 
                   return (
                     <button
@@ -298,10 +361,16 @@ export default function BookIntroPage({
               >
                 {LIVRO_INTRO.grammarTopics.map((topic, idx) => {
                   const tone = BADGE_TONES[idx % 4];
-                  const exerciseCount =
-                    topic.fill_in_gaps.length +
-                    topic.multiple_choice.length +
-                    topic.word_scramble.length;
+                  const exerciseIds = [
+                    ...topic.fill_in_gaps.map((item) => item.id),
+                    ...topic.multiple_choice.map((item) => item.id),
+                    ...topic.word_scramble.map((item) => item.id),
+                  ];
+                  const exerciseCount = exerciseIds.length;
+                  const masteryRatio = getCollectionMasteryRatio(
+                    srsItemsById,
+                    exerciseIds,
+                  );
 
                   return (
                     <button
@@ -326,7 +395,7 @@ export default function BookIntroPage({
                       </p>
                       <p className="category-card__summary">{topic.summary}</p>
                       <div className="category-card__footer">
-                        <ProgressDots ratio={0} />
+                        <ProgressDots ratio={masteryRatio} />
                       </div>
                     </button>
                   );

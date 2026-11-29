@@ -17,6 +17,7 @@ import {
   recordGrammarAnswerEngagement,
   recordGrammarSessionEngagement,
 } from "../services/progress/engagement";
+import { recordSrsReview } from "../services/progress/spacedRepetition";
 import "../styles/activities.css";
 
 const MAX_QUESTIONS = 8;
@@ -245,6 +246,15 @@ export default function BookVocabularyQuizPage() {
         .then(() => undefined)
         .catch(() => undefined);
 
+      if (vocabSet) {
+        void recordSrsReview({
+          itemId: questionItem.id,
+          kind: "vocabulary",
+          topicOrSetId: vocabSet.id,
+          correct: false,
+        }).catch(() => undefined);
+      }
+
       if (advanceTimeoutRef.current !== null) {
         window.clearTimeout(advanceTimeoutRef.current);
       }
@@ -349,6 +359,15 @@ export default function BookVocabularyQuizPage() {
       .then(() => recordGrammarAnswerEngagement(eventId, right))
       .then(() => undefined)
       .catch(() => undefined);
+
+    if (vocabSet) {
+      void recordSrsReview({
+        itemId: questionItem.id,
+        kind: "vocabulary",
+        topicOrSetId: vocabSet.id,
+        correct: right,
+      }).catch(() => undefined);
+    }
 
     if (right) {
       if (questionIndex < total - 1) {

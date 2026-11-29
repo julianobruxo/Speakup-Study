@@ -15,6 +15,7 @@ import {
 } from "../services/progress/engagement";
 import { useEngagement } from "../services/progress/useEngagement";
 import { useProgressSummary } from "../services/progress/useProgressSummary";
+import { useSpacedRepetition } from "../services/progress/useSpacedRepetition";
 import { fetchGlobalWeeklyStandings } from "../services/firebase/leaderboardSync";
 import "../styles/dashboard.css";
 
@@ -142,6 +143,7 @@ export default function HomePage() {
   const navigate = useNavigate();
   const { summary } = useProgressSummary();
   const { snapshot } = useEngagement();
+  const { dueCount, items: srsItems } = useSpacedRepetition();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const practiced = summary?.uniqueQuestions ?? 0;
@@ -277,6 +279,24 @@ export default function HomePage() {
                 (mission?.vocabularyCardsRevealed.length ?? 0) * 20,
               )}
               title="Vocabulário visual"
+            />
+            <PathCard
+              badgeClass="category-badge--purple"
+              copy={
+                dueCount > 0
+                  ? `${dueCount} ${dueCount === 1 ? "item pendente" : "itens pendentes"} para reforçar agora`
+                  : srsItems.length > 0
+                    ? `Tudo em dia · ${srsItems.length} itens agendados na revisão espaçada`
+                    : "Pratique para montar sua fila inteligente de revisão"
+              }
+              icon={<AppIcon name="sparkles" size={26} />}
+              onClick={() => navigate("/livro/intro/revisao")}
+              progress={
+                srsItems.length > 0
+                  ? Math.round(((srsItems.length - dueCount) / srsItems.length) * 100)
+                  : 0
+              }
+              title="Revisão do dia"
             />
           </div>
         </section>

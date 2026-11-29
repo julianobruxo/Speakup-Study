@@ -21,6 +21,7 @@ import {
   recordGrammarAnswerEngagement,
   recordGrammarSessionEngagement,
 } from "../services/progress/engagement";
+import { recordSrsReview } from "../services/progress/spacedRepetition";
 import { orderQuestionOptions } from "../services/sessions/selectPracticeQuestions";
 import "../styles/activities.css";
 
@@ -548,6 +549,15 @@ function GrammarActivityRunner({
       .then(() => recordGrammarAnswerEngagement(eventId, right))
       .then(() => undefined)
       .catch(() => undefined);
+
+    if (itemId) {
+      void recordSrsReview({
+        itemId,
+        kind: "grammar",
+        topicOrSetId: topic.id,
+        correct: right,
+      }).catch(() => undefined);
+    }
   }
 
   function handleRestart() {

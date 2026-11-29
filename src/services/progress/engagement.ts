@@ -4,6 +4,7 @@ import {
   getProgressDatabase,
   getProgressSnapshot,
   PROGRESS_UPDATED_EVENT,
+  SRS_STORE,
 } from "./localProgress";
 import { summarizeGrammarCourseProgress } from "./grammarCourseProgress";
 import {
@@ -762,16 +763,18 @@ export function getWeekRemaining(now = new Date()): string {
 export async function resetAllLocalData(): Promise<void> {
   const database = await getProgressDatabase();
   const transaction = database.transaction(
-    ["questions", "sessions", ENGAGEMENT_STORE, GAME_SESSION_STORE],
+    ["questions", "sessions", ENGAGEMENT_STORE, GAME_SESSION_STORE, SRS_STORE],
     "readwrite",
   );
   transaction.objectStore("questions").clear();
   transaction.objectStore("sessions").clear();
   transaction.objectStore(ENGAGEMENT_STORE).clear();
   transaction.objectStore(GAME_SESSION_STORE).clear();
+  transaction.objectStore(SRS_STORE).clear();
   await transactionDone(transaction);
   try { localStorage.removeItem("speakup-past-v1"); } catch { /* Storage can be disabled independently of IndexedDB. */ }
   window.dispatchEvent(new CustomEvent("past-progress"));
+  window.dispatchEvent(new CustomEvent("speakup-srs-updated"));
   window.dispatchEvent(new CustomEvent(ENGAGEMENT_UPDATED_EVENT));
   window.dispatchEvent(new CustomEvent(PROGRESS_UPDATED_EVENT));
 }

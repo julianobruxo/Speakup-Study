@@ -29,6 +29,11 @@ import {
   enqueueLeaderboardSync,
   pullRemoteUserState,
 } from "../services/firebase/leaderboardSync";
+import {
+  flushPendingSrsCloudSync,
+  isolateLocalSrsOnSignOut,
+  syncSrsWithCloud,
+} from "../services/firebase/srsSync";
 import "../styles/dashboard.css";
 
 const AVATAR_TONE_OPTIONS: { id: string; label: string }[] = [
@@ -212,9 +217,11 @@ export default function ProfilePage() {
         } else if (snapshot) {
           await enqueueLeaderboardSync(snapshot);
         }
+        await syncSrsWithCloud(result.uid);
         await reload();
       } else if (result.status === "linked" && snapshot) {
         await enqueueLeaderboardSync(snapshot);
+        await flushPendingSrsCloudSync(result.uid);
       }
       showNotice(result.message);
     } finally {
@@ -226,6 +233,7 @@ export default function ProfilePage() {
     if (googleBusy) return;
     setGoogleBusy(true);
     try {
+      await isolateLocalSrsOnSignOut();
       await signOutToAnonymous();
       showNotice("Sessão Google desconectada. Você continua no modo anônimo.");
     } finally {

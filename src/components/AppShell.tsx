@@ -6,8 +6,14 @@ import {
   type EngagementSnapshot,
 } from "../services/progress/engagement";
 import { useEngagement } from "../services/progress/useEngagement";
-import { ensureAnonymousSession } from "../services/firebase/auth";
+import { ensureAnonymousSession, subscribeAuthStatus } from "../services/firebase/auth";
 import { enqueueLeaderboardSync } from "../services/firebase/leaderboardSync";
+import {
+  flushPendingSrsCloudSync,
+  scheduleSrsCloudSync,
+  syncSrsWithCloud,
+} from "../services/firebase/srsSync";
+import { SRS_LOCAL_MUTATED_EVENT } from "../services/progress/spacedRepetition";
 import AppIcon, {
   BrandMegaphoneIcon,
   MobileTabIcon,
@@ -47,19 +53,40 @@ export function AppShell({
   const { snapshot } = useEngagement();
   const latestSnapshotRef = useRef<EngagementSnapshot | null>(null);
   const initialSyncTriggeredRef = useRef(false);
+  const lastHydratedUidRef = useRef<string | null>(null);
 
   latestSnapshotRef.current = snapshot;
 
   useEffect(() => {
     void ensureAnonymousSession();
+    const unsubscribeAuth = subscribeAuthStatus((status) => {
+      if (status.ready && status.uid && status.uid !== lastHydratedUidRef.current) {
+        lastHydratedUidRef.current = status.uid;
+        void syncSrsWithCloud(status.uid);
+      }
+    });
     const handleOnline = () => {
       if (latestSnapshotRef.current) {
         void enqueueLeaderboardSync(latestSnapshotRef.current);
       }
+      void syncSrsWithCloud();
+    };
+    const handleLocalSrsMutated = () => {
+      scheduleSrsCloudSync();
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        void flushPendingSrsCloudSync();
+      }
     };
     window.addEventListener("online", handleOnline);
+    window.addEventListener(SRS_LOCAL_MUTATED_EVENT, handleLocalSrsMutated);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => {
+      unsubscribeAuth();
       window.removeEventListener("online", handleOnline);
+      window.removeEventListener(SRS_LOCAL_MUTATED_EVENT, handleLocalSrsMutated);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, []);
 

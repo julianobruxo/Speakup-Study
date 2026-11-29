@@ -164,6 +164,44 @@ assert(
   "F5: ProfilePage must clear toast timeout ref on repeated notices and unmount",
 );
 
+// 7. Slice 7A: Validate cross-device SRS rules, atomic merge sync, and sign-out isolation
+assert(
+  rules.includes("match /users/{uid}/srs/{bookId}"),
+  "Slice 7A: firestore.rules must secure users/{uid}/srs/{bookId}",
+);
+assert(
+  rules.includes("isValidSrsBookId") &&
+    rules.includes("isValidSrsBookState") &&
+    rules.includes("items.size() <= 700"),
+  "Slice 7A: firestore.rules must validate SRS bookId, schema, and bounded map size <= 700",
+);
+const srsSyncSrc = readFileSync("src/services/firebase/srsSync.ts", "utf8");
+const srsSyncCode = stripComments(srsSyncSrc);
+assert(
+  srsSyncCode.includes("runTransaction(") && srsSyncCode.includes("mergeSrsMaps("),
+  "Slice 7A: srsSync.ts must merge SRS state atomically via runTransaction",
+);
+assert(
+  srsSyncCode.includes("isolateLocalSrsOnSignOut"),
+  "Slice 7A: srsSync.ts must export isolateLocalSrsOnSignOut",
+);
+assert(!/\bphotoURL\b/.test(srsSyncCode), "srsSync.ts must never write photoURL");
+assert(!/\bemail\b/.test(srsSyncCode), "srsSync.ts must never write email");
+assert(!/\bfullName\b/.test(srsSyncCode), "srsSync.ts must never write fullName");
+assert(!/\bclassCode\b/.test(srsSyncCode), "srsSync.ts must never write classCode");
+assert(
+  appShellSrc.includes("syncSrsWithCloud(") && appShellSrc.includes("scheduleSrsCloudSync("),
+  "Slice 7A: AppShell must hydrate and schedule SRS cloud sync",
+);
+assert(
+  profileSrc.includes("isolateLocalSrsOnSignOut("),
+  "Slice 7A: ProfilePage must isolate local SRS state on sign-out",
+);
+assert(
+  engagementSrc.includes("SRS_STORE"),
+  "Slice 7A: engagement.ts resetAllLocalData must clear SRS_STORE",
+);
+
 console.log(
   JSON.stringify(
     {
@@ -174,6 +212,7 @@ console.log(
       credentialFromErrorAuthF4Verified: true,
       avatarToneAndUiHardeningF5Verified: true,
       globalWeeklyLeagueNoClassCode: true,
+      crossDeviceSrsSlice7AVerified: true,
     },
     null,
     2,

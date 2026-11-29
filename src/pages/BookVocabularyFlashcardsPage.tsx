@@ -16,6 +16,7 @@ import {
 } from "../services/audio/pronunciation";
 import { playSfx } from "../services/audio/sfx";
 import { recordFlashcardReveal } from "../services/progress/engagement";
+import { recordSrsReview } from "../services/progress/spacedRepetition";
 import "../styles/activities.css";
 
 const POS_BY_VARIANT: Record<BookSvgVariant, string> = {
@@ -220,6 +221,23 @@ export default function BookVocabularyFlashcardsPage() {
     setXpFloat(null);
     setIndex((prev) => prev + 1);
   }, [index, items.length]);
+
+  const handleRateCard = useCallback(
+    (remembered: boolean) => {
+      if (!current || !vocabSet) return;
+      if (index < items.length - 1) {
+        playSfx(remembered ? "correct" : "wrong");
+      }
+      void recordSrsReview({
+        itemId: current.id,
+        kind: "vocabulary",
+        topicOrSetId: vocabSet.id,
+        correct: remembered,
+      }).catch(() => undefined);
+      goNext();
+    },
+    [current, vocabSet, index, items.length, goNext],
+  );
 
   const handleSpeak = useCallback(() => {
     if (!current || !speechAvailable) return;
@@ -463,11 +481,28 @@ export default function BookVocabularyFlashcardsPage() {
           </div>
 
           <div className="fc-translation-slot" aria-live="polite">
-            <span className="fc-translation-hint">
-              {flipped
-                ? "Toque para voltar ao inglês"
-                : "Toque no card ou em Virar para revelar"}
-            </span>
+            {flipped ? (
+              <div className="fc-srs-rate" role="group" aria-label="Avaliar memória desta palavra">
+                <button
+                  className="btn-pill-outline fc-srs-btn fc-srs-btn--hard btn-tactile"
+                  onClick={() => handleRateCard(false)}
+                  type="button"
+                >
+                  Difícil
+                </button>
+                <button
+                  className="btn-pill-outline fc-srs-btn fc-srs-btn--good btn-tactile"
+                  onClick={() => handleRateCard(true)}
+                  type="button"
+                >
+                  Lembrei
+                </button>
+              </div>
+            ) : (
+              <span className="fc-translation-hint">
+                Toque no card ou em Virar para revelar
+              </span>
+            )}
           </div>
 
           <div className="fc-actions">
