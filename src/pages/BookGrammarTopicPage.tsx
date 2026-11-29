@@ -3,6 +3,11 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import AppIcon from "../components/AppIcon";
 import { AppShell, PageHeader } from "../components/AppShell";
 import {
+  AnimatedScoreValue,
+  ConfettiBurst,
+  getCelebrationTier,
+} from "../components/ConfettiBurst";
+import {
   getIntroGrammarTopic,
   type BookGrammarMode,
   type BookGrammarTopic,
@@ -11,6 +16,7 @@ import {
   cancelPronunciation,
   speakEnglish,
 } from "../services/audio/pronunciation";
+import { playSfx } from "../services/audio/sfx";
 import {
   recordGrammarAnswerEngagement,
   recordGrammarSessionEngagement,
@@ -527,6 +533,7 @@ function GrammarActivityRunner({
     }
 
     const nextStreak = right ? streak + 1 : 0;
+    playSfx(right ? "correct" : "wrong");
     setIsCorrect(right);
     setSubmitted(true);
     if (right) {
@@ -548,6 +555,7 @@ function GrammarActivityRunner({
       setFinished(true);
       if (!completedRef.current) {
         completedRef.current = true;
+        playSfx("complete");
         const percentage = total > 0 ? Math.round((correctCount / total) * 100) : 0;
         const finalBestStreak = bestStreak;
         const sid = sessionIdRef.current;
@@ -571,9 +579,14 @@ function GrammarActivityRunner({
       ? "Sprint rápido"
       : MODE_META.find((m) => m.id === mode)?.label ?? mode;
     const percentage = total > 0 ? Math.round((correctCount / total) * 100) : 0;
+    const celebrationTier = getCelebrationTier(percentage);
     return (
       <div className="activity-completion" role="status">
-        <span className="activity-completion__icon" aria-hidden="true">
+        <ConfettiBurst tier={celebrationTier} />
+        <span
+          className="activity-completion__icon completion-hero-bounce"
+          aria-hidden="true"
+        >
           <AppIcon name="check" size={30} />
         </span>
         <span className="activity-completion__kicker">Atividade concluída</span>
@@ -581,19 +594,28 @@ function GrammarActivityRunner({
           {topic.title} · {modeLabel}
         </h3>
         <p>
-          Você acertou <strong>{correctCount}</strong> de <strong>{total}</strong>{" "}
-          ({percentage}%).
+          Você acertou{" "}
+          <strong>
+            <AnimatedScoreValue value={correctCount} />
+          </strong>{" "}
+          de <strong>{total}</strong> (
+          <AnimatedScoreValue value={percentage} suffix="%" />).
         </p>
+        {percentage < 50 && (
+          <p className="activity-completion__encourage">
+            Continue praticando — revise os exemplos e tente outra rodada!
+          </p>
+        )}
         <div className="activity-completion__actions">
           <button
-            className="btn-3d-primary"
+            className="btn-3d-primary btn-tactile"
             onClick={onBackToGrammar}
             type="button"
           >
             Voltar para Gramática
           </button>
           <button
-            className="btn-pill-outline"
+            className="btn-pill-outline btn-tactile"
             onClick={onBackToPractice}
             type="button"
           >
@@ -623,7 +645,7 @@ function GrammarActivityRunner({
             : MODE_META.find((m) => m.id === mode)?.label}
         </span>
         {streak >= 2 && (
-          <span className="combo-pill" aria-live="polite">
+          <span className="combo-pill combo-pop" key={streak} aria-live="polite">
             {streak} seguidas!
           </span>
         )}
@@ -646,7 +668,10 @@ function GrammarActivityRunner({
         className="progress-track"
         role="progressbar"
       >
-        <div className="progress-fill" style={{ width: `${progress}%` }} />
+        <div
+          className="progress-fill progress-shimmer"
+          style={{ width: `${progress}%` }}
+        />
       </div>
 
       {mode === "fill_in_gaps" && gapItem && (
@@ -656,16 +681,20 @@ function GrammarActivityRunner({
             {orderedGapOptions.map((option) => {
               const state = submitted
                 ? option === gapItem.answer
-                  ? "correct"
+                  ? "correct option-correct-pop"
                   : option === selectedGapOption
-                    ? "wrong"
+                    ? "wrong option-wrong-shake"
                     : "dimmed"
                 : selectedGapOption === option
                   ? "selected"
                   : "";
               return (
                 <button
-                  className={`quiz-option ${state}`}
+                  className={
+                    state
+                      ? `quiz-option btn-tactile ${state}`
+                      : "quiz-option btn-tactile"
+                  }
                   disabled={submitted}
                   key={option}
                   onClick={() => setSelectedGapOption(option)}
@@ -686,16 +715,20 @@ function GrammarActivityRunner({
             {orderedMcOptions.map(({ text: option, optIdx }) => {
               const state = submitted
                 ? optIdx === mcItem.correctIndex
-                  ? "correct"
+                  ? "correct option-correct-pop"
                   : optIdx === selectedMcIndex
-                    ? "wrong"
+                    ? "wrong option-wrong-shake"
                     : "dimmed"
                 : selectedMcIndex === optIdx
                   ? "selected"
                   : "";
               return (
                 <button
-                  className={`quiz-option ${state}`}
+                  className={
+                    state
+                      ? `quiz-option btn-tactile ${state}`
+                      : "quiz-option btn-tactile"
+                  }
                   disabled={submitted}
                   key={option}
                   onClick={() => setSelectedMcIndex(optIdx)}
@@ -723,7 +756,7 @@ function GrammarActivityRunner({
             ) : (
               placedTokens.map((token) => (
                 <button
-                  className="grammar-scramble-chip is-placed"
+                  className="grammar-scramble-chip btn-tactile is-placed chip-pop"
                   disabled={submitted}
                   key={`placed-${token.idx}`}
                   onClick={() =>
@@ -744,7 +777,7 @@ function GrammarActivityRunner({
               const used = placedIds.has(token.idx);
               return (
                 <button
-                  className={`grammar-scramble-chip${used ? " is-used" : ""}`}
+                  className={`grammar-scramble-chip btn-tactile${used ? " is-used" : ""}`}
                   disabled={submitted || used}
                   key={`bank-${token.idx}`}
                   onClick={() => setPlacedTokens((prev) => [...prev, token])}
@@ -787,7 +820,7 @@ function GrammarActivityRunner({
 
       <div className="grammar-runner__actions">
         <button
-          className="btn-3d-primary btn-3d-primary--sm"
+          className="btn-3d-primary btn-3d-primary--sm btn-tactile"
           disabled={!submitted && !canSubmit()}
           onClick={submitted ? handleNext : handleSubmit}
           type="button"

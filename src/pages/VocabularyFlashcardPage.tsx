@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppIcon from "../components/AppIcon";
 import { AppShell } from "../components/AppShell";
+import { AnimatedScoreValue, ConfettiBurst } from "../components/ConfettiBurst";
 import { getVocabularyEntriesByCategory } from "../content/data/vocabulary";
 import { VisualAsset } from "../content/assets/visualResolver";
 import {
@@ -10,6 +11,7 @@ import {
   isPronunciationAvailable,
   speakEnglish,
 } from "../services/audio/pronunciation";
+import { playSfx } from "../services/audio/sfx";
 import {
   isSoundEnabled,
   setSoundEnabled,
@@ -114,6 +116,7 @@ export default function VocabularyFlashcardPage() {
     clearSpeakTimer();
     setFlipped(false);
     setCompleted(true);
+    playSfx("complete");
     const validCompletion = revealedRunRef.current.size === BODY_PARTS.length;
     setCompletionXp(validCompletion);
     void recordFlashcardCompletion(
@@ -179,6 +182,7 @@ export default function VocabularyFlashcardPage() {
   }
 
   function revealCard() {
+    playSfx("flip");
     if (flipped) {
       cancelPronunciation();
       clearSpeakTimer();
@@ -270,26 +274,27 @@ export default function VocabularyFlashcardPage() {
               className="fc-topbar__progress"
               role="progressbar"
             >
-              <span className="fc-topbar__fill" style={{ width: "100%" }} />
+              <span className="fc-topbar__fill progress-shimmer" style={{ width: "100%" }} />
             </div>
             <HeartMasteryBadge count={revealedCount} />
           </header>
 
           <section className="activity-completion" role="status">
-            <span className="activity-completion__icon" aria-hidden="true">
+            <ConfettiBurst tier="high" />
+            <span className="activity-completion__icon completion-hero-bounce" aria-hidden="true">
               <AppIcon name="check" size={30} />
             </span>
             <span className="activity-completion__kicker">Sessão concluída</span>
             <h2>Você concluiu Partes do corpo</h2>
             <p>
-              24 palavras estudadas ·{" "}
+              <AnimatedScoreValue value={BODY_PARTS.length} /> palavras estudadas ·{" "}
               {completionXp
                 ? "+25 XP de conclusão"
                 : "Revele os 24 cards para ganhar o bônus de conclusão."}
             </p>
             <div className="activity-completion__actions">
               <button
-                className="btn-3d-primary"
+                className="btn-3d-primary btn-tactile"
                 onClick={() => navigate("/vocabulario")}
                 type="button"
               >
@@ -297,7 +302,7 @@ export default function VocabularyFlashcardPage() {
                 <span>Estudar outro tema</span>
               </button>
               <button
-                className="btn-pill-outline"
+                className="btn-pill-outline btn-tactile"
                 onClick={restart}
                 type="button"
               >
@@ -305,7 +310,7 @@ export default function VocabularyFlashcardPage() {
                 <span>Rever os flashcards</span>
               </button>
               <button
-                className="btn-soft"
+                className="btn-soft btn-tactile"
                 onClick={() => navigate("/")}
                 type="button"
               >
@@ -345,7 +350,7 @@ export default function VocabularyFlashcardPage() {
             className="fc-topbar__progress"
             role="progressbar"
           >
-            <span className="fc-topbar__fill" style={{ width: `${progress}%` }} />
+            <span className="fc-topbar__fill progress-shimmer" style={{ width: `${progress}%` }} />
           </div>
 
           <div className="fc-topbar__right">
@@ -382,7 +387,7 @@ export default function VocabularyFlashcardPage() {
                   : `${entry.term}. Toque para revelar a tradução.`
               }
               aria-pressed={flipped}
-              className={`fc-card${flipped ? " is-flipped" : ""}`}
+              className="fc-card-shell"
               drag="x"
               dragConstraints={{ left: 0, right: 0 }}
               dragElastic={0.14}
@@ -410,15 +415,25 @@ export default function VocabularyFlashcardPage() {
               tabIndex={0}
               transition={{ duration: reduceMotion ? 0 : 0.22 }}
             >
-              <div className="fc-visual">
-                <VisualAsset
-                  className="flashcard-visual"
-                  label={entry.translation}
-                  visualKey={entry.visualKey ?? entry.id}
-                />
+              <div className={`fc-card-inner${flipped ? " is-flipped" : ""}`}>
+                <div className="fc-card-face fc-card-face--front" aria-hidden={flipped}>
+                  <div className="fc-visual">
+                    <VisualAsset
+                      className="flashcard-visual"
+                      label={entry.translation}
+                      visualKey={entry.visualKey ?? entry.id}
+                    />
+                  </div>
+                  <h2 className="fc-word">{entry.term}</h2>
+                  <span className="fc-pos">Substantivo</span>
+                </div>
+
+                <div className="fc-card-face fc-card-face--back" aria-hidden={!flipped}>
+                  <span className="fc-back-label">Português</span>
+                  <strong className="fc-back-translation">{entry.translation}</strong>
+                  <span className="fc-back-en">{entry.term}</span>
+                </div>
               </div>
-              <h2 className="fc-word">{entry.term}</h2>
-              <span className="fc-pos">Substantivo</span>
 
               <button
                 aria-label={`Ouvir pronúncia de ${entry.term}`}
@@ -443,18 +458,16 @@ export default function VocabularyFlashcardPage() {
           </div>
 
           <div className="fc-translation-slot" aria-live="polite">
-            {flipped ? (
-              <span className="fc-translation-text">{entry.translation}</span>
-            ) : (
-              <span className="fc-translation-hint">
-                Toque em Virar para revelar
-              </span>
-            )}
+            <span className="fc-translation-hint">
+              {flipped
+                ? "Toque para voltar ao inglês"
+                : "Toque no card ou em Virar para revelar"}
+            </span>
           </div>
 
           <div className="fc-actions">
             <button
-              className="btn-pill-outline fc-nav-btn"
+              className="btn-pill-outline fc-nav-btn btn-tactile"
               disabled={currentIndex === 0}
               onClick={goPrevious}
               type="button"
@@ -464,7 +477,7 @@ export default function VocabularyFlashcardPage() {
             </button>
 
             <button
-              className="btn-3d-primary fc-flip-btn"
+              className="btn-3d-primary fc-flip-btn btn-tactile"
               onClick={revealCard}
               type="button"
             >
@@ -472,7 +485,7 @@ export default function VocabularyFlashcardPage() {
             </button>
 
             <button
-              className="btn-pill-outline fc-nav-btn"
+              className="btn-pill-outline fc-nav-btn btn-tactile"
               onClick={goNext}
               type="button"
             >

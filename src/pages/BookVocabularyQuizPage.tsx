@@ -4,9 +4,15 @@ import AppIcon from "../components/AppIcon";
 import { AppShell } from "../components/AppShell";
 import { BookVisual } from "../components/BookVisual";
 import {
+  AnimatedScoreValue,
+  ConfettiBurst,
+  getCelebrationTier,
+} from "../components/ConfettiBurst";
+import {
   getIntroVocabularySet,
   type BookVocabularyItem,
 } from "../content/books/intro";
+import { playSfx } from "../services/audio/sfx";
 import {
   recordGrammarAnswerEngagement,
   recordGrammarSessionEngagement,
@@ -121,6 +127,7 @@ export default function BookVocabularyQuizPage() {
       setFinished(true);
       if (!completedRef.current && totalQuestions > 0) {
         completedRef.current = true;
+        playSfx("complete");
         const percentage = Math.round((finalCorrectCount / totalQuestions) * 100);
         const sid = sessionIdRef.current;
         void engagementQueueRef.current
@@ -225,6 +232,7 @@ export default function BookVocabularyQuizPage() {
       streakRef.current = 0;
       setStreak(0);
       setXpFloat(null);
+      playSfx("wrong");
       setFeedback({
         kind: "timeout",
         itemId: questionItem.id,
@@ -308,6 +316,8 @@ export default function BookVocabularyQuizPage() {
   const timerLabel = `${(effectiveRemainingMs / 1000).toFixed(1)}s`;
   const isUrgent = !isLocked && effectiveRemainingMs <= 1000;
   const hasVisualAsset = Boolean(current?.item.clipartUrl || current?.item.imageUrl);
+  const accuracy = Math.round((effectiveCorrectCount / total) * 100);
+  const celebrationTier = getCelebrationTier(accuracy);
 
   function handleSelect(option: string) {
     if (answeredRef.current || !isSetSynced || effectiveFinished || !current) return;
@@ -341,12 +351,16 @@ export default function BookVocabularyQuizPage() {
       .catch(() => undefined);
 
     if (right) {
+      if (questionIndex < total - 1) {
+        playSfx("correct");
+      }
       xpFloatSeqRef.current += 1;
       setXpFloat({ key: xpFloatSeqRef.current, label: "+10 XP" });
       advanceFromQuestion(questionIndex, total, nextCorrectCount, nextBestStreak);
       return;
     }
 
+    playSfx("wrong");
     setXpFloat(null);
     setFeedback({
       kind: "wrong",
@@ -390,7 +404,7 @@ export default function BookVocabularyQuizPage() {
           role="progressbar"
         >
           <span
-            className="fc-topbar__fill"
+            className="fc-topbar__fill progress-shimmer"
             style={{ width: `${progressPercent}%` }}
           />
         </div>
@@ -403,15 +417,28 @@ export default function BookVocabularyQuizPage() {
       <div className="quiz-body">
         {effectiveFinished ? (
           <section className="activity-completion" role="status">
-            <span className="activity-completion__icon" aria-hidden="true">
+            <ConfettiBurst tier={celebrationTier} />
+            <span
+              className="activity-completion__icon completion-hero-bounce"
+              aria-hidden="true"
+            >
               <AppIcon name="trophy" size={30} />
             </span>
             <span className="activity-completion__kicker">Quiz concluído</span>
             <h2>{vocabSet.title}</h2>
             <p>
-              Você acertou <strong>{effectiveCorrectCount}</strong> de <strong>{total}</strong>{" "}
-              ({Math.round((effectiveCorrectCount / total) * 100)}%).
+              Você acertou{" "}
+              <strong>
+                <AnimatedScoreValue value={effectiveCorrectCount} />
+              </strong>{" "}
+              de <strong>{total}</strong> (
+              <AnimatedScoreValue value={accuracy} suffix="%" />).
             </p>
+            {celebrationTier === "none" && (
+              <p className="activity-completion__encourage">
+                Continue praticando — cada rodada fixa mais palavras!
+              </p>
+            )}
             {effectiveBestStreak >= 2 && (
               <span className="combo-pill">
                 Melhor sequência: {effectiveBestStreak} seguidas!
@@ -419,7 +446,7 @@ export default function BookVocabularyQuizPage() {
             )}
             <div className="activity-completion__actions">
               <button
-                className="btn-3d-primary"
+                className="btn-3d-primary btn-tactile"
                 onClick={handleRestart}
                 type="button"
               >
@@ -427,7 +454,7 @@ export default function BookVocabularyQuizPage() {
                 <span>Jogar novamente</span>
               </button>
               <button
-                className="btn-pill-outline"
+                className="btn-pill-outline btn-tactile"
                 onClick={() =>
                   navigate(`/livro/intro/vocabulario/${vocabSet.id}/flashcards`)
                 }
@@ -436,7 +463,7 @@ export default function BookVocabularyQuizPage() {
                 Flashcards
               </button>
               <button
-                className="btn-pill-outline"
+                className="btn-pill-outline btn-tactile"
                 onClick={() =>
                   navigate(`/livro/intro/vocabulario/${vocabSet.id}/memoria`)
                 }
@@ -445,7 +472,7 @@ export default function BookVocabularyQuizPage() {
                 Jogo da Memória
               </button>
               <button
-                className="btn-soft"
+                className="btn-soft btn-tactile"
                 onClick={() => navigate("/livro/intro/vocabulario")}
                 type="button"
               >
@@ -463,7 +490,8 @@ export default function BookVocabularyQuizPage() {
                     <span
                       aria-label={`Sequência de ${effectiveStreak} acertos`}
                       aria-live="polite"
-                      className="combo-pill"
+                      className="combo-pill combo-pop"
+                      key={effectiveStreak}
                     >
                       {effectiveStreak}x
                     </span>
@@ -533,14 +561,16 @@ export default function BookVocabularyQuizPage() {
                   const stateClass = isOptionCorrect
                     ? "correct"
                     : isOptionWrong
-                      ? "wrong"
+                      ? "wrong option-wrong-shake"
                       : isLocked
                         ? "dimmed"
                         : "";
                   return (
                     <button
                       className={
-                        stateClass ? `quiz-option ${stateClass}` : "quiz-option"
+                        stateClass
+                          ? `quiz-option btn-tactile ${stateClass}`
+                          : "quiz-option btn-tactile"
                       }
                       disabled={isLocked}
                       key={option}

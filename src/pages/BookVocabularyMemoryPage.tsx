@@ -4,9 +4,15 @@ import AppIcon from "../components/AppIcon";
 import { AppShell, PageHeader } from "../components/AppShell";
 import { BookVisual } from "../components/BookVisual";
 import {
+  AnimatedScoreValue,
+  ConfettiBurst,
+  type CelebrationTier,
+} from "../components/ConfettiBurst";
+import {
   getIntroVocabularySet,
   type BookVocabularyItem,
 } from "../content/books/intro";
+import { playSfx } from "../services/audio/sfx";
 import { recordGameRoundEngagement } from "../services/progress/engagement";
 import "../styles/activities.css";
 
@@ -271,6 +277,12 @@ export default function BookVocabularyMemoryPage() {
   const done = totalPairs > 0 && matchedIds.length === totalPairs;
   const progress =
     totalPairs > 0 ? Math.round((matchedIds.length / totalPairs) * 100) : 0;
+  const celebrationTier: CelebrationTier =
+    moves <= totalPairs + 3
+      ? "high"
+      : moves <= totalPairs * 2 + 2
+        ? "standard"
+        : "none";
 
   const remainingWordsLabel =
     remainingUnusedCount === 1
@@ -296,7 +308,10 @@ export default function BookVocabularyMemoryPage() {
     const nextOpen = [...openIndices, index];
     setOpenIndices(nextOpen);
 
-    if (nextOpen.length < 2) return;
+    if (nextOpen.length < 2) {
+      playSfx("flip");
+      return;
+    }
 
     lockedRef.current = true;
     setLocked(true);
@@ -320,18 +335,24 @@ export default function BookVocabularyMemoryPage() {
       lockedRef.current = false;
       setLocked(false);
 
-      if (nextMatched.length === totalPairs && !completionRecordedRef.current) {
-        completionRecordedRef.current = true;
-        void recordGameRoundEngagement(
-          sessionIdRef.current,
-          "vocabulary",
-          ROUND_XP,
-          totalPairs,
-        );
+      if (nextMatched.length === totalPairs) {
+        playSfx("complete");
+        if (!completionRecordedRef.current) {
+          completionRecordedRef.current = true;
+          void recordGameRoundEngagement(
+            sessionIdRef.current,
+            "vocabulary",
+            ROUND_XP,
+            totalPairs,
+          );
+        }
+      } else {
+        playSfx("correct");
       }
       return;
     }
 
+    playSfx("wrong");
     setCombo(0);
     setFeedbackFx({ id: Date.now(), kind: "mismatch" });
     clearPendingTimer();
@@ -364,7 +385,10 @@ export default function BookVocabularyMemoryPage() {
           className="fc-topbar__progress"
           role="progressbar"
         >
-          <span className="fc-topbar__fill" style={{ width: `${progress}%` }} />
+          <span
+            className="fc-topbar__fill progress-shimmer"
+            style={{ width: `${progress}%` }}
+          />
         </div>
 
         <span className="fc-counter-pill">
@@ -386,7 +410,11 @@ export default function BookVocabularyMemoryPage() {
             · Restantes: <strong>{remainingUnusedCount}</strong>
           </span>
           {combo >= 2 && (
-            <span className="combo-pill" aria-live="polite">
+            <span
+              className="combo-pill combo-pop"
+              key={combo}
+              aria-live="polite"
+            >
               {combo} pares seguidos!
             </span>
           )}
@@ -397,20 +425,25 @@ export default function BookVocabularyMemoryPage() {
 
         {done && (
           <section className="activity-completion" role="status">
-            <span className="activity-completion__icon" aria-hidden="true">
+            <ConfettiBurst tier={celebrationTier} />
+            <span
+              className="activity-completion__icon completion-hero-bounce"
+              aria-hidden="true"
+            >
               <AppIcon name="check" size={30} />
             </span>
             <span className="activity-completion__kicker">
               Rodada {roundNumber} concluída · +{ROUND_XP} XP
             </span>
             <h3>
-              Todos os pares encontrados em {moves}{" "}
+              Todos os pares encontrados em{" "}
+              <AnimatedScoreValue value={moves} />{" "}
               {moves === 1 ? "tentativa" : "tentativas"}!
             </h3>
             <p className="memory-completion__meta">{completionSummary}</p>
             <div className="activity-completion__actions">
               <button
-                className="btn-3d-primary"
+                className="btn-3d-primary btn-tactile"
                 onClick={() => startNextRound(vocabSet.id, vocabSet.items)}
                 type="button"
               >
@@ -418,7 +451,7 @@ export default function BookVocabularyMemoryPage() {
                 <span>{nextRoundLabel}</span>
               </button>
               <button
-                className="btn-pill-outline"
+                className="btn-pill-outline btn-tactile"
                 onClick={() => navigate("/livro/intro/vocabulario")}
                 type="button"
               >
@@ -427,7 +460,7 @@ export default function BookVocabularyMemoryPage() {
               </button>
               <div className="memory-completion__game-row">
                 <button
-                  className="btn-soft"
+                  className="btn-soft btn-tactile"
                   onClick={() =>
                     navigate(`/livro/intro/vocabulario/${vocabSet.id}/flashcards`)
                   }
@@ -437,7 +470,7 @@ export default function BookVocabularyMemoryPage() {
                   <span>Flashcards</span>
                 </button>
                 <button
-                  className="btn-soft"
+                  className="btn-soft btn-tactile"
                   onClick={() =>
                     navigate(`/livro/intro/vocabulario/${vocabSet.id}/quiz`)
                   }
@@ -467,31 +500,47 @@ export default function BookVocabularyMemoryPage() {
                 }
                 aria-pressed={isRevealed}
                 className={`memory-tile${isRevealed ? " is-revealed" : ""}${
-                  isMatched ? " is-matched" : ""
+                  isMatched ? " is-matched tile-match-pop" : ""
                 }${isMismatching ? " is-mismatching" : ""}`}
                 disabled={isMatched || locked || openIndices.includes(index)}
                 key={`${vocabSet.id}:${roundNumber}:${card.uid}`}
                 onClick={() => handleCardClick(index)}
                 type="button"
               >
-                {isRevealed ? (
-                  card.side === "en" ? (
-                    <>
-                      <BookVisual item={card.item} size={46} />
-                      <strong className="memory-tile__text">{card.item.en}</strong>
-                      <small className="memory-tile__lang">EN-US</small>
-                    </>
-                  ) : (
-                    <>
-                      <span className="memory-tile__lang">PT-BR</span>
-                      <strong className="memory-tile__text">{card.item.pt}</strong>
-                    </>
-                  )
-                ) : (
-                  <span className="memory-tile__back-emblem" aria-hidden="true">
-                    <AppIcon name="grid" size={20} />
+                <span className="memory-tile__inner">
+                  <span
+                    className="memory-tile__face memory-tile__face--back"
+                    aria-hidden={isRevealed}
+                  >
+                    <span
+                      className="memory-tile__back-emblem"
+                      aria-hidden="true"
+                    >
+                      <AppIcon name="grid" size={20} />
+                    </span>
                   </span>
-                )}
+                  <span
+                    className="memory-tile__face memory-tile__face--front"
+                    aria-hidden={!isRevealed}
+                  >
+                    {card.side === "en" ? (
+                      <>
+                        <BookVisual item={card.item} size={46} />
+                        <strong className="memory-tile__text">
+                          {card.item.en}
+                        </strong>
+                        <small className="memory-tile__lang">EN-US</small>
+                      </>
+                    ) : (
+                      <>
+                        <span className="memory-tile__lang">PT-BR</span>
+                        <strong className="memory-tile__text">
+                          {card.item.pt}
+                        </strong>
+                      </>
+                    )}
+                  </span>
+                </span>
               </button>
             );
           })}
