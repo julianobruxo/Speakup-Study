@@ -3,8 +3,10 @@ import { motion, type HTMLMotionProps } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   getLevelSummary,
+  getPreferredDisplayName,
   type EngagementSnapshot,
 } from "../services/progress/engagement";
+import OnboardingWizard from "./OnboardingWizard";
 import { useEngagement } from "../services/progress/useEngagement";
 import { ensureAnonymousSession, subscribeAuthStatus } from "../services/firebase/auth";
 import { enqueueLeaderboardSync } from "../services/firebase/leaderboardSync";
@@ -122,6 +124,7 @@ export function AppShell({
             hidden={dialogOpen}
           />
         )}
+        <OnboardingWizard snapshot={snapshot} />
       </div>
     </div>
   );
@@ -214,13 +217,14 @@ function GlobalHeader({
     avatarId: "fox" as const,
     avatarTone: "sky",
   };
+  const preferredName = getPreferredDisplayName(profile);
   const level = getLevelSummary(snapshot?.state.totalXp ?? 0);
   const copy = PAGE_COPY[active];
   const title =
-    active === "home" ? `${greeting()}, ${profile.displayName}` : copy.title;
+    active === "home" ? `${greeting()}, ${preferredName}` : copy.title;
   const initial = (
+    preferredName.charAt(0) ||
     profile.avatarInitial ||
-    profile.displayName.charAt(0) ||
     "E"
   ).toUpperCase();
 
@@ -243,7 +247,7 @@ function GlobalHeader({
           {initial}
         </span>
         <span className="global-header__profile-copy">
-          <strong>{profile.displayName}</strong>
+          <strong>{preferredName}</strong>
           <span>
             Nível {level.level} · {level.title}
           </span>

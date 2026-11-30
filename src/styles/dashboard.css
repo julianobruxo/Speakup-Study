@@ -1034,3 +1034,20 @@ button.dash-setting-row--danger:hover {
     height: 128px;
   }
 }
+
+/* Subtle Profile & Surface Visual Polish */
+.dash-profile-realname {
+  margin: -6px 0 2px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.dash-setting-row {
+  transition: background-color var(--ease-fast), border-color var(--ease-fast), transform var(--ease-fast);
+}
+
+button.dash-setting-row:not(.dash-setting-row--danger):hover {
+  border-color: var(--brand-blue-outline);
+  transform: translateY(-1px);
+}

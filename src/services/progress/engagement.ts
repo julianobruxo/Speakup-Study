@@ -73,9 +73,36 @@ export function getAvatarEmoji(avatarId?: string): string {
 
 export interface LocalPlayerProfile {
   displayName: string;
+  learnerName?: string;
   avatarInitial: string;
   avatarId: AvatarId;
   avatarTone: string;
+}
+
+export const DEFAULT_DISPLAY_NAME = "Estudante";
+const LEGACY_DEFAULT_DISPLAY_NAME = "Jogador";
+
+export function isDefaultDisplayName(name?: string | null): boolean {
+  const clean = (name ?? "").trim();
+  return (
+    !clean ||
+    clean === DEFAULT_DISPLAY_NAME ||
+    clean === LEGACY_DEFAULT_DISPLAY_NAME
+  );
+}
+
+export function getPreferredDisplayName(
+  profile?: Partial<LocalPlayerProfile> | null,
+): string {
+  const alias = profile?.displayName?.trim() ?? "";
+  if (alias && alias !== LEGACY_DEFAULT_DISPLAY_NAME) {
+    return alias;
+  }
+  const learner = profile?.learnerName?.trim() ?? "";
+  if (learner) {
+    return learner.split(/\s+/)[0].slice(0, 28);
+  }
+  return DEFAULT_DISPLAY_NAME;
 }
 
 export interface DailyMission {
@@ -176,8 +203,8 @@ const PARTICIPANTS: LeagueParticipant[] = [
 ];
 
 const DEFAULT_PROFILE: LocalPlayerProfile = {
-  displayName: "Jogador",
-  avatarInitial: "J",
+  displayName: DEFAULT_DISPLAY_NAME,
+  avatarInitial: "E",
   avatarId: "fox",
   avatarTone: "cyan",
 };
@@ -480,15 +507,25 @@ export async function updateLocalProfile(
   displayName: string,
   avatarTone: string,
   avatarId?: AvatarId,
+  learnerName?: string,
 ): Promise<EngagementSnapshot> {
   const snapshot = await mutate((record) => {
-    const cleanName = displayName.trim().slice(0, 28) || "Jogador";
+    const cleanLearner =
+      learnerName !== undefined
+        ? learnerName.trim().slice(0, 40)
+        : (record.profile.learnerName ?? "");
+    const firstWord = cleanLearner.split(/\s+/).filter(Boolean)[0] ?? "";
+    const cleanName =
+      displayName.trim().slice(0, 28) ||
+      firstWord.slice(0, 28) ||
+      DEFAULT_DISPLAY_NAME;
     const nextAvatarId =
       avatarId && ALLOWED_AVATAR_IDS.has(avatarId)
         ? avatarId
         : record.profile.avatarId;
     record.profile = {
       displayName: cleanName,
+      ...(cleanLearner ? { learnerName: cleanLearner } : {}),
       avatarInitial: cleanName.charAt(0).toLocaleUpperCase("pt-BR"),
       avatarId: nextAvatarId,
       avatarTone: sanitizeAvatarTone(avatarTone),
@@ -503,9 +540,10 @@ export async function mergeRemoteUserState(
 ): Promise<EngagementSnapshot> {
   return mutate((record) => {
     const currentWeek = record.state.league.weekKey;
-    const isDefaultName = record.profile.displayName === DEFAULT_PROFILE.displayName;
-    if (isDefaultName && remote.displayName && remote.displayName !== "Jogador") {
+    const hasDefaultLocalName = isDefaultDisplayName(record.profile.displayName);
+    if (hasDefaultLocalName && remote.displayName && !isDefaultDisplayName(remote.displayName)) {
       record.profile = {
+        ...record.profile,
         displayName: remote.displayName.slice(0, 28),
         avatarInitial: remote.displayName.charAt(0).toLocaleUpperCase("pt-BR"),
         avatarId: ALLOWED_AVATAR_IDS.has(remote.avatarId)
@@ -726,10 +764,11 @@ export function getLeagueStandings(
       isBot: true,
     };
   });
+  const playerName = getPreferredDisplayName(snapshot.profile);
   simulated.push({
     id: "local-player",
-    name: snapshot.profile.displayName,
-    initial: snapshot.profile.avatarInitial,
+    name: playerName,
+    initial: playerName.charAt(0).toLocaleUpperCase("pt-BR") || "E",
     avatarId: snapshot.profile.avatarId,
     tone: snapshot.profile.avatarTone,
     xp: snapshot.state.weeklyXp,
@@ -772,7 +811,10 @@ export async function resetAllLocalData(): Promise<void> {
   transaction.objectStore(GAME_SESSION_STORE).clear();
   transaction.objectStore(SRS_STORE).clear();
   await transactionDone(transaction);
-  try { localStorage.removeItem("speakup-past-v1"); } catch { /* Storage can be disabled independently of IndexedDB. */ }
+  try {
+    localStorage.removeItem("speakup-past-v1");
+    localStorage.removeItem("speakup-onboarding-v1-done");
+  } catch { /* Storage can be disabled independently of IndexedDB. */ }
   window.dispatchEvent(new CustomEvent("past-progress"));
   window.dispatchEvent(new CustomEvent("speakup-srs-updated"));
   window.dispatchEvent(new CustomEvent(ENGAGEMENT_UPDATED_EVENT));

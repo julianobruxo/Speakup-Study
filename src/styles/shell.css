@@ -786,3 +786,128 @@
     padding: 4px;
   }
 }
+
+/* First-run Onboarding Wizard (global via AppShell) */
+.onboarding-steps {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.onboarding-step-dot {
+  height: 6px;
+  width: 24px;
+  border-radius: var(--radius-pill);
+  background: var(--border-subtle);
+  transition: width var(--ease-fast), background-color var(--ease-fast);
+}
+
+.onboarding-step-dot.is-active {
+  width: 40px;
+  background: var(--brand-blue);
+}
+
+.onboarding-step-dot.is-done {
+  background: var(--semantic-success);
+}
+
+.onboarding-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.onboarding-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.onboarding-field__label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.onboarding-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--semantic-info-bg);
+  border: 1px solid var(--brand-blue-outline);
+}
+
+.onboarding-preview p {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.onboarding-preview strong {
+  color: var(--text-primary);
+}
+
+.onboarding-guide-list,
+.onboarding-sync-box {
+  gap: 10px;
+}
+
+.onboarding-guide-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+  border: 1px solid var(--border-subtle);
+}
+
+.onboarding-guide-item strong {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 2px;
+}
+
+.onboarding-guide-item p {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.onboarding-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  flex-wrap: wrap;
+}
+
+.onboarding-actions__right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.onboarding-skip-btn {
+  background: transparent;
+  border: none;
+  padding: 6px 8px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color var(--ease-fast);
+}
+
+.onboarding-skip-btn:hover {
+  color: var(--text-primary);
+}

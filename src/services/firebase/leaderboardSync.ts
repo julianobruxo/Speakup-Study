@@ -13,6 +13,9 @@ import { ensureAnonymousSession } from "./auth";
 import { getFirebaseServices, isFirebaseConfigured } from "./config";
 import {
   ALLOWED_AVATAR_IDS,
+  DEFAULT_DISPLAY_NAME,
+  getPreferredDisplayName,
+  isDefaultDisplayName,
   sanitizeAvatarTone,
   type AvatarId,
   type EngagementSnapshot,
@@ -80,8 +83,9 @@ export function enqueueLeaderboardSync(
     const localWeekKey = snapshot.state.league.weekKey;
     const localTotalXp = Math.max(0, Math.trunc(snapshot.state.totalXp));
     const localWeeklyXp = Math.max(0, Math.trunc(snapshot.state.weeklyXp));
-    const safeDisplayName =
-      snapshot.profile.displayName.trim().slice(0, 28) || "Jogador";
+    const safeDisplayName = isDefaultDisplayName(snapshot.profile.displayName)
+      ? DEFAULT_DISPLAY_NAME
+      : snapshot.profile.displayName.trim().slice(0, 28);
     const safeAvatarId: AvatarId = ALLOWED_AVATAR_IDS.has(
       snapshot.profile.avatarId,
     )
@@ -272,7 +276,7 @@ export async function pullRemoteUserState(
       displayName:
         typeof data.displayName === "string" && data.displayName.trim()
           ? data.displayName.trim().slice(0, 28)
-          : "Jogador",
+          : "Estudante",
       avatarId:
         typeof data.avatarId === "string" && ALLOWED_AVATAR_IDS.has(data.avatarId)
           ? (data.avatarId as AvatarId)
@@ -358,7 +362,7 @@ export async function fetchGlobalWeeklyStandings(
       };
       const isMe = docSnap.id === user.uid;
       if (isMe) currentUserFound = true;
-      const name = (data.displayName ?? "Jogador").trim() || "Jogador";
+      const name = (data.displayName ?? "Estudante").trim() || "Estudante";
       realEntries.push({
         id: docSnap.id,
         name,
@@ -378,10 +382,11 @@ export async function fetchGlobalWeeklyStandings(
     const outsideTopLimit = !currentUserFound && querySnap.size >= TOP_QUERY_LIMIT;
 
     if (!currentUserFound) {
+      const playerName = getPreferredDisplayName(snapshot.profile);
       realEntries.push({
         id: user.uid,
-        name: snapshot.profile.displayName,
-        initial: snapshot.profile.avatarInitial,
+        name: playerName,
+        initial: playerName.charAt(0).toLocaleUpperCase("pt-BR") || "E",
         avatarId: snapshot.profile.avatarId,
         tone: sanitizeAvatarTone(snapshot.profile.avatarTone),
         xp: snapshot.state.weeklyXp,

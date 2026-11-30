@@ -4,7 +4,9 @@ import AppIcon from "../components/AppIcon";
 import { AppShell } from "../components/AppShell";
 import Toast from "../components/Toast";
 import {
+  DEFAULT_DISPLAY_NAME,
   getLevelSummary,
+  getPreferredDisplayName,
   mergeRemoteUserState,
   PRESET_AVATARS,
   resetAllLocalData,
@@ -12,6 +14,7 @@ import {
   updateLocalProfile,
   type AvatarId,
 } from "../services/progress/engagement";
+import { openOnboardingWizard } from "../components/OnboardingWizard";
 import { useEngagement } from "../services/progress/useEngagement";
 import { useProgressSummary } from "../services/progress/useProgressSummary";
 import {
@@ -132,7 +135,8 @@ export default function ProfilePage() {
   );
   const [editing, setEditing] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
-  const [name, setName] = useState("Jogador");
+  const [name, setName] = useState(DEFAULT_DISPLAY_NAME);
+  const [learnerName, setLearnerName] = useState("");
   const [tone, setTone] = useState("cyan");
   const [avatarId, setAvatarId] = useState<AvatarId>("fox");
   const [authStatus, setAuthStatus] = useState<AuthStatus>({
@@ -148,18 +152,20 @@ export default function ProfilePage() {
 
   const level = getLevelSummary(snapshot?.state.totalXp ?? 0);
   const profile = snapshot?.profile ?? {
-    displayName: "Jogador",
-    avatarInitial: "J",
+    displayName: DEFAULT_DISPLAY_NAME,
+    avatarInitial: "E",
     avatarId: "fox" as AvatarId,
     avatarTone: "cyan",
   };
+  const preferredName = getPreferredDisplayName(profile);
   const safeProfileTone = sanitizeAvatarTone(profile.avatarTone);
 
   useEffect(() => {
-    setName(profile.displayName);
+    setName(preferredName);
+    setLearnerName(profile.learnerName ?? "");
     setTone(sanitizeAvatarTone(profile.avatarTone));
     setAvatarId(profile.avatarId);
-  }, [profile.avatarId, profile.avatarTone, profile.displayName]);
+  }, [profile.avatarId, profile.avatarTone, profile.learnerName, preferredName]);
 
   useEffect(() => subscribeAuthStatus(setAuthStatus), []);
 
@@ -198,7 +204,7 @@ export default function ProfilePage() {
   }
 
   async function saveProfile() {
-    await updateLocalProfile(name, tone, avatarId);
+    await updateLocalProfile(name, tone, avatarId, learnerName);
     await reload();
     setEditing(false);
     showNotice("Perfil atualizado.");
@@ -260,10 +266,13 @@ export default function ProfilePage() {
             aria-hidden="true"
             className={`dash-profile-avatar dash-avatar--${safeProfileTone}`}
           >
-            {getInitials(profile.displayName)}
+            {getInitials(preferredName)}
           </div>
 
-          <h1 className="dash-profile-name">{profile.displayName}</h1>
+          <h1 className="dash-profile-name">{preferredName}</h1>
+          {profile.learnerName && profile.learnerName !== preferredName && (
+            <p className="dash-profile-realname">{profile.learnerName}</p>
+          )}
 
           <span className="pill-tag pill-tag--blue">
             {level.title} · Nível {level.level}
@@ -419,6 +428,28 @@ export default function ProfilePage() {
             </div>
 
             <button
+              className="dash-setting-row"
+              onClick={openOnboardingWizard}
+              type="button"
+            >
+              <span
+                aria-hidden="true"
+                className="category-badge category-badge--sm category-badge--cyan"
+              >
+                <AppIcon name="book" size={20} />
+              </span>
+              <span className="dash-setting-row__copy">
+                <strong>Rever guia inicial</strong>
+                <small>
+                  Reveja como o app funciona ou atualize seu nome e apelido.
+                </small>
+              </span>
+              <span aria-hidden="true">
+                <AppIcon name="chevron-right" size={18} />
+              </span>
+            </button>
+
+            <button
               className="dash-setting-row dash-setting-row--danger"
               onClick={() => setConfirmReset(true)}
               type="button"
@@ -453,7 +484,21 @@ export default function ProfilePage() {
         title="Editar perfil e avatar"
       >
         <label className="dash-field">
-          <span className="dash-field__label">Apelido de exibição</span>
+          <span className="dash-field__label">Seu nome (só neste aparelho)</span>
+          <input
+            className="input-field"
+            maxLength={40}
+            onChange={(event) => setLearnerName(event.target.value)}
+            placeholder="Ex.: Ana Paula"
+            type="text"
+            value={learnerName}
+          />
+        </label>
+
+        <label className="dash-field">
+          <span className="dash-field__label">
+            Como prefere ser chamado (apelido no ranking)
+          </span>
           <input
             className="input-field"
             maxLength={28}
