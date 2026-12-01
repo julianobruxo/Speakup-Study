@@ -29,21 +29,27 @@ function HeartMasteryBadge({ count }: { count: number }) {
       title={`${count} palavras reveladas nesta sessão`}
       aria-label={`${count} palavras reveladas`}
     >
-      <svg aria-hidden="true" width="28" height="28" viewBox="0 0 28 28" fill="none">
-        <path
-          d="M14 23.2c-.4 0-.8-.14-1.12-.4C8.4 19.1 4 15.4 4 10.6 4 7.45 6.48 5 9.6 5c1.78 0 3.45.84 4.4 2.18C14.95 5.84 16.62 5 18.4 5 21.52 5 24 7.45 24 10.6c0 4.8-4.4 8.5-8.88 12.2-.32.26-.72.4-1.12.4Z"
-          fill="#FF6E54"
-        />
-        <path
-          d="M8.5 8.2c-1.1.3-2 1.25-2.1 2.4"
-          stroke="#FFFFFF"
-          strokeOpacity="0.45"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-        />
-        <circle cx="21.5" cy="20.5" r="4.5" fill="#F78F1C" stroke="#F6F7FC" strokeWidth="1.4" />
-        <circle cx="21.5" cy="20.5" r="1.9" fill="#FFE45E" />
-      </svg>
+      <span
+        className={count > 0 ? "fc-heart-badge__icon fc-heart-pop" : "fc-heart-badge__icon"}
+        key={count}
+      >
+        <svg aria-hidden="true" width="26" height="26" viewBox="0 0 28 28" fill="none">
+          <path
+            d="M14 23.2c-.4 0-.8-.14-1.12-.4C8.4 19.1 4 15.4 4 10.6 4 7.45 6.48 5 9.6 5c1.78 0 3.45.84 4.4 2.18C14.95 5.84 16.62 5 18.4 5 21.52 5 24 7.45 24 10.6c0 4.8-4.4 8.5-8.88 12.2-.32.26-.72.4-1.12.4Z"
+            fill="#FF6E54"
+          />
+          <path
+            d="M8.5 8.2c-1.1.3-2 1.25-2.1 2.4"
+            stroke="#FFFFFF"
+            strokeOpacity="0.45"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
+          <circle cx="21.5" cy="20.5" r="4.5" fill="#F78F1C" stroke="#F6F7FC" strokeWidth="1.4" />
+          <circle cx="21.5" cy="20.5" r="1.9" fill="#FFE45E" />
+        </svg>
+      </span>
+      <span className="fc-heart-badge__count tabular-nums">{count}</span>
     </span>
   );
 }
@@ -138,6 +144,7 @@ export default function BookVocabularyFlashcardsPage() {
   const xpYield = getActivityXpYield(snapshot, activityKey);
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
+  const [navDirection, setNavDirection] = useState<"next" | "prev">("next");
   const [completed, setCompleted] = useState(false);
   const [revealedCount, setRevealedCount] = useState(0);
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -145,6 +152,7 @@ export default function BookVocabularyFlashcardsPage() {
   const revealedIdsRef = useRef<Set<string>>(new Set());
   const deckSessionIdRef = useRef<string>(crypto.randomUUID());
   const deckCompletedRef = useRef(false);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const speakTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const speechAvailable = isPronunciationAvailable();
 
@@ -202,6 +210,7 @@ export default function BookVocabularyFlashcardsPage() {
   const goPrevious = useCallback(() => {
     if (index === 0) return;
     cancelPronunciation();
+    setNavDirection("prev");
     setFlipped(false);
     setXpFloat(null);
     setIndex((prev) => prev - 1);
@@ -227,6 +236,7 @@ export default function BookVocabularyFlashcardsPage() {
       }
       return;
     }
+    setNavDirection("next");
     setFlipped(false);
     setXpFloat(null);
     setIndex((prev) => prev + 1);
@@ -314,6 +324,7 @@ export default function BookVocabularyFlashcardsPage() {
   function restart() {
     cancelPronunciation();
     clearSpeakTimer();
+    setNavDirection("next");
     setIndex(0);
     setFlipped(false);
     setCompleted(false);
@@ -325,9 +336,10 @@ export default function BookVocabularyFlashcardsPage() {
   }
 
   if (completed) {
+    const allFlipped = items.length > 0 && revealedCount >= items.length;
     return (
       <AppShell className="vocabulary-session-page" hideNavigation>
-        <div className="fc-page">
+        <div className="fc-page" data-seasonal={seasonalPack?.seasonId}>
           <header className="fc-topbar">
             <button
               aria-label="Fechar flashcards"
@@ -353,7 +365,7 @@ export default function BookVocabularyFlashcardsPage() {
             </div>
           </header>
 
-          <section className="activity-completion" role="status">
+          <section className="activity-completion activity-completion--fc" role="status">
             <ConfettiBurst tier="high" />
             <span className="activity-completion__icon completion-hero-bounce" aria-hidden="true">
               <AppIcon name="check" size={30} />
@@ -362,8 +374,16 @@ export default function BookVocabularyFlashcardsPage() {
               {seasonalPack?.badge ?? "Flashcards concluídos"}
             </span>
             <h2>Você revisou {vocabSet.title}</h2>
+            <div className="fc-completion-stats">
+              <span className="fc-counter-pill tabular-nums">
+                {revealedCount} / {items.length} reveladas
+              </span>
+            </div>
             <p>
-              <AnimatedScoreValue value={items.length} /> palavras estudadas nesta rodada.
+              <AnimatedScoreValue value={items.length} /> palavras percorridas nesta rodada.{" "}
+              {allFlipped
+                ? "Baralho completo — progresso registrado!"
+                : `Vire todos os ${items.length} cards para concluir o baralho por completo.`}
             </p>
             <div className="activity-completion__actions">
               {isSeasonal ? (
@@ -414,7 +434,7 @@ export default function BookVocabularyFlashcardsPage() {
 
   return (
     <AppShell className="vocabulary-session-page" hideNavigation>
-      <div className="fc-page">
+      <div className="fc-page" data-seasonal={seasonalPack?.seasonId}>
         <header className="fc-topbar">
           <button
             aria-label="Fechar flashcards"
@@ -440,8 +460,49 @@ export default function BookVocabularyFlashcardsPage() {
           </div>
         </header>
 
+        <div className="fc-deck-header">
+          <span className="fc-deck-title">
+            {seasonalPack?.badge ? (
+              <>
+                <span className="fc-deck-badge">{seasonalPack.badge}</span>
+                <span>{vocabSet.title}</span>
+              </>
+            ) : (
+              vocabSet.title
+            )}
+          </span>
+          <span className="fc-counter-pill tabular-nums">
+            {index + 1} / {items.length}
+          </span>
+        </div>
+
         <div className="fc-main">
-          <div className="fc-stage">
+          <div
+            className="fc-stage"
+            onTouchCancel={() => {
+              touchStartRef.current = null;
+            }}
+            onTouchEnd={(event) => {
+              const start = touchStartRef.current;
+              touchStartRef.current = null;
+              if (start !== null && event.changedTouches.length > 0) {
+                const dx = event.changedTouches[0].clientX - start.x;
+                const dy = event.changedTouches[0].clientY - start.y;
+                if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy)) {
+                  if (dx < 0) goNext();
+                  else goPrevious();
+                }
+              }
+            }}
+            onTouchStart={(event) => {
+              if (event.touches.length > 0) {
+                touchStartRef.current = {
+                  x: event.touches[0].clientX,
+                  y: event.touches[0].clientY,
+                };
+              }
+            }}
+          >
             <div
               aria-hidden="true"
               className={`fc-peek fc-peek--prev${index === 0 ? " is-empty" : ""}`}
@@ -454,7 +515,7 @@ export default function BookVocabularyFlashcardsPage() {
                   : `${current.en}. Toque para revelar a tradução em português.`
               }
               aria-pressed={flipped}
-              className="fc-card-shell fc-card-enter"
+              className={`fc-card-shell fc-card-enter fc-card-enter--${navDirection}`}
               key={current.id}
               onClick={(event) => {
                 if ((event.target as HTMLElement).closest("button")) return;
@@ -479,27 +540,52 @@ export default function BookVocabularyFlashcardsPage() {
 
               <div className={`fc-card-inner${flipped ? " is-flipped" : ""}`}>
                 <div className="fc-card-face fc-card-face--front" aria-hidden={flipped}>
+                  <span aria-hidden="true" className="fc-card-index tabular-nums">
+                    #{String(index + 1).padStart(2, "0")}
+                  </span>
                   <div className="fc-visual">
                     {isSeasonal && current.imageUrl ? (
                       <img
                         alt={current.en}
                         className="fc-seasonal-art"
                         draggable={false}
-                        height={156}
+                        height={168}
                         src={current.imageUrl}
-                        width={156}
+                        width={168}
                       />
                     ) : current.en.trim().toLowerCase() === "coffee" ? (
                       <CoffeeCupIllustration />
                     ) : (
-                      <BookVisual item={current} size={126} />
+                      <BookVisual item={current} size={140} />
                     )}
                   </div>
 
                   <h2 className="fc-word">{current.en}</h2>
+                  <span aria-hidden="true" className="fc-front-cue">
+                    Toque para virar ↻
+                  </span>
                 </div>
 
                 <div className="fc-card-face fc-card-face--back" aria-hidden={!flipped}>
+                  <span aria-hidden="true" className="fc-card-index tabular-nums">
+                    #{String(index + 1).padStart(2, "0")}
+                  </span>
+                  <div aria-hidden="true" className="fc-back-thumb">
+                    {isSeasonal && current.imageUrl ? (
+                      <img
+                        alt=""
+                        className="fc-back-thumb__img"
+                        draggable={false}
+                        height={52}
+                        src={current.imageUrl}
+                        width={52}
+                      />
+                    ) : current.en.trim().toLowerCase() === "coffee" ? (
+                      <CoffeeCupIllustration />
+                    ) : (
+                      <BookVisual decorative item={current} size={48} />
+                    )}
+                  </div>
                   <span className="fc-back-label">Português</span>
                   <strong className="fc-back-translation">{current.pt}</strong>
                   <span className="fc-back-en">{current.en}</span>
@@ -573,7 +659,8 @@ export default function BookVocabularyFlashcardsPage() {
               onClick={toggleFlip}
               type="button"
             >
-              Virar
+              <span>{flipped ? "Ver inglês" : "Virar"}</span>
+              <span aria-hidden="true" className="fc-flip-btn__icon">↻</span>
             </button>
 
             <button

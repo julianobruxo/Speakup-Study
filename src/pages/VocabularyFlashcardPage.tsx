@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import AppIcon from "../components/AppIcon";
 import { AppShell } from "../components/AppShell";
 import { AnimatedScoreValue, ConfettiBurst } from "../components/ConfettiBurst";
+import XpYieldBadge from "../components/XpYieldBadge";
 import { getVocabularyEntriesByCategory } from "../content/data/vocabulary";
 import { VisualAsset } from "../content/assets/visualResolver";
 import {
@@ -54,21 +55,27 @@ function HeartMasteryBadge({ count }: { count: number }) {
       title={`${count} palavras reveladas nesta sessão`}
       aria-label={`${count} palavras reveladas`}
     >
-      <svg aria-hidden="true" width="28" height="28" viewBox="0 0 28 28" fill="none">
-        <path
-          d="M14 23.2c-.4 0-.8-.14-1.12-.4C8.4 19.1 4 15.4 4 10.6 4 7.45 6.48 5 9.6 5c1.78 0 3.45.84 4.4 2.18C14.95 5.84 16.62 5 18.4 5 21.52 5 24 7.45 24 10.6c0 4.8-4.4 8.5-8.88 12.2-.32.26-.72.4-1.12.4Z"
-          fill="#FF6E54"
-        />
-        <path
-          d="M8.5 8.2c-1.1.3-2 1.25-2.1 2.4"
-          stroke="#FFFFFF"
-          strokeOpacity="0.45"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-        />
-        <circle cx="21.5" cy="20.5" r="4.5" fill="#F78F1C" stroke="#F6F7FC" strokeWidth="1.4" />
-        <circle cx="21.5" cy="20.5" r="1.9" fill="#FFE45E" />
-      </svg>
+      <span
+        className={count > 0 ? "fc-heart-badge__icon fc-heart-pop" : "fc-heart-badge__icon"}
+        key={count}
+      >
+        <svg aria-hidden="true" width="26" height="26" viewBox="0 0 28 28" fill="none">
+          <path
+            d="M14 23.2c-.4 0-.8-.14-1.12-.4C8.4 19.1 4 15.4 4 10.6 4 7.45 6.48 5 9.6 5c1.78 0 3.45.84 4.4 2.18C14.95 5.84 16.62 5 18.4 5 21.52 5 24 7.45 24 10.6c0 4.8-4.4 8.5-8.88 12.2-.32.26-.72.4-1.12.4Z"
+            fill="#FF6E54"
+          />
+          <path
+            d="M8.5 8.2c-1.1.3-2 1.25-2.1 2.4"
+            stroke="#FFFFFF"
+            strokeOpacity="0.45"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
+          <circle cx="21.5" cy="20.5" r="4.5" fill="#F78F1C" stroke="#F6F7FC" strokeWidth="1.4" />
+          <circle cx="21.5" cy="20.5" r="1.9" fill="#FFE45E" />
+        </svg>
+      </span>
+      <span className="fc-heart-badge__count tabular-nums">{count}</span>
     </span>
   );
 }
@@ -292,16 +299,24 @@ export default function VocabularyFlashcardPage() {
             >
               <span className="fc-topbar__fill progress-shimmer" style={{ width: "100%" }} />
             </div>
-            <HeartMasteryBadge count={revealedCount} />
+            <div className="fc-topbar__meta">
+              <XpYieldBadge percent={xpYield.percent} />
+              <HeartMasteryBadge count={revealedCount} />
+            </div>
           </header>
 
-          <section className="activity-completion" role="status">
+          <section className="activity-completion activity-completion--fc" role="status">
             <ConfettiBurst tier="high" />
             <span className="activity-completion__icon completion-hero-bounce" aria-hidden="true">
               <AppIcon name="check" size={30} />
             </span>
             <span className="activity-completion__kicker">Sessão concluída</span>
             <h2>Você concluiu Partes do corpo</h2>
+            <div className="fc-completion-stats">
+              <span className="fc-counter-pill tabular-nums">
+                {revealedCount} / {BODY_PARTS.length} reveladas
+              </span>
+            </div>
             <p>
               <AnimatedScoreValue value={BODY_PARTS.length} /> palavras estudadas ·{" "}
               {completionAwardedXp === null
@@ -372,6 +387,7 @@ export default function VocabularyFlashcardPage() {
           </div>
 
           <div className="fc-topbar__right">
+            <XpYieldBadge percent={xpYield.percent} />
             <button
               aria-label={soundEnabled ? "Desativar som" : "Ativar som"}
               aria-pressed={soundEnabled}
@@ -389,6 +405,13 @@ export default function VocabularyFlashcardPage() {
             <HeartMasteryBadge count={revealedCount} />
           </div>
         </header>
+
+        <div className="fc-deck-header">
+          <span className="fc-deck-title">Partes do corpo</span>
+          <span className="fc-counter-pill tabular-nums">
+            {currentIndex + 1} / {BODY_PARTS.length}
+          </span>
+        </div>
 
         <div className="fc-main">
           <div className="fc-stage">
@@ -435,6 +458,9 @@ export default function VocabularyFlashcardPage() {
             >
               <div className={`fc-card-inner${flipped ? " is-flipped" : ""}`}>
                 <div className="fc-card-face fc-card-face--front" aria-hidden={flipped}>
+                  <span aria-hidden="true" className="fc-card-index tabular-nums">
+                    #{String(currentIndex + 1).padStart(2, "0")}
+                  </span>
                   <div className="fc-visual">
                     <VisualAsset
                       className="flashcard-visual"
@@ -443,9 +469,22 @@ export default function VocabularyFlashcardPage() {
                     />
                   </div>
                   <h2 className="fc-word">{entry.term}</h2>
+                  <span aria-hidden="true" className="fc-front-cue">
+                    Toque para virar ↻
+                  </span>
                 </div>
 
                 <div className="fc-card-face fc-card-face--back" aria-hidden={!flipped}>
+                  <span aria-hidden="true" className="fc-card-index tabular-nums">
+                    #{String(currentIndex + 1).padStart(2, "0")}
+                  </span>
+                  <div aria-hidden="true" className="fc-back-thumb">
+                    <VisualAsset
+                      className="fc-back-thumb__img"
+                      label=""
+                      visualKey={entry.visualKey ?? entry.id}
+                    />
+                  </div>
                   <span className="fc-back-label">Português</span>
                   <strong className="fc-back-translation">{entry.translation}</strong>
                   <span className="fc-back-en">{entry.term}</span>
@@ -498,7 +537,8 @@ export default function VocabularyFlashcardPage() {
               onClick={revealCard}
               type="button"
             >
-              Virar
+              <span>{flipped ? "Ver inglês" : "Virar"}</span>
+              <span aria-hidden="true" className="fc-flip-btn__icon">↻</span>
             </button>
 
             <button

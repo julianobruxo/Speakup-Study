@@ -1547,8 +1547,8 @@ html[data-animations="off"] .coin-sprite-anim {
 /* ---- Slice 2B: Dedicated Seasonal Flashcard Artwork ---- */
 
 .fc-seasonal-art {
-  width: 156px;
-  height: 156px;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   border-radius: 14px;
   display: block;
