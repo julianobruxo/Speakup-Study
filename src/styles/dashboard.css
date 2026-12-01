@@ -1304,17 +1304,12 @@ button.dash-setting-row:not(.dash-setting-row--danger):hover {
   background: none;
 }
 
-/* Seasonal variants (natal, verao, outono, inverno, halloween) */
+/* Dedicated Christmas 16-bit hero artwork renders cleanly with zero tint/scrim */
 .home-hero-banner--natal .home-hero__bg {
-  filter: saturate(0.88) brightness(0.84) hue-rotate(-14deg);
+  filter: none;
 }
 .home-hero-banner--natal .home-hero__scrim {
-  background: linear-gradient(
-    90deg,
-    rgba(13, 32, 74, 0.14) 0%,
-    rgba(13, 32, 74, 0.34) 48%,
-    rgba(18, 39, 92, 0.84) 100%
-  );
+  background: none;
 }
 
 .home-hero-banner--verao .home-hero__bg {
@@ -2328,4 +2323,99 @@ html[data-animations="off"] .home-hero__particle {
 
 .league-hof-card {
   margin-top: 4px;
+}
+
+/* ---- Slice 2B: Swipeable Home Hero Carousel Controls ---- */
+
+.home-hero-carousel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.home-hero-carousel[data-slide-count]:not([data-slide-count="1"]) .home-hero-banner {
+  padding-right: 52px;
+}
+
+.home-hero-banner--natal .home-hero__title {
+  font-size: clamp(1.72rem, 2.25vw, 2.28rem);
+}
+
+.home-hero-carousel__arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 4;
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  border: 2px solid #16143a;
+  background: rgba(255, 253, 249, 0.88);
+  color: #16143a;
+  box-shadow: 0 2px 0 #16143a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 120ms ease, background-color 120ms ease;
+}
+
+.home-hero-carousel__arrow:hover {
+  background: #ffe46b;
+}
+
+.home-hero-carousel__arrow:active {
+  transform: translateY(calc(-50% + 1px));
+  box-shadow: 0 1px 0 #16143a;
+}
+
+.home-hero-carousel__arrow--prev {
+  left: 10px;
+}
+
+.home-hero-carousel__arrow--next {
+  right: 10px;
+}
+
+.home-hero-carousel__dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 14px;
+}
+
+.home-hero-carousel__dot {
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border-radius: 3px;
+  border: 2px solid #16143a;
+  background: #d9def2;
+  cursor: pointer;
+  transition: width 140ms ease, background-color 140ms ease;
+}
+
+.home-hero-carousel__dot.is-active {
+  width: 24px;
+  background: #ffc928;
+  box-shadow: 0 2px 0 #16143a;
+}
+
+@media (max-width: 1023px) {
+  .home-hero-carousel[data-slide-count]:not([data-slide-count="1"]) .home-hero-banner {
+    padding-right: 0;
+  }
+
+  .home-hero-carousel__arrow {
+    top: 28%;
+  }
+}
+
+@media (max-width: 640px) {
+  .home-hero-carousel__arrow {
+    display: none;
+  }
 }

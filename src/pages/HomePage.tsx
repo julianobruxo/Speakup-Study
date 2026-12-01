@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import AppDialog from "../components/AppDialog";
 import AppIcon from "../components/AppIcon";
@@ -6,7 +6,7 @@ import { AppShell } from "../components/AppShell";
 import PixelAvatar from "../components/PixelAvatar";
 import { LIVRO_INTRO } from "../content/books/intro";
 import {
-  resolveActiveHeroTheme,
+  resolveHeroSlides,
   type HeroParticleKind,
 } from "../content/home/heroThemes";
 import { fetchGlobalWeeklyStandings } from "../services/firebase/leaderboardSync";
@@ -81,10 +81,65 @@ export default function HomePage() {
   const [memoryPickerOpen, setMemoryPickerOpen] = useState(false);
 
   const seasonQuery = searchParams.get("season");
-  const heroTheme = useMemo(
-    () => resolveActiveHeroTheme(new Date(), seasonQuery),
+  const heroSlides = useMemo(
+    () => resolveHeroSlides(new Date(), seasonQuery),
     [seasonQuery],
   );
+  const [slideIndex, setSlideIndex] = useState(0);
+  const [carouselPaused, setCarouselPaused] = useState(false);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function"
+      ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      : false,
+  );
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const carouselRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setSlideIndex(0);
+  }, [heroSlides.length, seasonQuery]);
+
+  useEffect(() => {
+    if (
+      typeof window === "undefined" ||
+      typeof window.matchMedia !== "function"
+    ) {
+      return;
+    }
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const onChange = () => setPrefersReducedMotion(mq.matches);
+    onChange();
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  useEffect(() => {
+    if (heroSlides.length <= 1 || carouselPaused || prefersReducedMotion) {
+      return;
+    }
+    if (
+      typeof document !== "undefined" &&
+      document.documentElement.dataset.animations === "off"
+    ) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setSlideIndex((current) => (current + 1) % heroSlides.length);
+    }, 5500);
+    return () => window.clearInterval(timer);
+  }, [heroSlides.length, carouselPaused, prefersReducedMotion]);
+
+  const safeSlideIndex = slideIndex < heroSlides.length ? slideIndex : 0;
+  const activeSlide = heroSlides[safeSlideIndex] ?? heroSlides[0];
+  const heroTheme = activeSlide.theme;
+
+  function stepSlide(delta: number) {
+    if (heroSlides.length <= 1) return;
+    setSlideIndex(
+      (current) => (current + delta + heroSlides.length) % heroSlides.length,
+    );
+  }
 
   const coins = wallet?.coins ?? 0;
   const preferredName = getPreferredDisplayName(snapshot?.profile);
@@ -172,43 +227,133 @@ export default function HomePage() {
         </div>
       </header>
 
-      {/* 1. Full-Width 16-Bit Adventure Hero Banner (Seasonal-Ready 1:1 SoT Artwork) */}
-      <section
-        aria-label="Sua aventura no inglês"
-        className={`home-hero-banner home-hero-banner--${heroTheme.id} ${
-          heroTheme.darkText ? "is-light-scrim" : "is-dark-scrim"
-        }`}
-        data-season={heroTheme.id}
+      {/* 1. Full-Width 16-Bit Adventure Hero Carousel (Max 3 Active Slides; Slide 1 = 1:1 SoT) */}
+      <div
+        aria-label="Destaques da sua aventura no inglês"
+        aria-roledescription="carousel"
+        className="home-hero-carousel"
+        data-slide-count={heroSlides.length}
+        data-slide-index={safeSlideIndex}
+        onBlurCapture={(event) => {
+          if (
+            carouselRef.current &&
+            !carouselRef.current.contains(event.relatedTarget as Node | null)
+          ) {
+            setCarouselPaused(false);
+          }
+        }}
+        onFocusCapture={() => setCarouselPaused(true)}
+        onMouseEnter={() => setCarouselPaused(true)}
+        onMouseLeave={() => setCarouselPaused(false)}
+        onTouchCancel={() => {
+          touchStartRef.current = null;
+          setCarouselPaused(false);
+        }}
+        onTouchEnd={(event) => {
+          const start = touchStartRef.current;
+          touchStartRef.current = null;
+          if (start !== null && event.changedTouches.length > 0) {
+            const dx = event.changedTouches[0].clientX - start.x;
+            const dy = event.changedTouches[0].clientY - start.y;
+            if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy)) {
+              stepSlide(dx < 0 ? 1 : -1);
+            }
+          }
+          setCarouselPaused(false);
+        }}
+        onTouchStart={(event) => {
+          setCarouselPaused(true);
+          if (event.touches.length > 0) {
+            touchStartRef.current = {
+              x: event.touches[0].clientX,
+              y: event.touches[0].clientY,
+            };
+          }
+        }}
+        ref={carouselRef}
+        role="region"
       >
-        <div aria-hidden="true" className="home-hero__media">
-          <img
-            alt=""
-            className="home-hero__bg"
-            draggable={false}
-            src={heroTheme.backgroundUrl}
-          />
-          <div className="home-hero__scrim" />
-          <HeroAmbientParticles kind={heroTheme.particleKind} />
-        </div>
+        <section
+          aria-label={heroTheme.headline}
+          className={`home-hero-banner home-hero-banner--${heroTheme.id} ${
+            heroTheme.darkText ? "is-light-scrim" : "is-dark-scrim"
+          }`}
+          data-season={heroTheme.id}
+          data-slot={activeSlide.slot}
+        >
+          <div aria-hidden="true" className="home-hero__media">
+            <img
+              alt=""
+              className="home-hero__bg"
+              draggable={false}
+              src={heroTheme.backgroundUrl}
+            />
+            <div className="home-hero__scrim" />
+            <HeroAmbientParticles kind={heroTheme.particleKind} />
+          </div>
 
-        <div className="home-hero__content">
-          {heroTheme.badge && (
-            <span className="home-hero__season-badge">{heroTheme.badge}</span>
+          <div className="home-hero__content">
+            {heroTheme.badge && (
+              <span className="home-hero__season-badge">{heroTheme.badge}</span>
+            )}
+            <h2 className="home-hero__title">{heroTheme.headline}</h2>
+            <p className="home-hero__subtitle">{heroTheme.subtitle}</p>
+            <button
+              className="home-hero__cta"
+              onClick={() => navigate(activeSlide.ctaTo)}
+              type="button"
+            >
+              <span aria-hidden="true" className="home-hero__cta-play">
+                ▶
+              </span>
+              <span>{heroTheme.ctaLabel}</span>
+            </button>
+          </div>
+
+          {heroSlides.length > 1 && (
+            <>
+              <button
+                aria-label="Banner anterior"
+                className="home-hero-carousel__arrow home-hero-carousel__arrow--prev"
+                onClick={() => stepSlide(-1)}
+                type="button"
+              >
+                <AppIcon name="chevron-left" size={18} strokeWidth={2.6} />
+              </button>
+              <button
+                aria-label="Próximo banner"
+                className="home-hero-carousel__arrow home-hero-carousel__arrow--next"
+                onClick={() => stepSlide(1)}
+                type="button"
+              >
+                <AppIcon name="chevron-right" size={18} strokeWidth={2.6} />
+              </button>
+            </>
           )}
-          <h2 className="home-hero__title">{heroTheme.headline}</h2>
-          <p className="home-hero__subtitle">{heroTheme.subtitle}</p>
-          <button
-            className="home-hero__cta"
-            onClick={() => navigate("/estudar")}
-            type="button"
+        </section>
+
+        {heroSlides.length > 1 && (
+          <div
+            aria-label="Selecionar banner"
+            className="home-hero-carousel__dots"
+            role="tablist"
           >
-            <span aria-hidden="true" className="home-hero__cta-play">
-              ▶
-            </span>
-            <span>{heroTheme.ctaLabel}</span>
-          </button>
-        </div>
-      </section>
+            {heroSlides.map((slide, idx) => (
+              <button
+                aria-label={`Ir para banner ${idx + 1}: ${slide.theme.label}`}
+                aria-selected={idx === safeSlideIndex}
+                className={`home-hero-carousel__dot ${
+                  idx === safeSlideIndex ? "is-active" : ""
+                }`}
+                key={slide.id}
+                onClick={() => setSlideIndex(idx)}
+                role="tab"
+                type="button"
+              />
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* 2. Main 2-Column Grid: Missão de hoje + Right Stacked Status Cards */}
       <div className="home-main-grid">

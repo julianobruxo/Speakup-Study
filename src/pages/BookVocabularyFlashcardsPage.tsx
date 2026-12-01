@@ -4,17 +4,14 @@ import AppIcon from "../components/AppIcon";
 import { AppShell, PageHeader } from "../components/AppShell";
 import { BookVisual } from "../components/BookVisual";
 import { AnimatedScoreValue, ConfettiBurst } from "../components/ConfettiBurst";
-import {
-  getIntroVocabularySet,
-  type BookSvgVariant,
-  type BookVocabularyItem,
-} from "../content/books/intro";
+import { getIntroVocabularySet } from "../content/books/intro";
+import { getSeasonalVocabularyPack } from "../content/seasonal/packs";
 import {
   cancelPronunciation,
   isPronunciationAvailable,
   speakEnglish,
 } from "../services/audio/pronunciation";
-import { formatXpToast } from "../components/XpYieldBadge";
+import XpYieldBadge, { formatXpToast } from "../components/XpYieldBadge";
 import { playSfx } from "../services/audio/sfx";
 import {
   getActivityXpYield,
@@ -24,27 +21,6 @@ import {
 import { useEngagement } from "../services/progress/useEngagement";
 import { recordSrsReview } from "../services/progress/spacedRepetition";
 import "../styles/activities.css";
-
-const POS_BY_VARIANT: Record<BookSvgVariant, string> = {
-  greeting: "Expressão",
-  school: "Substantivo",
-  globe: "Substantivo",
-  clothing: "Substantivo",
-  transport: "Substantivo",
-  home: "Substantivo",
-  briefcase: "Profissão",
-  food: "Substantivo",
-  sport: "Esporte",
-  calendar: "Tempo",
-  health: "Saúde",
-  place: "Lugar",
-  weekend: "Atividade",
-  subject: "Disciplina",
-};
-
-function getPartOfSpeech(item: BookVocabularyItem): string {
-  return POS_BY_VARIANT[item.svgVariant] ?? "Substantivo";
-}
 
 function HeartMasteryBadge({ count }: { count: number }) {
   return (
@@ -148,10 +124,17 @@ function CoffeeCupIllustration() {
 
 export default function BookVocabularyFlashcardsPage() {
   const navigate = useNavigate();
-  const { setId } = useParams();
-  const vocabSet = getIntroVocabularySet(setId);
+  const { setId, packId } = useParams();
+  const isSeasonal = Boolean(packId);
+  const seasonalPack = isSeasonal ? getSeasonalVocabularyPack(packId) : undefined;
+  const vocabSet = isSeasonal ? seasonalPack : getIntroVocabularySet(setId);
+  const backRoute = isSeasonal
+    ? (seasonalPack?.backTo ?? "/")
+    : "/livro/intro/vocabulario";
   const { snapshot } = useEngagement();
-  const activityKey = `vocab:${setId ?? "unknown"}:flashcards`;
+  const activityKey = isSeasonal
+    ? `seasonal:${packId ?? "unknown"}:flashcards`
+    : `vocab:${setId ?? "unknown"}:flashcards`;
   const xpYield = getActivityXpYield(snapshot, activityKey);
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
@@ -188,7 +171,7 @@ export default function BookVocabularyFlashcardsPage() {
       cancelPronunciation();
       clearSpeakTimer();
     };
-  }, [setId, clearSpeakTimer]);
+  }, [setId, packId, clearSpeakTimer]);
 
   useEffect(() => {
     cancelPronunciation();
@@ -251,7 +234,7 @@ export default function BookVocabularyFlashcardsPage() {
 
   const handleRateCard = useCallback(
     (remembered: boolean) => {
-      if (!current || !vocabSet) return;
+      if (!current || !vocabSet || isSeasonal) return;
       if (index < items.length - 1) {
         playSfx(remembered ? "correct" : "wrong");
       }
@@ -263,7 +246,7 @@ export default function BookVocabularyFlashcardsPage() {
       }).catch(() => undefined);
       goNext();
     },
-    [current, vocabSet, index, items.length, goNext],
+    [current, vocabSet, isSeasonal, index, items.length, goNext],
   );
 
   const handleSpeak = useCallback(() => {
@@ -303,20 +286,24 @@ export default function BookVocabularyFlashcardsPage() {
 
   if (!vocabSet) {
     return (
-      <AppShell activeNav="study" className="standard-page">
-        <PageHeader backTo="/livro/intro/vocabulario" title="Flashcards" />
+      <AppShell activeNav={isSeasonal ? "home" : "study"} className="standard-page">
+        <PageHeader backTo={backRoute} title="Flashcards" />
         <div className="activity-page-container">
           <section className="empty-state">
-            <h2 className="empty-state__title">Conjunto não encontrado</h2>
+            <h2 className="empty-state__title">
+              {isSeasonal ? "Especial não encontrado" : "Conjunto não encontrado"}
+            </h2>
             <p className="empty-state__body">
-              Escolha outro conjunto de vocabulário do Livro Intro para praticar.
+              {isSeasonal
+                ? "Volte ao início para explorar os conteúdos e especiais disponíveis."
+                : "Escolha outro conjunto de vocabulário do Livro Intro para praticar."}
             </p>
             <button
               className="btn-3d-primary"
-              onClick={() => navigate("/livro/intro/vocabulario")}
+              onClick={() => navigate(backRoute)}
               type="button"
             >
-              Voltar ao vocabulário
+              {isSeasonal ? "Voltar ao início" : "Voltar ao vocabulário"}
             </button>
           </section>
         </div>
@@ -345,7 +332,7 @@ export default function BookVocabularyFlashcardsPage() {
             <button
               aria-label="Fechar flashcards"
               className="icon-btn-minimal"
-              onClick={() => navigate("/livro/intro/vocabulario")}
+              onClick={() => navigate(backRoute)}
               type="button"
             >
               <AppIcon name="close" size={20} strokeWidth={1.8} />
@@ -360,7 +347,10 @@ export default function BookVocabularyFlashcardsPage() {
             >
               <span className="fc-topbar__fill progress-shimmer" style={{ width: "100%" }} />
             </div>
-            <HeartMasteryBadge count={revealedCount} />
+            <div className="fc-topbar__meta">
+              <XpYieldBadge percent={xpYield.percent} />
+              <HeartMasteryBadge count={revealedCount} />
+            </div>
           </header>
 
           <section className="activity-completion" role="status">
@@ -368,22 +358,35 @@ export default function BookVocabularyFlashcardsPage() {
             <span className="activity-completion__icon completion-hero-bounce" aria-hidden="true">
               <AppIcon name="check" size={30} />
             </span>
-            <span className="activity-completion__kicker">Flashcards concluídos</span>
+            <span className="activity-completion__kicker">
+              {seasonalPack?.badge ?? "Flashcards concluídos"}
+            </span>
             <h2>Você revisou {vocabSet.title}</h2>
             <p>
               <AnimatedScoreValue value={items.length} /> palavras estudadas nesta rodada.
             </p>
             <div className="activity-completion__actions">
-              <button
-                className="btn-3d-primary btn-tactile"
-                onClick={() =>
-                  navigate(`/livro/intro/vocabulario/${vocabSet.id}/memoria`)
-                }
-                type="button"
-              >
-                <AppIcon name="grid" size={18} />
-                <span>Jogar Memória</span>
-              </button>
+              {isSeasonal ? (
+                <button
+                  className="btn-3d-primary btn-tactile"
+                  onClick={() => navigate(backRoute)}
+                  type="button"
+                >
+                  <AppIcon name="home" size={18} />
+                  <span>Voltar ao início</span>
+                </button>
+              ) : (
+                <button
+                  className="btn-3d-primary btn-tactile"
+                  onClick={() =>
+                    navigate(`/livro/intro/vocabulario/${vocabSet.id}/memoria`)
+                  }
+                  type="button"
+                >
+                  <AppIcon name="grid" size={18} />
+                  <span>Jogar Memória</span>
+                </button>
+              )}
               <button
                 className="btn-pill-outline btn-tactile"
                 onClick={restart}
@@ -392,14 +395,16 @@ export default function BookVocabularyFlashcardsPage() {
                 <AppIcon name="refresh" size={18} />
                 <span>Rever flashcards</span>
               </button>
-              <button
-                className="btn-soft btn-tactile"
-                onClick={() => navigate("/livro/intro/vocabulario")}
-                type="button"
-              >
-                <AppIcon name="book" size={18} />
-                <span>Outros conjuntos</span>
-              </button>
+              {!isSeasonal && (
+                <button
+                  className="btn-soft btn-tactile"
+                  onClick={() => navigate("/livro/intro/vocabulario")}
+                  type="button"
+                >
+                  <AppIcon name="book" size={18} />
+                  <span>Outros conjuntos</span>
+                </button>
+              )}
             </div>
           </section>
         </div>
@@ -414,7 +419,7 @@ export default function BookVocabularyFlashcardsPage() {
           <button
             aria-label="Fechar flashcards"
             className="icon-btn-minimal"
-            onClick={() => navigate("/livro/intro/vocabulario")}
+            onClick={() => navigate(backRoute)}
             type="button"
           >
             <AppIcon name="close" size={20} strokeWidth={1.8} />
@@ -429,7 +434,10 @@ export default function BookVocabularyFlashcardsPage() {
           >
             <span className="fc-topbar__fill progress-shimmer" style={{ width: `${progress}%` }} />
           </div>
-          <HeartMasteryBadge count={revealedCount} />
+          <div className="fc-topbar__meta">
+            <XpYieldBadge percent={xpYield.percent} />
+            <HeartMasteryBadge count={revealedCount} />
+          </div>
         </header>
 
         <div className="fc-main">
@@ -445,6 +453,7 @@ export default function BookVocabularyFlashcardsPage() {
                   ? `${current.en} significa ${current.pt}. Toque para ocultar tradução.`
                   : `${current.en}. Toque para revelar a tradução em português.`
               }
+              aria-pressed={flipped}
               className="fc-card-shell fc-card-enter"
               key={current.id}
               onClick={(event) => {
@@ -471,7 +480,16 @@ export default function BookVocabularyFlashcardsPage() {
               <div className={`fc-card-inner${flipped ? " is-flipped" : ""}`}>
                 <div className="fc-card-face fc-card-face--front" aria-hidden={flipped}>
                   <div className="fc-visual">
-                    {current.en.trim().toLowerCase() === "coffee" ? (
+                    {isSeasonal && current.imageUrl ? (
+                      <img
+                        alt={current.en}
+                        className="fc-seasonal-art"
+                        draggable={false}
+                        height={156}
+                        src={current.imageUrl}
+                        width={156}
+                      />
+                    ) : current.en.trim().toLowerCase() === "coffee" ? (
                       <CoffeeCupIllustration />
                     ) : (
                       <BookVisual item={current} size={126} />
@@ -479,7 +497,6 @@ export default function BookVocabularyFlashcardsPage() {
                   </div>
 
                   <h2 className="fc-word">{current.en}</h2>
-                  <span className="fc-pos">{getPartOfSpeech(current)}</span>
                 </div>
 
                 <div className="fc-card-face fc-card-face--back" aria-hidden={!flipped}>
@@ -510,7 +527,13 @@ export default function BookVocabularyFlashcardsPage() {
           </div>
 
           <div className="fc-translation-slot" aria-live="polite">
-            {flipped ? (
+            {isSeasonal ? (
+              <span className="fc-translation-hint">
+                {flipped
+                  ? "Ouça a pronúncia e toque em Próximo para continuar"
+                  : "Toque no card para virar e ouça a pronúncia"}
+              </span>
+            ) : flipped ? (
               <div className="fc-srs-rate" role="group" aria-label="Avaliar memória desta palavra">
                 <button
                   className="btn-pill-outline fc-srs-btn fc-srs-btn--hard btn-tactile"

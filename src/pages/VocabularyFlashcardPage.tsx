@@ -443,7 +443,6 @@ export default function VocabularyFlashcardPage() {
                     />
                   </div>
                   <h2 className="fc-word">{entry.term}</h2>
-                  <span className="fc-pos">Substantivo</span>
                 </div>
 
                 <div className="fc-card-face fc-card-face--back" aria-hidden={!flipped}>

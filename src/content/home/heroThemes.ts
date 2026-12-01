@@ -27,6 +27,15 @@ export interface HeroThemeConfig {
   darkText: boolean;
 }
 
+export type HeroSlideSlot = "initial" | "seasonal" | "promo";
+
+export interface HeroSlide {
+  id: string;
+  slot: HeroSlideSlot;
+  theme: HeroThemeConfig;
+  ctaTo: string;
+}
+
 export const HERO_THEMES: Record<HeroSeasonId, HeroThemeConfig> = {
   default: {
     id: "default",
@@ -42,12 +51,12 @@ export const HERO_THEMES: Record<HeroSeasonId, HeroThemeConfig> = {
     id: "natal",
     label: "Natal",
     badge: "Especial de Natal",
-    headline: "Sua aventura",
-    subtitle: "Feche o ano evoluindo no inglês com desafios festivos e consistência.",
-    ctaLabel: "Continuar estudando",
-    backgroundUrl: "/ui/home/hero-bg-default.png",
+    headline: "Vocabulário de Natal",
+    subtitle: "Aprenda 20 palavras e expressões natalinas com flashcards ilustrados.",
+    ctaLabel: "Explorar especial",
+    backgroundUrl: "/ui/home/hero-bg-natal.png",
     particleKind: "snow",
-    darkText: false,
+    darkText: true,
   },
   verao: {
     id: "verao",
@@ -102,9 +111,9 @@ export function isValidHeroSeasonId(value: string | null | undefined): value is 
 }
 
 function resolveCalendarSeason(month: number, day: number): HeroSeasonId {
-  // Highlighted Brazil / Southern Hemisphere seasonal windows; default banner
-  // renders across the rest of the year.
-  if (month === 12 && day >= 10) return "natal";
+  // Highlighted Brazil / Southern Hemisphere seasonal windows; Christmas runs
+  // across the entire month of December in America/Sao_Paulo.
+  if (month === 12) return "natal";
   if ((month === 10 && day >= 20) || (month === 11 && day <= 2)) return "halloween";
   if (month === 1 || month === 2) return "verao";
   if ((month === 4 && day >= 15) || (month === 5 && day <= 15)) return "outono";
@@ -145,4 +154,45 @@ export function resolveActiveHeroTheme(
 
   const sp = getSaoPauloDateParts(now);
   return HERO_THEMES[resolveCalendarSeason(sp.month, sp.day)];
+}
+
+/**
+ * Resolves up to 3 active Home hero carousel slides (`initial`, `seasonal`, `promo`).
+ * Slide 1 is always the 1:1 SoT default adventure banner; inactive slots are omitted.
+ */
+export function resolveHeroSlides(
+  now = new Date(),
+  queryOverride?: string | null,
+  promoSlide?: Omit<HeroSlide, "slot"> | null,
+): HeroSlide[] {
+  const slides: HeroSlide[] = [
+    {
+      id: "initial-default",
+      slot: "initial",
+      theme: HERO_THEMES.default,
+      ctaTo: "/estudar",
+    },
+  ];
+
+  const activeTheme = resolveActiveHeroTheme(now, queryOverride);
+  if (activeTheme.id !== "default") {
+    slides.push({
+      id: `seasonal-${activeTheme.id}`,
+      slot: "seasonal",
+      theme: activeTheme,
+      ctaTo:
+        activeTheme.id === "natal"
+          ? "/especial/natal/flashcards"
+          : "/estudar",
+    });
+  }
+
+  if (promoSlide) {
+    slides.push({
+      ...promoSlide,
+      slot: "promo",
+    });
+  }
+
+  return slides.slice(0, 3);
 }

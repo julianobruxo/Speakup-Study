@@ -1543,3 +1543,22 @@ html[data-animations="off"] .coin-sprite-anim {
   color: #5b6275;
   border-color: #d4d9e5;
 }
+
+/* ---- Slice 2B: Dedicated Seasonal Flashcard Artwork ---- */
+
+.fc-seasonal-art {
+  width: 156px;
+  height: 156px;
+  object-fit: contain;
+  border-radius: 14px;
+  display: block;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.fc-topbar__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}

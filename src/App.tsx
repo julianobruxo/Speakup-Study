@@ -63,6 +63,10 @@ export default function App() {
         path="/livro/intro/vocabulario/:setId/quiz"
         element={<BookVocabularyQuizPage />}
       />
+      <Route
+        path="/especial/:packId/flashcards"
+        element={<BookVocabularyFlashcardsPage />}
+      />
       <Route path="/loja" element={<ShopPage />} />
       <Route path="/progresso" element={<ProgressPage />} />
       <Route path="/liga" element={<LeaguePage />} />
