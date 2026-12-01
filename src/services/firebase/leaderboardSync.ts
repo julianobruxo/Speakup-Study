@@ -14,6 +14,7 @@ import { getFirebaseServices, isFirebaseConfigured } from "./config";
 import {
   ALLOWED_AVATAR_IDS,
   DEFAULT_DISPLAY_NAME,
+  getMonthKey,
   getPreferredDisplayName,
   isDefaultDisplayName,
   sanitizeAvatarTone,
@@ -25,6 +26,7 @@ import {
 const MAX_PROCESSED_EVENT_IDS = 500;
 const MAX_DELTA_PER_SYNC = 500;
 const MAX_INITIAL_WEEKLY_XP = 5000;
+const MAX_INITIAL_MONTHLY_XP = 15000;
 const MAX_INITIAL_TOTAL_XP = 50000;
 const MAX_CATCHUP_CHUNKS = 5;
 const MIN_LEAGUE_SIZE = 10;
@@ -38,6 +40,9 @@ export interface RemoteUserState {
   weeklyXp: number;
   weekKey: string;
   processedEventIds: string[];
+  monthlyXp?: number;
+  monthKey?: string;
+  monthlyXpUpdatedAt?: number;
 }
 
 export interface GlobalStandingsResult {
@@ -45,6 +50,127 @@ export interface GlobalStandingsResult {
   mode: "live" | "local";
   realPlayerCount: number;
   outsideTopLimit: boolean;
+}
+
+export interface MonthlyLeagueStanding extends LeagueStanding {
+  xpUpdatedAtMs: number;
+}
+
+export interface MonthlyStandingsResult {
+  standings: MonthlyLeagueStanding[];
+  mode: "live" | "local";
+  monthKey: string;
+  realPlayerCount: number;
+  outsideTopLimit: boolean;
+}
+
+export interface MonthlyHallOfFameResult {
+  entries: MonthlyLeagueStanding[];
+  mode: "live" | "local";
+  monthKey: string;
+}
+
+export function sortMonthlyStandings<
+  T extends { xp: number; xpUpdatedAtMs: number; name: string },
+>(entries: readonly T[]): T[] {
+  return [...entries].sort(
+    (left, right) =>
+      right.xp - left.xp ||
+      right.xpUpdatedAtMs - left.xpUpdatedAtMs ||
+      left.name.localeCompare(right.name),
+  );
+}
+
+export interface MonthlyTransitionInput {
+  existing: { monthlyXp?: number; totalXp?: number } | null;
+  localMonthlyXp: number;
+  syncedTotalXp: number;
+  eventDelta: number;
+}
+
+export interface MonthlyTransitionOutput {
+  shouldWrite: boolean;
+  monthlyXp: number;
+  totalXp: number;
+  monthlyXpIncreased: boolean;
+  madeProgress: boolean;
+  hasRemainingGap: boolean;
+}
+
+export function computeMonthlyEntryTransition(
+  input: MonthlyTransitionInput,
+): MonthlyTransitionOutput {
+  const { existing, localMonthlyXp, syncedTotalXp, eventDelta } = input;
+  if (!existing) {
+    const monthlyXp = Math.min(
+      Math.max(localMonthlyXp, eventDelta),
+      MAX_INITIAL_MONTHLY_XP,
+      syncedTotalXp,
+    );
+    if (monthlyXp <= 0) {
+      return {
+        shouldWrite: false,
+        monthlyXp: 0,
+        totalXp: syncedTotalXp,
+        monthlyXpIncreased: false,
+        madeProgress: false,
+        hasRemainingGap: false,
+      };
+    }
+    const totalXp = Math.max(
+      monthlyXp,
+      Math.min(syncedTotalXp, MAX_INITIAL_TOTAL_XP),
+    );
+    const safeMonthlyXp = Math.min(monthlyXp, totalXp);
+    return {
+      shouldWrite: true,
+      monthlyXp: safeMonthlyXp,
+      totalXp,
+      monthlyXpIncreased: true,
+      madeProgress: true,
+      hasRemainingGap: localMonthlyXp > safeMonthlyXp,
+    };
+  }
+
+  const prevMonthlyXp = Math.max(0, Math.trunc(existing.monthlyXp ?? 0));
+  const prevMonthlyTotal = Math.max(0, Math.trunc(existing.totalXp ?? 0));
+  const monthlyGap = Math.max(0, localMonthlyXp - prevMonthlyXp);
+  const appliedMonthlyDelta = Math.min(
+    Math.max(eventDelta, monthlyGap),
+    MAX_DELTA_PER_SYNC,
+  );
+  const targetMonthlyXp = prevMonthlyXp + appliedMonthlyDelta;
+  const totalXp = Math.min(
+    Math.max(prevMonthlyTotal, syncedTotalXp, targetMonthlyXp),
+    prevMonthlyTotal + MAX_DELTA_PER_SYNC,
+  );
+  const safeMonthlyXp = Math.min(targetMonthlyXp, totalXp);
+  const monthlyXpIncreased = safeMonthlyXp > prevMonthlyXp;
+  return {
+    shouldWrite: true,
+    monthlyXp: safeMonthlyXp,
+    totalXp,
+    monthlyXpIncreased,
+    madeProgress: monthlyXpIncreased || totalXp > prevMonthlyTotal,
+    hasRemainingGap: localMonthlyXp > safeMonthlyXp,
+  };
+}
+
+function toTimestampMs(value: unknown): number {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string") {
+    const parsed = Date.parse(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  if (
+    value &&
+    typeof value === "object" &&
+    "toMillis" in value &&
+    typeof (value as { toMillis?: unknown }).toMillis === "function"
+  ) {
+    return (value as { toMillis: () => number }).toMillis();
+  }
+  return 0;
 }
 
 let syncChain: Promise<void> = Promise.resolve();
@@ -81,8 +207,12 @@ export function enqueueLeaderboardSync(
 
     const uid = user.uid;
     const localWeekKey = snapshot.state.league.weekKey;
+    const currentSpMonthKey = getMonthKey();
+    const localMonthKey = snapshot.state.monthKey || currentSpMonthKey;
+    const canSyncMonthly = localMonthKey === currentSpMonthKey;
     const localTotalXp = Math.max(0, Math.trunc(snapshot.state.totalXp));
     const localWeeklyXp = Math.max(0, Math.trunc(snapshot.state.weeklyXp));
+    const localMonthlyXp = Math.max(0, Math.trunc(snapshot.state.monthlyXp ?? 0));
     const safeDisplayName = isDefaultDisplayName(snapshot.profile.displayName)
       ? DEFAULT_DISPLAY_NAME
       : snapshot.profile.displayName.trim().slice(0, 28);
@@ -93,6 +223,9 @@ export function enqueueLeaderboardSync(
       : "fox";
     const safeAvatarTone = sanitizeAvatarTone(snapshot.profile.avatarTone);
     const userRef = doc(services.db, "users", uid);
+
+    let syncedTotalXp = localTotalXp;
+    let eventAlreadyProcessed = false;
 
     for (let chunk = 0; chunk < MAX_CATCHUP_CHUNKS; chunk += 1) {
       const activeEvent = chunk === 0 ? event : undefined;
@@ -131,6 +264,9 @@ export function enqueueLeaderboardSync(
         const alreadyProcessed = Boolean(
           activeEvent && remoteEvents.includes(activeEvent.eventId),
         );
+        if (chunk === 0) {
+          eventAlreadyProcessed = alreadyProcessed;
+        }
         const eventDelta =
           activeEvent && !alreadyProcessed
             ? Math.max(
@@ -243,6 +379,8 @@ export function enqueueLeaderboardSync(
           updatedAt: serverTimestamp(),
         });
 
+        syncedTotalXp = Math.max(syncedTotalXp, nextTotalXp);
+
         const madeProgress =
           !existingUser ||
           nextTotalXp > baseTotal ||
@@ -253,6 +391,73 @@ export function enqueueLeaderboardSync(
       });
 
       if (!needsMoreChunks) break;
+    }
+
+    // Decoupled best-effort monthly sync: any failure here (e.g., clock skew
+    // near SP midnight or undeployed monthly rules) never aborts users/{uid}
+    // or leaderboard_weekly writes above.
+    if (canSyncMonthly) {
+      const monthlyEventDelta =
+        event && !eventAlreadyProcessed
+          ? Math.max(0, Math.min(Math.trunc(event.deltaXp), MAX_DELTA_PER_SYNC))
+          : 0;
+      const monthlyEntryRef = doc(
+        services.db,
+        "leaderboard_monthly",
+        localMonthKey,
+        "entries",
+        uid,
+      );
+      try {
+        for (let chunk = 0; chunk < MAX_CATCHUP_CHUNKS; chunk += 1) {
+          const chunkEventDelta = chunk === 0 ? monthlyEventDelta : 0;
+          const needsMoreMonthly = await runTransaction(
+            services.db,
+            async (tx) => {
+              const monthlySnap = await tx.get(monthlyEntryRef);
+              const existingMonthly = monthlySnap.exists()
+                ? (monthlySnap.data() as {
+                    monthlyXp?: number;
+                    totalXp?: number;
+                    xpUpdatedAt?: unknown;
+                  })
+                : null;
+
+              const transition = computeMonthlyEntryTransition({
+                existing: existingMonthly,
+                localMonthlyXp,
+                syncedTotalXp,
+                eventDelta: chunkEventDelta,
+              });
+
+              if (!transition.shouldWrite) return false;
+
+              const nextXpUpdatedAt =
+                !existingMonthly || transition.monthlyXpIncreased
+                  ? serverTimestamp()
+                  : existingMonthly.xpUpdatedAt;
+
+              if (!nextXpUpdatedAt) return false;
+
+              tx.set(monthlyEntryRef, {
+                displayName: safeDisplayName,
+                avatarId: safeAvatarId,
+                avatarTone: safeAvatarTone,
+                monthlyXp: transition.monthlyXp,
+                totalXp: transition.totalXp,
+                monthKey: localMonthKey,
+                xpUpdatedAt: nextXpUpdatedAt,
+                updatedAt: serverTimestamp(),
+              });
+
+              return transition.madeProgress && transition.hasRemainingGap;
+            },
+          );
+          if (!needsMoreMonthly) break;
+        }
+      } catch {
+        // Best-effort monthly sync: keep weekly & user sync unaffected.
+      }
     }
   });
 
@@ -272,6 +477,37 @@ export async function pullRemoteUserState(
     const snap = await getDoc(doc(services.db, "users", uid));
     if (!snap.exists()) return null;
     const data = snap.data() as Partial<RemoteUserState>;
+    const currentSpMonthKey = getMonthKey();
+    let remoteMonthlyXp: number | undefined;
+    let remoteMonthKey: string | undefined;
+    let remoteMonthlyXpUpdatedAt: number | undefined;
+    try {
+      const monthlySnap = await getDoc(
+        doc(
+          services.db,
+          "leaderboard_monthly",
+          currentSpMonthKey,
+          "entries",
+          uid,
+        ),
+      );
+      if (monthlySnap.exists()) {
+        const mData = monthlySnap.data() as {
+          monthlyXp?: number;
+          monthKey?: string;
+          xpUpdatedAt?: unknown;
+        };
+        remoteMonthlyXp = Math.max(0, Math.trunc(mData.monthlyXp ?? 0));
+        remoteMonthKey =
+          typeof mData.monthKey === "string"
+            ? mData.monthKey
+            : currentSpMonthKey;
+        const tsMs = toTimestampMs(mData.xpUpdatedAt);
+        if (tsMs > 0) remoteMonthlyXpUpdatedAt = tsMs;
+      }
+    } catch {
+      // Best-effort monthly hydration.
+    }
     return {
       displayName:
         typeof data.displayName === "string" && data.displayName.trim()
@@ -292,6 +528,11 @@ export async function pullRemoteUserState(
             (id): id is string => typeof id === "string",
           )
         : [],
+      ...(remoteMonthlyXp !== undefined ? { monthlyXp: remoteMonthlyXp } : {}),
+      ...(remoteMonthKey ? { monthKey: remoteMonthKey } : {}),
+      ...(remoteMonthlyXpUpdatedAt !== undefined
+        ? { monthlyXpUpdatedAt: remoteMonthlyXpUpdatedAt }
+        : {}),
     };
   } catch {
     return null;
@@ -425,5 +666,201 @@ export async function fetchGlobalWeeklyStandings(
       realPlayerCount: 0,
       outsideTopLimit: false,
     };
+  }
+}
+
+async function queryMonthlyEntries(
+  monthKey: string,
+  maxCount: number,
+  currentUid?: string,
+): Promise<{ entries: MonthlyLeagueStanding[]; rawSize: number; currentUserFound: boolean } | null> {
+  const services = getFirebaseServices();
+  if (!services) return null;
+  const entriesRef = collection(
+    services.db,
+    "leaderboard_monthly",
+    monthKey,
+    "entries",
+  );
+
+  let querySnap;
+  try {
+    const orderedQuery = query(
+      entriesRef,
+      orderBy("monthlyXp", "desc"),
+      orderBy("xpUpdatedAt", "desc"),
+      limit(maxCount),
+    );
+    querySnap = await getDocs(orderedQuery);
+  } catch {
+    // Graceful fallback when composite index is still building or undeployed.
+    const fallbackQuery = query(
+      entriesRef,
+      orderBy("monthlyXp", "desc"),
+      limit(maxCount),
+    );
+    querySnap = await getDocs(fallbackQuery);
+  }
+
+  const entries: MonthlyLeagueStanding[] = [];
+  let currentUserFound = false;
+
+  querySnap.forEach((docSnap) => {
+    const data = docSnap.data() as {
+      displayName?: string;
+      avatarId?: AvatarId;
+      avatarTone?: string;
+      monthlyXp?: number;
+      xpUpdatedAt?: unknown;
+      updatedAt?: unknown;
+    };
+    const xp = Math.max(0, Math.trunc(data.monthlyXp ?? 0));
+    if (xp <= 0) return;
+    const isMe = Boolean(currentUid && docSnap.id === currentUid);
+    if (isMe) currentUserFound = true;
+    const name = (data.displayName ?? "Estudante").trim() || "Estudante";
+    entries.push({
+      id: docSnap.id,
+      name,
+      initial: name.charAt(0).toLocaleUpperCase("pt-BR") || "E",
+      avatarId:
+        typeof data.avatarId === "string" &&
+        ALLOWED_AVATAR_IDS.has(data.avatarId)
+          ? data.avatarId
+          : "fox",
+      tone: sanitizeAvatarTone(data.avatarTone),
+      xp,
+      xpUpdatedAtMs: toTimestampMs(data.xpUpdatedAt ?? data.updatedAt),
+      isPlayer: isMe,
+      isBot: false,
+    });
+  });
+
+  return {
+    entries: sortMonthlyStandings(entries),
+    rawSize: querySnap.size,
+    currentUserFound,
+  };
+}
+
+/**
+ * Fetches live human-only monthly standings from `leaderboard_monthly/{monthKey}/entries`.
+ * Never injects simulated bots. Tie-breaks equal `monthlyXp` by most recent `xpUpdatedAt`.
+ */
+export async function fetchGlobalMonthlyStandings(
+  snapshot: EngagementSnapshot,
+  monthKey?: string,
+  topLimit = TOP_QUERY_LIMIT,
+): Promise<MonthlyStandingsResult> {
+  const targetMonthKey = monthKey || snapshot.state.monthKey || getMonthKey();
+  const playerName = getPreferredDisplayName(snapshot.profile);
+  const localOnlyEntry: MonthlyLeagueStanding = {
+    id: "local-player",
+    name: playerName,
+    initial: playerName.charAt(0).toLocaleUpperCase("pt-BR") || "E",
+    avatarId: snapshot.profile.avatarId,
+    tone: sanitizeAvatarTone(snapshot.profile.avatarTone),
+    xp:
+      targetMonthKey === (snapshot.state.monthKey || getMonthKey())
+        ? Math.max(0, Math.trunc(snapshot.state.monthlyXp ?? 0))
+        : 0,
+    xpUpdatedAtMs: snapshot.state.monthlyXpUpdatedAt ?? 0,
+    isPlayer: true,
+    isBot: false,
+  };
+
+  const localFallbackList = localOnlyEntry.xp > 0 ? [localOnlyEntry] : [];
+
+  if (!isFirebaseConfigured()) {
+    return {
+      standings: localFallbackList,
+      mode: "local",
+      monthKey: targetMonthKey,
+      realPlayerCount: localFallbackList.length,
+      outsideTopLimit: false,
+    };
+  }
+
+  try {
+    const user = await ensureAnonymousSession();
+    if (!user) {
+      return {
+        standings: localFallbackList,
+        mode: "local",
+        monthKey: targetMonthKey,
+        realPlayerCount: localFallbackList.length,
+        outsideTopLimit: false,
+      };
+    }
+
+    const queried = await queryMonthlyEntries(targetMonthKey, topLimit, user.uid);
+    if (!queried) {
+      return {
+        standings: localFallbackList,
+        mode: "local",
+        monthKey: targetMonthKey,
+        realPlayerCount: localFallbackList.length,
+        outsideTopLimit: false,
+      };
+    }
+
+    const entries = [...queried.entries];
+    const outsideTopLimit =
+      localOnlyEntry.xp > 0 &&
+      !queried.currentUserFound &&
+      queried.rawSize >= topLimit;
+
+    if (!queried.currentUserFound && localOnlyEntry.xp > 0) {
+      entries.push({
+        ...localOnlyEntry,
+        id: user.uid,
+      });
+    }
+
+    const sorted = sortMonthlyStandings(entries);
+    return {
+      standings: sorted,
+      mode: "live",
+      monthKey: targetMonthKey,
+      realPlayerCount: sorted.length,
+      outsideTopLimit,
+    };
+  } catch {
+    return {
+      standings: localFallbackList,
+      mode: "local",
+      monthKey: targetMonthKey,
+      realPlayerCount: localFallbackList.length,
+      outsideTopLimit: false,
+    };
+  }
+}
+
+/**
+ * Fetches the frozen Top 5 human learners for a closed calendar month (`YYYY-MM`).
+ * Read-only, zero bots, graceful fallback when offline/unconfigured/empty.
+ */
+export async function fetchFrozenMonthlyTop5(
+  monthKey: string,
+): Promise<MonthlyHallOfFameResult> {
+  if (!isFirebaseConfigured()) {
+    return { entries: [], mode: "local", monthKey };
+  }
+  try {
+    const user = await ensureAnonymousSession();
+    if (!user) {
+      return { entries: [], mode: "local", monthKey };
+    }
+    const queried = await queryMonthlyEntries(monthKey, 5, user.uid);
+    if (!queried) {
+      return { entries: [], mode: "local", monthKey };
+    }
+    return {
+      entries: queried.entries.slice(0, 5),
+      mode: "live",
+      monthKey,
+    };
+  } catch {
+    return { entries: [], mode: "local", monthKey };
   }
 }

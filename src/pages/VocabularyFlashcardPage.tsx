@@ -18,12 +18,16 @@ import {
   SOUND_PREFERENCE_EVENT,
 } from "../services/audio/sound";
 import {
+  applyMonthlyXpDecay,
+  getActivityXpYield,
   recordFlashcardCompletion,
   recordFlashcardReveal,
 } from "../services/progress/engagement";
+import { useEngagement } from "../services/progress/useEngagement";
 import "../styles/activities.css";
 
 const BODY_PARTS = getVocabularyEntriesByCategory("body");
+const BODY_FLASHCARDS_ACTIVITY_KEY = "vocab:body:flashcards";
 const SWIPE_THRESHOLD = 70;
 
 function SpeakerFilledIcon() {
@@ -71,6 +75,8 @@ function HeartMasteryBadge({ count }: { count: number }) {
 
 export default function VocabularyFlashcardPage() {
   const navigate = useNavigate();
+  const { snapshot } = useEngagement();
+  const xpYield = getActivityXpYield(snapshot, BODY_FLASHCARDS_ACTIVITY_KEY);
   const reduceMotion = useReducedMotion();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
@@ -84,7 +90,9 @@ export default function VocabularyFlashcardPage() {
   const completionIdRef = useRef(crypto.randomUUID());
   const revealedRunRef = useRef(new Set<string>());
   const speakTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [completionXp, setCompletionXp] = useState(false);
+  const [completionAwardedXp, setCompletionAwardedXp] = useState<number | null>(
+    null,
+  );
   const entry = BODY_PARTS[currentIndex];
 
   const clearSpeakTimer = useCallback(() => {
@@ -118,13 +126,17 @@ export default function VocabularyFlashcardPage() {
     setCompleted(true);
     playSfx("complete");
     const validCompletion = revealedRunRef.current.size === BODY_PARTS.length;
-    setCompletionXp(validCompletion);
+    setCompletionAwardedXp(
+      validCompletion ? applyMonthlyXpDecay(25, xpYield.multiplier) : null,
+    );
     void recordFlashcardCompletion(
       completionIdRef.current,
       revealedRunRef.current.size,
+      new Date(),
+      BODY_FLASHCARDS_ACTIVITY_KEY,
     );
     setAnnouncement("Sessão de flashcards concluída.");
-  }, [clearSpeakTimer]);
+  }, [clearSpeakTimer, xpYield.multiplier]);
 
   const goNext = useCallback(() => {
     if (currentIndex === BODY_PARTS.length - 1) {
@@ -194,7 +206,11 @@ export default function VocabularyFlashcardPage() {
     setFlipped(true);
     revealedRunRef.current.add(entry.id);
     setRevealedCount(revealedRunRef.current.size);
-    void recordFlashcardReveal(entry.id);
+    void recordFlashcardReveal(
+      entry.id,
+      new Date(),
+      BODY_FLASHCARDS_ACTIVITY_KEY,
+    );
     const spoken = triggerSpeak(entry.term);
     if (spoken) {
       setAnnouncement(`${entry.term}: ${entry.translation}. Pronúncia reproduzida.`);
@@ -249,7 +265,7 @@ export default function VocabularyFlashcardPage() {
     setRevealedCount(0);
     completionIdRef.current = crypto.randomUUID();
     revealedRunRef.current = new Set();
-    setCompletionXp(false);
+    setCompletionAwardedXp(null);
     setAnnouncement("Revisão iniciada. Flashcard 1 de 24.");
   }
 
@@ -288,9 +304,11 @@ export default function VocabularyFlashcardPage() {
             <h2>Você concluiu Partes do corpo</h2>
             <p>
               <AnimatedScoreValue value={BODY_PARTS.length} /> palavras estudadas ·{" "}
-              {completionXp
-                ? "+25 XP de conclusão"
-                : "Revele os 24 cards para ganhar o bônus de conclusão."}
+              {completionAwardedXp === null
+                ? "Revele os 24 cards para ganhar o bônus de conclusão."
+                : completionAwardedXp > 0
+                  ? `+${completionAwardedXp} XP de conclusão`
+                  : "0 XP de conclusão (limite mensal)"}
             </p>
             <div className="activity-completion__actions">
               <button

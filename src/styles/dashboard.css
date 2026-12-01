@@ -2286,3 +2286,46 @@ html[data-animations="off"] .home-hero__particle {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ---- Slice 2A: Monthly League Tabs & Hall of Fame ---- */
+
+.league-mode-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--surface-subtle, #eef1f8);
+  border: 1px solid var(--border-subtle, #d7dceb);
+  width: fit-content;
+}
+
+.league-mode-tab {
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 9px;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary, #4b5563);
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.league-mode-tab.is-active {
+  background: #ffffff;
+  color: #16143a;
+  box-shadow: 0 1px 3px rgba(22, 20, 58, 0.12);
+}
+
+.league-monthly-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.league-hof-card {
+  margin-top: 4px;
+}

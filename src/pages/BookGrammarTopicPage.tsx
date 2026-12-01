@@ -16,11 +16,14 @@ import {
   cancelPronunciation,
   speakEnglish,
 } from "../services/audio/pronunciation";
+import XpYieldBadge, { formatXpToast } from "../components/XpYieldBadge";
 import { playSfx } from "../services/audio/sfx";
 import {
+  getActivityXpYield,
   recordGrammarAnswerEngagement,
   recordGrammarSessionEngagement,
 } from "../services/progress/engagement";
+import { useEngagement } from "../services/progress/useEngagement";
 import { recordSrsReview } from "../services/progress/spacedRepetition";
 import { orderQuestionOptions } from "../services/sessions/selectPracticeQuestions";
 import "../styles/activities.css";
@@ -148,6 +151,7 @@ export default function BookGrammarTopicPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const queryMode = searchParams.get("mode");
   const topic = getIntroGrammarTopic(topicId);
+  const { snapshot } = useEngagement();
   const [activeMode, setActiveMode] = useState<BookGrammarMode | null>(() =>
     resolveInitialMode(queryMode),
   );
@@ -380,6 +384,14 @@ export default function BookGrammarTopicPage() {
                   <strong>{mode.label}</strong>
                   <span>{mode.desc}</span>
                 </span>
+                <XpYieldBadge
+                  percent={
+                    getActivityXpYield(
+                      snapshot,
+                      `grammar:${topic.id}:${mode.id}`,
+                    ).percent
+                  }
+                />
                 <span className="grammar-mode-cta">
                   {activeMode === mode.id ? "Ativo" : "Começar →"}
                 </span>
@@ -442,6 +454,9 @@ function GrammarActivityRunner({
   onBackToGrammar: () => void;
   onBackToPractice: () => void;
 }) {
+  const { snapshot } = useEngagement();
+  const activityKey = `grammar:${topic.id}:${mode}`;
+  const xpYield = getActivityXpYield(snapshot, activityKey);
   const [index, setIndex] = useState(0);
   const [submitted, setSubmitted] = useState(false);
   const [isCorrect, setIsCorrect] = useState(false);
@@ -540,13 +555,18 @@ function GrammarActivityRunner({
     if (right) {
       setCorrectCount((prev) => prev + 1);
     }
-    setXpFloat({ id: Date.now(), text: right ? "+10 XP" : "+2 XP" });
+    setXpFloat({
+      id: Date.now(),
+      text: formatXpToast(right ? 10 : 2, xpYield.multiplier),
+    });
     setStreak(nextStreak);
     setBestStreak((prev) => Math.max(prev, nextStreak));
 
     const eventId = `book-intro:${sessionId}:${itemId}`;
     engagementWriteRef.current = engagementWriteRef.current
-      .then(() => recordGrammarAnswerEngagement(eventId, right))
+      .then(() =>
+        recordGrammarAnswerEngagement(eventId, right, new Date(), activityKey),
+      )
       .then(() => undefined)
       .catch(() => undefined);
 
@@ -591,6 +611,7 @@ function GrammarActivityRunner({
               kind: "grammar_practice",
               topicId: topic.id,
               mode,
+              activityKey,
             }),
           )
           .then(() => undefined)

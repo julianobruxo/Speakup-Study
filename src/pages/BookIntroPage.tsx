@@ -6,8 +6,10 @@ import { CategoryBadgeIcon, OpenBookBadgeIcon } from "../components/BookVisual";
 import PracticePickerModal, {
   type PracticePickerOption,
 } from "../components/PracticePickerModal";
+import XpYieldBadge from "../components/XpYieldBadge";
 import { LIVRO_INTRO } from "../content/books/intro";
 import {
+  getActivityXpYield,
   getLeagueStandings,
   getWeekRemaining,
   type EngagementSnapshot,
@@ -117,6 +119,12 @@ export default function BookIntroPage({
     snapshot?.state.dailyMission.vocabularyCardsRevealed ?? [],
   );
 
+  const bestYieldPercent = (keys: string[]): 100 | 50 | 25 | 10 | 0 =>
+    keys.reduce<100 | 50 | 25 | 10 | 0>((best, key) => {
+      const pct = getActivityXpYield(snapshot, key).percent;
+      return pct > best ? pct : best;
+    }, 0);
+
   const pickerOptions: PracticePickerOption[] = pickerTarget
     ? [
         {
@@ -124,6 +132,16 @@ export default function BookIntroPage({
           icon: <AppIcon name="book" size={20} />,
           title: "Flashcards",
           description: "Veja a imagem, ouça em inglês e vire para conferir.",
+          badge: (
+            <XpYieldBadge
+              percent={
+                getActivityXpYield(
+                  snapshot,
+                  `vocab:${pickerTarget.setId}:flashcards`,
+                ).percent
+              }
+            />
+          ),
           onSelect: () => {
             const id = pickerTarget.setId;
             setPickerTarget(null);
@@ -135,6 +153,16 @@ export default function BookIntroPage({
           icon: <AppIcon name="grid" size={20} />,
           title: "Jogo da Memória",
           description: "Encontre os pares entre inglês, imagem e português.",
+          badge: (
+            <XpYieldBadge
+              percent={
+                getActivityXpYield(
+                  snapshot,
+                  `vocab:${pickerTarget.setId}:memory`,
+                ).percent
+              }
+            />
+          ),
           onSelect: () => {
             const id = pickerTarget.setId;
             setPickerTarget(null);
@@ -146,6 +174,16 @@ export default function BookIntroPage({
           icon: <AppIcon name="sparkles" size={20} />,
           title: "Quiz Rápido",
           description: "Veja a imagem e escolha a palavra em inglês antes do tempo acabar.",
+          badge: (
+            <XpYieldBadge
+              percent={
+                getActivityXpYield(
+                  snapshot,
+                  `vocab:${pickerTarget.setId}:quiz`,
+                ).percent
+              }
+            />
+          ),
           onSelect: () => {
             const id = pickerTarget.setId;
             setPickerTarget(null);
@@ -269,6 +307,11 @@ export default function BookIntroPage({
                   <span className="pill-tag pill-tag--blue">
                     Revisão Espaçada
                   </span>
+                  <XpYieldBadge
+                    percent={
+                      getActivityXpYield(snapshot, "review:intro").percent
+                    }
+                  />
                   <span className="srs-review-banner__sync">
                     {authStatus.isGoogleLinked
                       ? "Sincronizado na nuvem"
@@ -339,8 +382,17 @@ export default function BookIntroPage({
                       }
                       type="button"
                     >
-                      <div className={`category-badge category-badge--${tone}`}>
-                        <CategoryBadgeIcon size={36} variant={variant} />
+                      <div className="category-card__top">
+                        <div className={`category-badge category-badge--${tone}`}>
+                          <CategoryBadgeIcon size={36} variant={variant} />
+                        </div>
+                        <XpYieldBadge
+                          percent={bestYieldPercent([
+                            `vocab:${set.id}:flashcards`,
+                            `vocab:${set.id}:memory`,
+                            `vocab:${set.id}:quiz`,
+                          ])}
+                        />
                       </div>
                       <h3 className="category-card__title">{set.title}</h3>
                       <p className="category-card__meta">
@@ -387,7 +439,13 @@ export default function BookIntroPage({
                             {String(topic.order).padStart(2, "0")}
                           </span>
                         </div>
-                        <span className="pill-tag">3 atividades</span>
+                        <XpYieldBadge
+                          percent={bestYieldPercent([
+                            `grammar:${topic.id}:fill_in_gaps`,
+                            `grammar:${topic.id}:multiple_choice`,
+                            `grammar:${topic.id}:word_scramble`,
+                          ])}
+                        />
                       </div>
                       <h3 className="category-card__title">{topic.title}</h3>
                       <p className="category-card__meta">

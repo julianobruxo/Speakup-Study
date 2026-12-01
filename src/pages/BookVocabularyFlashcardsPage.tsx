@@ -14,8 +14,14 @@ import {
   isPronunciationAvailable,
   speakEnglish,
 } from "../services/audio/pronunciation";
+import { formatXpToast } from "../components/XpYieldBadge";
 import { playSfx } from "../services/audio/sfx";
-import { recordFlashcardReveal } from "../services/progress/engagement";
+import {
+  getActivityXpYield,
+  recordFlashcardDeckCompletion,
+  recordFlashcardReveal,
+} from "../services/progress/engagement";
+import { useEngagement } from "../services/progress/useEngagement";
 import { recordSrsReview } from "../services/progress/spacedRepetition";
 import "../styles/activities.css";
 
@@ -144,6 +150,9 @@ export default function BookVocabularyFlashcardsPage() {
   const navigate = useNavigate();
   const { setId } = useParams();
   const vocabSet = getIntroVocabularySet(setId);
+  const { snapshot } = useEngagement();
+  const activityKey = `vocab:${setId ?? "unknown"}:flashcards`;
+  const xpYield = getActivityXpYield(snapshot, activityKey);
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [completed, setCompleted] = useState(false);
@@ -151,6 +160,8 @@ export default function BookVocabularyFlashcardsPage() {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [xpFloat, setXpFloat] = useState<{ id: number; text: string } | null>(null);
   const revealedIdsRef = useRef<Set<string>>(new Set());
+  const deckSessionIdRef = useRef<string>(crypto.randomUUID());
+  const deckCompletedRef = useRef(false);
   const speakTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const speechAvailable = isPronunciationAvailable();
 
@@ -169,6 +180,8 @@ export default function BookVocabularyFlashcardsPage() {
     setRevealedCount(0);
     setXpFloat(null);
     revealedIdsRef.current = new Set();
+    deckSessionIdRef.current = crypto.randomUUID();
+    deckCompletedRef.current = false;
     cancelPronunciation();
     clearSpeakTimer();
     return () => {
@@ -190,15 +203,18 @@ export default function BookVocabularyFlashcardsPage() {
     if (!current) return;
     playSfx("flip");
     if (!flipped) {
-      void recordFlashcardReveal(current.id);
+      void recordFlashcardReveal(current.id, new Date(), activityKey);
       if (!revealedIdsRef.current.has(current.id)) {
         revealedIdsRef.current.add(current.id);
         setRevealedCount(revealedIdsRef.current.size);
-        setXpFloat({ id: Date.now(), text: "+3 XP" });
+        setXpFloat({
+          id: Date.now(),
+          text: formatXpToast(3, xpYield.multiplier),
+        });
       }
     }
     setFlipped((prev) => !prev);
-  }, [current, flipped]);
+  }, [current, flipped, activityKey, xpYield.multiplier]);
 
   const goPrevious = useCallback(() => {
     if (index === 0) return;
@@ -215,12 +231,23 @@ export default function BookVocabularyFlashcardsPage() {
       setXpFloat(null);
       setCompleted(true);
       playSfx("complete");
+      if (
+        !deckCompletedRef.current &&
+        items.length > 0 &&
+        revealedIdsRef.current.size >= items.length
+      ) {
+        deckCompletedRef.current = true;
+        void recordFlashcardDeckCompletion(
+          deckSessionIdRef.current,
+          activityKey,
+        );
+      }
       return;
     }
     setFlipped(false);
     setXpFloat(null);
     setIndex((prev) => prev + 1);
-  }, [index, items.length]);
+  }, [index, items.length, activityKey]);
 
   const handleRateCard = useCallback(
     (remembered: boolean) => {
@@ -306,6 +333,8 @@ export default function BookVocabularyFlashcardsPage() {
     setRevealedCount(0);
     setXpFloat(null);
     revealedIdsRef.current = new Set();
+    deckSessionIdRef.current = crypto.randomUUID();
+    deckCompletedRef.current = false;
   }
 
   if (completed) {

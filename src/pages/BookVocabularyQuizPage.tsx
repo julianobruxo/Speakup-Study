@@ -12,11 +12,14 @@ import {
   getIntroVocabularySet,
   type BookVocabularyItem,
 } from "../content/books/intro";
+import { formatXpToast } from "../components/XpYieldBadge";
 import { playSfx } from "../services/audio/sfx";
 import {
+  getActivityXpYield,
   recordGrammarAnswerEngagement,
   recordGrammarSessionEngagement,
 } from "../services/progress/engagement";
+import { useEngagement } from "../services/progress/useEngagement";
 import { recordSrsReview } from "../services/progress/spacedRepetition";
 import "../styles/activities.css";
 
@@ -70,6 +73,9 @@ export default function BookVocabularyQuizPage() {
   const navigate = useNavigate();
   const { setId } = useParams();
   const vocabSet = getIntroVocabularySet(setId);
+  const { snapshot } = useEngagement();
+  const activityKey = `vocab:${setId ?? "unknown"}:quiz`;
+  const xpYield = getActivityXpYield(snapshot, activityKey);
 
   const [roundSeed, setRoundSeed] = useState(0);
   const questions = useMemo(
@@ -137,6 +143,7 @@ export default function BookVocabularyQuizPage() {
               kind: "game",
               topicId: setId,
               mode: "quiz",
+              activityKey,
             }),
           )
           .catch(() => undefined);
@@ -248,7 +255,9 @@ export default function BookVocabularyQuizPage() {
 
       const eventId = `book-vocab-quiz:${questionSessionId}:${questionItem.id}`;
       engagementQueueRef.current = engagementQueueRef.current
-        .then(() => recordGrammarAnswerEngagement(eventId, false))
+        .then(() =>
+          recordGrammarAnswerEngagement(eventId, false, new Date(), activityKey),
+        )
         .then(() => undefined)
         .catch(() => undefined);
 
@@ -362,7 +371,9 @@ export default function BookVocabularyQuizPage() {
 
     const eventId = `book-vocab-quiz:${questionSessionId}:${questionItem.id}`;
     engagementQueueRef.current = engagementQueueRef.current
-      .then(() => recordGrammarAnswerEngagement(eventId, right))
+      .then(() =>
+        recordGrammarAnswerEngagement(eventId, right, new Date(), activityKey),
+      )
       .then(() => undefined)
       .catch(() => undefined);
 
@@ -380,7 +391,10 @@ export default function BookVocabularyQuizPage() {
         playSfx("correct");
       }
       xpFloatSeqRef.current += 1;
-      setXpFloat({ key: xpFloatSeqRef.current, label: "+10 XP" });
+      setXpFloat({
+        key: xpFloatSeqRef.current,
+        label: formatXpToast(10, xpYield.multiplier),
+      });
       advanceFromQuestion(questionIndex, total, nextCorrectCount, nextBestStreak);
       return;
     }

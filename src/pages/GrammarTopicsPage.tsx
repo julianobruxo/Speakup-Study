@@ -3,15 +3,26 @@ import { useNavigate } from "react-router-dom";
 import AppIcon from "../components/AppIcon";
 import { AppShell, PageHeader } from "../components/AppShell";
 import Toast from "../components/Toast";
+import XpYieldBadge from "../components/XpYieldBadge";
 import { GRAMMAR_COURSE_IDS } from "../content/data/grammarCourses";
 import { ACTIVE_GRAMMAR_TOPICS } from "../content/taxonomy";
+import { getActivityXpYield } from "../services/progress/engagement";
+import { useEngagement } from "../services/progress/useEngagement";
 import "../styles/estudar.css";
 
 const BADGE_TONES = ["orange", "green", "cyan", "purple"] as const;
 
 export default function GrammarTopicsPage() {
   const navigate = useNavigate();
+  const { snapshot } = useEngagement();
   const [notice, setNotice] = useState("");
+
+  function bestYieldPercent(keys: string[]): 100 | 50 | 25 | 10 | 0 {
+    return keys.reduce<100 | 50 | 25 | 10 | 0>((best, key) => {
+      const pct = getActivityXpYield(snapshot, key).percent;
+      return pct > best ? pct : best;
+    }, 0);
+  }
 
   function showLocked(title: string) {
     setNotice(`${title} estará disponível em breve.`);
@@ -61,6 +72,12 @@ export default function GrammarTopicsPage() {
                     </span>
                   </span>
                   <span className="catalog-card__trailing">
+                    <XpYieldBadge
+                      percent={bestYieldPercent([
+                        "practice:present_tobe:easy",
+                        "practice:present_tobe:medium",
+                      ])}
+                    />
                     <span className="pill-tag pill-tag--blue">130 questões</span>
                     <AppIcon name="chevron-right" size={18} />
                   </span>
@@ -99,6 +116,16 @@ export default function GrammarTopicsPage() {
                     </span>
                   </span>
                   <span className="catalog-card__trailing">
+                    <XpYieldBadge
+                      percent={bestYieldPercent([
+                        `course:${topic.id}:level-1`,
+                        `course:${topic.id}:level-2`,
+                        `course:${topic.id}:level-3`,
+                        `course:${topic.id}:level-4`,
+                        `course:${topic.id}:level-5`,
+                        `course:${topic.id}:review`,
+                      ])}
+                    />
                     <span className="pill-tag pill-tag--blue">5 níveis</span>
                     <AppIcon name="chevron-right" size={18} />
                   </span>
@@ -131,6 +158,13 @@ export default function GrammarTopicsPage() {
                     </span>
                   </span>
                   <span className="catalog-card__trailing">
+                    <XpYieldBadge
+                      percent={bestYieldPercent([
+                        "grammar:simple-past:fill_in_gaps",
+                        "grammar:simple-past:multiple_choice",
+                        "grammar:simple-past:word_scramble",
+                      ])}
+                    />
                     <span className="pill-tag pill-tag--blue">
                       3 atividades
                     </span>

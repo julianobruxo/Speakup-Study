@@ -224,6 +224,7 @@ export default function PracticeSessionPage() {
             kind: "grammar_practice",
             topicId: "present_tobe",
             mode: difficulty,
+            activityKey: `practice:present_tobe:${difficulty}`,
           },
         );
         setSavedQuestionCount(progressSummary.uniqueQuestions);
@@ -266,6 +267,8 @@ export default function PracticeSessionPage() {
           recordGrammarAnswerEngagement(
             `grammar-answer:${sessionIdRef.current}:${currentQuestion.id}`,
             correct,
+            new Date(),
+            `practice:present_tobe:${difficulty}`,
           ),
         )
         .then(() => undefined)

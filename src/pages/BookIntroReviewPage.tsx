@@ -19,11 +19,14 @@ import {
   subscribeAuthStatus,
   type AuthStatus,
 } from "../services/firebase/auth";
+import { formatXpToast } from "../components/XpYieldBadge";
 import { playSfx } from "../services/audio/sfx";
 import {
+  getActivityXpYield,
   recordGrammarAnswerEngagement,
   recordGrammarSessionEngagement,
 } from "../services/progress/engagement";
+import { useEngagement } from "../services/progress/useEngagement";
 import {
   getDueSrsItems,
   readAllSrsItems,
@@ -277,6 +280,8 @@ function formatNextDueLabel(allItems: readonly SrsItemRecord[]): string | null {
 
 export default function BookIntroReviewPage() {
   const navigate = useNavigate();
+  const { snapshot } = useEngagement();
+  const xpYield = getActivityXpYield(snapshot, "review:intro");
   const { dueCount: liveDueCount } = useSpacedRepetition();
   const [loading, setLoading] = useState(true);
   const [allTrackedCount, setAllTrackedCount] = useState(0);
@@ -406,14 +411,24 @@ export default function BookIntroReviewPage() {
     if (right) {
       setCorrectCount((prev) => prev + 1);
     }
-    setXpFloat({ id: Date.now(), text: right ? "+10 XP" : "+2 XP" });
+    setXpFloat({
+      id: Date.now(),
+      text: formatXpToast(right ? 10 : 2, xpYield.multiplier),
+    });
     setStreak(nextStreak);
     setBestStreak((prev) => Math.max(prev, nextStreak));
 
     const itemId = current.srs.itemId;
     const eventId = `book-intro-review:${sessionId}:${itemId}`;
     engagementWriteRef.current = engagementWriteRef.current
-      .then(() => recordGrammarAnswerEngagement(eventId, right))
+      .then(() =>
+        recordGrammarAnswerEngagement(
+          eventId,
+          right,
+          new Date(),
+          "review:intro",
+        ),
+      )
       .then(() => undefined)
       .catch(() => undefined);
 
@@ -441,7 +456,7 @@ export default function BookIntroReviewPage() {
               percentage,
               finalBestStreak,
               new Date(),
-              { kind: "review" },
+              { kind: "review", activityKey: "review:intro" },
             ),
           )
           .then(() => undefined)

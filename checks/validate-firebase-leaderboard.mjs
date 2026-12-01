@@ -231,6 +231,49 @@ assert(
   "Slice 8A: engagement.ts resetAllLocalData must clear WALLET_STORE",
 );
 
+// 9. Slice 2A: Validate human-only monthly leaderboard rules, composite index, and atomic sync
+assert(existsSync("firestore.indexes.json"), "Slice 2A: firestore.indexes.json must exist");
+const firebaseJson = JSON.parse(
+  readFileSync("firebase.json", "utf8").replace(/^\uFEFF/, ""),
+);
+assert.equal(
+  firebaseJson?.firestore?.indexes,
+  "firestore.indexes.json",
+  "Slice 2A: firebase.json must reference firestore.indexes.json",
+);
+const indexesJson = JSON.parse(readFileSync("firestore.indexes.json", "utf8"));
+const hasMonthlyIndex = Array.isArray(indexesJson?.indexes) &&
+  indexesJson.indexes.some(
+    (idx) =>
+      idx.collectionGroup === "entries" &&
+      Array.isArray(idx.fields) &&
+      idx.fields[0]?.fieldPath === "monthlyXp" &&
+      idx.fields[0]?.order === "DESCENDING" &&
+      idx.fields[1]?.fieldPath === "xpUpdatedAt" &&
+      idx.fields[1]?.order === "DESCENDING",
+  );
+assert(
+  hasMonthlyIndex,
+  "Slice 2A: firestore.indexes.json must define entries composite index (monthlyXp DESC, xpUpdatedAt DESC)",
+);
+assert(
+  rules.includes("match /leaderboard_monthly/{monthKey}/entries/{uid}"),
+  "Slice 2A: firestore.rules must secure leaderboard_monthly/{monthKey}/entries/{uid}",
+);
+assert(
+  rules.includes("isValidMonthlyLeaderboardEntry") &&
+    rules.includes("isActiveSaoPauloMonth") &&
+    rules.includes("data.xpUpdatedAt is timestamp") &&
+    rules.includes("request.resource.data.xpUpdatedAt == request.time"),
+  "Slice 2A: firestore.rules must validate monthly schema, strict SP active month, and server-timestamp xpUpdatedAt",
+);
+assert(
+  syncCode.includes("leaderboard_monthly") &&
+    syncCode.includes("fetchGlobalMonthlyStandings") &&
+    syncCode.includes("fetchFrozenMonthlyTop5"),
+  "Slice 2A: leaderboardSync.ts must sync and query leaderboard_monthly",
+);
+
 console.log(
   JSON.stringify(
     {
@@ -243,6 +286,7 @@ console.log(
       globalWeeklyLeagueNoClassCode: true,
       crossDeviceSrsSlice7AVerified: true,
       avatarWalletSlice8AVerified: true,
+      monthlyLeagueSlice2AVerified: true,
     },
     null,
     2,

@@ -1504,3 +1504,42 @@ html[data-animations="off"] .coin-sprite-anim {
     box-shadow: inset 0 2px 0 #FFF6B8, 0 2px 0 #12103A;
   }
 }
+
+/* ---- Slice 2A: Monthly Anti-Farm XP Yield Pills ---- */
+
+.xp-yield-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.35;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.xp-yield-pill--full {
+  background: #e6f6ec;
+  color: #146c3a;
+  border-color: #b7e4c7;
+}
+
+.xp-yield-pill--half {
+  background: #fff4d6;
+  color: #8a5600;
+  border-color: #f3d27a;
+}
+
+.xp-yield-pill--low {
+  background: #ffece2;
+  color: #a33b0c;
+  border-color: #f7bfa2;
+}
+
+.xp-yield-pill--zero {
+  background: #eef0f5;
+  color: #5b6275;
+  border-color: #d4d9e5;
+}
