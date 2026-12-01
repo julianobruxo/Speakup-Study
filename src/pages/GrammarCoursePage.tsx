@@ -265,7 +265,17 @@ function PracticeStage({
       recordCourseCompletion(courseId, `level-${level}`, percentage);
       setComplete(true);
       void engagementWriteRef.current.then(async () => {
-        await recordGrammarSessionEngagement(sessionId, percentage, bestStreak);
+        await recordGrammarSessionEngagement(
+          sessionId,
+          percentage,
+          bestStreak,
+          new Date(),
+          {
+            kind: "grammar_practice",
+            topicId: courseId,
+            mode: `level-${level}`,
+          },
+        );
       }).catch(() => undefined);
       return;
     }
@@ -489,7 +499,17 @@ function ReviewStage({
       recordCourseCompletion(courseId, "review", percentage);
       setFinished(true);
       void engagementWriteRef.current.then(async () => {
-        await recordGrammarSessionEngagement(sessionId, percentage, bestStreak);
+        await recordGrammarSessionEngagement(
+          sessionId,
+          percentage,
+          bestStreak,
+          new Date(),
+          {
+            kind: "grammar_practice",
+            topicId: courseId,
+            mode: "review",
+          },
+        );
       }).catch(() => undefined);
       return;
     }

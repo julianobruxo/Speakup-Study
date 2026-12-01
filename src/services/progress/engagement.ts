@@ -9,6 +9,8 @@ import {
 } from "./localProgress";
 import { grantCoins, WALLET_UPDATED_EVENT } from "./avatarWallet";
 import { summarizeGrammarCourseProgress } from "./grammarCourseProgress";
+import { getLeagueTierForWeeklyXp } from "./leagues";
+import { generateNaturalLeagueBots } from "./leagueBots";
 import {
   enqueueLeaderboardSync,
   type RemoteUserState,
@@ -111,6 +113,7 @@ export interface DailyMission {
   date: string;
   grammarAnswers: number;
   grammarSessionCompleted: boolean;
+  reviewCompleted?: boolean;
   vocabularyCardsRevealed: string[];
   gameGrammarCompleted: boolean;
   gameVocabularyCompleted: boolean;
@@ -159,6 +162,13 @@ export interface EngagementState {
     simulatedParticipants: LeagueParticipant[];
   };
   processedEvents: Record<string, true>;
+  claimedGrammarRewards?: Record<string, true>;
+}
+
+export interface GrammarSessionRewardMeta {
+  kind: "grammar_practice" | "game" | "review";
+  topicId?: string;
+  mode?: string;
 }
 
 interface EngagementRecord {
@@ -211,18 +221,90 @@ const DEFAULT_PROFILE: LocalPlayerProfile = {
   avatarTone: "cyan",
 };
 
-function localDate(value = new Date()): string {
-  const year = value.getFullYear();
-  const month = String(value.getMonth() + 1).padStart(2, "0");
-  const day = String(value.getDate()).padStart(2, "0");
+export const SAO_PAULO_TIME_ZONE = "America/Sao_Paulo";
+
+export interface SaoPauloDateParts {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  second: number;
+  isoWeekday: number; // 1 = Monday .. 7 = Sunday
+  dateKey: string; // YYYY-MM-DD in America/Sao_Paulo
+  weekKey: string; // Monday YYYY-MM-DD in America/Sao_Paulo
+  elapsedMinutesInWeek: number; // 0 at Mon 00:00 SP .. 10079 at Sun 23:59 SP
+}
+
+const SP_PARTS_FORMATTER = new Intl.DateTimeFormat("en-US", {
+  timeZone: SAO_PAULO_TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hourCycle: "h23",
+});
+
+function formatUtcDateKey(utcDate: Date): string {
+  const year = utcDate.getUTCFullYear();
+  const month = String(utcDate.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(utcDate.getUTCDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
 }
 
+export function getWeekKeyForDateKey(dateKey: string): string {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  if (!year || !month || !day) return dateKey;
+  const utc = new Date(Date.UTC(year, month - 1, day));
+  const isoWeekday = utc.getUTCDay() || 7;
+  utc.setUTCDate(utc.getUTCDate() - isoWeekday + 1);
+  return formatUtcDateKey(utc);
+}
+
+export function getSaoPauloDateParts(value = new Date()): SaoPauloDateParts {
+  const rawParts = SP_PARTS_FORMATTER.formatToParts(value);
+  const map: Record<string, string> = {};
+  for (const part of rawParts) {
+    if (part.type !== "literal") map[part.type] = part.value;
+  }
+  const year = Number(map.year);
+  const month = Number(map.month);
+  const day = Number(map.day);
+  const hour = Number(map.hour) % 24;
+  const minute = Number(map.minute);
+  const second = Number(map.second);
+  const dateKey = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  const utc = new Date(Date.UTC(year, month - 1, day));
+  const isoWeekday = utc.getUTCDay() || 7;
+  const weekKey = getWeekKeyForDateKey(dateKey);
+  const elapsedMinutesInWeek = (isoWeekday - 1) * 1440 + hour * 60 + minute;
+  return {
+    year,
+    month,
+    day,
+    hour,
+    minute,
+    second,
+    isoWeekday,
+    dateKey,
+    weekKey,
+    elapsedMinutesInWeek,
+  };
+}
+
+function localDate(value = new Date()): string {
+  return getSaoPauloDateParts(value).dateKey;
+}
+
 export function getWeekKey(value = new Date()): string {
-  const date = new Date(value.getFullYear(), value.getMonth(), value.getDate());
-  const weekday = date.getDay() || 7;
-  date.setDate(date.getDate() - weekday + 1);
-  return localDate(date);
+  return getSaoPauloDateParts(value).weekKey;
+}
+
+export function computeActiveDayCoinReward(weeklyActiveDayCount: number): number {
+  if (weeklyActiveDayCount <= 0) return 0;
+  return weeklyActiveDayCount === 1 ? 5 : 1;
 }
 
 function emptyAchievements(): Record<AchievementId, AchievementState> {
@@ -241,6 +323,7 @@ function newMission(date = localDate()): DailyMission {
     date,
     grammarAnswers: 0,
     grammarSessionCompleted: false,
+    reviewCompleted: false,
     vocabularyCardsRevealed: [],
     gameGrammarCompleted: false,
     gameVocabularyCompleted: false,
@@ -267,6 +350,7 @@ function newState(now = new Date()): EngagementState {
       simulatedParticipants: PARTICIPANTS,
     },
     processedEvents: {},
+    claimedGrammarRewards: {},
   };
 }
 
@@ -308,6 +392,7 @@ function normalizeRecord(record: EngagementRecord, now = new Date()): Engagement
   }
   const state = record.state;
   if (state.dailyMission.date !== today) state.dailyMission = newMission(today);
+  state.dailyMission.reviewCompleted ??= false;
   state.dailyMission.gameGrammarCompleted ??= false;
   state.dailyMission.gameVocabularyCompleted ??= false;
   state.dailyMission.gameValidChallengesResolved ??= 0;
@@ -325,6 +410,7 @@ function normalizeRecord(record: EngagementRecord, now = new Date()): Engagement
   );
   state.schemaVersion = ENGAGEMENT_SCHEMA_VERSION;
   state.processedEvents ??= {};
+  state.claimedGrammarRewards ??= {};
   state.weeklyActivity ??= {};
   state.activeDates ??= [];
   state.achievements = { ...emptyAchievements(), ...state.achievements };
@@ -375,7 +461,7 @@ function updateDerivedAchievements(
 
 function grantXp(state: EngagementState, amount: number, date: string) {
   state.totalXp += amount;
-  if (getWeekKey(new Date(`${date}T12:00:00`)) === state.league.weekKey) {
+  if (getWeekKeyForDateKey(date) === state.league.weekKey) {
     state.weeklyXp += amount;
   }
   state.weeklyActivity[date] = (state.weeklyActivity[date] ?? 0) + amount;
@@ -383,40 +469,71 @@ function grantXp(state: EngagementState, amount: number, date: string) {
 
 function completeMissionIfReady(state: EngagementState, date: string) {
   const mission = state.dailyMission;
-  const challengesDone = mission.gameValidChallengesResolved >= 10;
-  const grammarDone =
-    (mission.grammarAnswers >= 5 && mission.grammarSessionCompleted) ||
-    mission.gameGrammarCompleted;
-  const vocabularyDone =
-    mission.vocabularyCardsRevealed.length >= 5 || mission.gameVocabularyCompleted;
-  mission.completed = challengesDone && grammarDone && vocabularyDone;
+  const warmupDone =
+    mission.vocabularyCardsRevealed.length >= 5 ||
+    mission.gameVocabularyCompleted ||
+    Boolean(mission.reviewCompleted);
+  const tobeDone =
+    mission.grammarSessionCompleted || mission.gameGrammarCompleted;
+  const guidedDone =
+    mission.grammarAnswers >= 5 || mission.gameGrammarCompleted;
+  mission.completed = warmupDone && tobeDone && guidedDone;
   if (mission.completed && !mission.bonusGranted) {
     mission.bonusGranted = true;
     grantXp(state, 80, date);
-    void grantCoins(`coin:daily:${date}`, 40);
   }
 }
 
 function dayDifference(previous: string, current: string): number {
-  const left = new Date(`${previous}T12:00:00`);
-  const right = new Date(`${current}T12:00:00`);
-  return Math.round((right.getTime() - left.getTime()) / 86_400_000);
+  const [py, pm, pd] = previous.split("-").map(Number);
+  const [cy, cm, cd] = current.split("-").map(Number);
+  const left = Date.UTC(py, pm - 1, pd);
+  const right = Date.UTC(cy, cm - 1, cd);
+  return Math.round((right - left) / 86_400_000);
 }
 
-function recordActiveDay(state: EngagementState, date: string) {
-  if (state.activeDates.includes(date)) return;
+interface ActiveDayResult {
+  isNewActiveDay: boolean;
+  weeklyActiveDayCount: number;
+  weekKey: string;
+}
+
+function recordActiveDay(state: EngagementState, date: string): ActiveDayResult {
+  const weekKey = getWeekKeyForDateKey(date);
+  if (state.activeDates.includes(date)) {
+    const weeklyActiveDayCount = state.activeDates.filter(
+      (d) => getWeekKeyForDateKey(d) === weekKey,
+    ).length;
+    return { isNewActiveDay: false, weeklyActiveDayCount, weekKey };
+  }
   state.activeDates.push(date);
   state.activeDates.sort();
   if (!state.lastActiveDate) {
     state.currentStreak = 1;
+    state.lastActiveDate = date;
   } else {
     const difference = dayDifference(state.lastActiveDate, date);
-    if (difference === 1) state.currentStreak += 1;
-    else if (difference > 1) state.currentStreak = 1;
-    else return;
+    if (difference === 1) {
+      state.currentStreak += 1;
+      state.lastActiveDate = date;
+    } else if (difference > 1) {
+      state.currentStreak = 1;
+      state.lastActiveDate = date;
+    }
   }
-  state.lastActiveDate = date;
   state.longestStreak = Math.max(state.longestStreak, state.currentStreak);
+  const weeklyActiveDayCount = state.activeDates.filter(
+    (d) => getWeekKeyForDateKey(d) === weekKey,
+  ).length;
+  return { isNewActiveDay: true, weeklyActiveDayCount, weekKey };
+}
+
+function grantActiveDayCoinsIfNew(result: ActiveDayResult | null, date: string) {
+  if (!result || !result.isNewActiveDay) return;
+  const reward = computeActiveDayCoinReward(result.weeklyActiveDayCount);
+  if (reward > 0) {
+    void grantCoins(`coin:wkday:${result.weekKey}:${date}`, reward);
+  }
 }
 
 async function migrate(record: EngagementRecord): Promise<EngagementRecord> {
@@ -458,7 +575,7 @@ async function migrate(record: EngagementRecord): Promise<EngagementRecord> {
   return record;
 }
 
-async function readRecord(): Promise<EngagementRecord> {
+async function readRecord(now = new Date()): Promise<EngagementRecord> {
   const database = await getProgressDatabase();
   const transaction = database.transaction(ENGAGEMENT_STORE, "readonly");
   const existing = (await requestResult(
@@ -466,7 +583,8 @@ async function readRecord(): Promise<EngagementRecord> {
   )) as EngagementRecord | undefined;
   await transactionDone(transaction);
   let record = normalizeRecord(
-    existing ?? { key: ENGAGEMENT_KEY, profile: DEFAULT_PROFILE, state: newState() },
+    existing ?? { key: ENGAGEMENT_KEY, profile: DEFAULT_PROFILE, state: newState(now) },
+    now,
   );
   if (record.state.migrationVersion < ENGAGEMENT_SCHEMA_VERSION) {
     record = await migrate(record);
@@ -488,9 +606,10 @@ async function writeRecord(record: EngagementRecord, announce = true): Promise<v
 
 function mutate(
   mutation: (record: EngagementRecord) => void | Promise<void>,
+  now = new Date(),
 ): Promise<EngagementSnapshot> {
   const operation = mutationQueue.then(async () => {
-    const record = await readRecord();
+    const record = await readRecord(now);
     await mutation(record);
     await writeRecord(record);
     return { profile: record.profile, state: record.state };
@@ -572,11 +691,9 @@ export async function recordGrammarAnswerEngagement(
   answeredAt = new Date(),
 ): Promise<EngagementSnapshot> {
   let deltaXp = 0;
-  let processed = false;
   const snapshot = await mutate((record) => {
     const state = record.state;
     if (state.processedEvents[eventId]) return;
-    processed = true;
     const beforeXp = state.totalXp;
     state.processedEvents[eventId] = true;
     const date = localDate(answeredAt);
@@ -585,10 +702,7 @@ export async function recordGrammarAnswerEngagement(
     state.dailyMission.grammarAnswers += 1;
     completeMissionIfReady(state, date);
     deltaXp = state.totalXp - beforeXp;
-  });
-  if (processed && correct) {
-    void grantCoins(`coin:ans:${eventId}`, 5);
-  }
+  }, answeredAt);
   if (deltaXp > 0) {
     void enqueueLeaderboardSync(snapshot, { eventId, deltaXp });
   }
@@ -600,24 +714,31 @@ export async function recordGrammarSessionEngagement(
   percentage: number,
   bestAnswerStreak: number,
   completedAt = new Date(),
+  meta?: GrammarSessionRewardMeta,
 ): Promise<EngagementSnapshot> {
   const eventId = `grammar-session:${sessionId}`;
   let deltaXp = 0;
-  let processed = false;
+  let activeDayResult: ActiveDayResult | null = null;
+  let sessionDate = "";
+  let pendingCoinReward: { eventId: string; amount: number } | null = null;
   const snapshot = await mutate(async (record) => {
     const state = record.state;
     if (state.processedEvents[eventId]) return;
-    processed = true;
     const beforeXp = state.totalXp;
     const legacyProgress = await getProgressSnapshot();
     const uniqueQuestions = legacyProgress.questions.length
       + summarizeGrammarCourseProgress().uniqueQuestions;
     state.processedEvents[eventId] = true;
     const date = localDate(completedAt);
+    sessionDate = date;
     if (state.dailyMission.date !== date) state.dailyMission = newMission(date);
     grantXp(state, 20, date);
-    state.dailyMission.grammarSessionCompleted = true;
-    recordActiveDay(state, date);
+    if (meta?.kind === "review") {
+      state.dailyMission.reviewCompleted = true;
+    } else {
+      state.dailyMission.grammarSessionCompleted = true;
+    }
+    activeDayResult = recordActiveDay(state, date);
     completeMissionIfReady(state, date);
     updateDerivedAchievements(state, completedAt.toISOString(), {
       sessions: 1,
@@ -625,10 +746,35 @@ export async function recordGrammarSessionEngagement(
       uniqueQuestions,
       bestAnswerStreak,
     });
+    if (
+      meta?.kind === "grammar_practice" &&
+      percentage >= 80 &&
+      meta.topicId &&
+      meta.mode
+    ) {
+      const claimKey = `${meta.topicId}:${meta.mode}`;
+      state.claimedGrammarRewards ??= {};
+      if (!state.claimedGrammarRewards[claimKey]) {
+        state.claimedGrammarRewards[claimKey] = true;
+        pendingCoinReward = {
+          eventId: `coin:grammar:${meta.topicId}:${meta.mode}`,
+          amount: 2,
+        };
+      }
+    } else if (meta?.kind === "game" && percentage >= 80) {
+      pendingCoinReward = {
+        eventId: `coin:game80:${sessionId}`,
+        amount: 2,
+      };
+    }
     deltaXp = state.totalXp - beforeXp;
-  });
-  if (processed) {
-    void grantCoins(`coin:sess:${sessionId}`, 15);
+  }, completedAt);
+  if (sessionDate) {
+    grantActiveDayCoinsIfNew(activeDayResult, sessionDate);
+  }
+  const rewardToGrant = pendingCoinReward as { eventId: string; amount: number } | null;
+  if (rewardToGrant) {
+    void grantCoins(rewardToGrant.eventId, rewardToGrant.amount);
   }
   if (deltaXp > 0) {
     void enqueueLeaderboardSync(snapshot, { eventId, deltaXp });
@@ -643,7 +789,7 @@ export async function recordFlashcardReveal(
   const date = localDate(revealedAt);
   const eventId = `flashcard:${date}:${cardId}`;
   let deltaXp = 0;
-  let reachedFiveCards = false;
+  let activeDayResult: ActiveDayResult | null = null;
   const snapshot = await mutate((record) => {
     const state = record.state;
     if (state.processedEvents[eventId]) return;
@@ -651,25 +797,16 @@ export async function recordFlashcardReveal(
     state.processedEvents[eventId] = true;
     if (state.dailyMission.date !== date) state.dailyMission = newMission(date);
     grantXp(state, 3, date);
-    const beforeCards = state.dailyMission.vocabularyCardsRevealed.length;
     if (!state.dailyMission.vocabularyCardsRevealed.includes(cardId)) {
       state.dailyMission.vocabularyCardsRevealed.push(cardId);
     }
-    if (
-      beforeCards < 5 &&
-      state.dailyMission.vocabularyCardsRevealed.length === 5
-    ) {
-      reachedFiveCards = true;
-    }
     if (state.dailyMission.vocabularyCardsRevealed.length >= 5) {
-      recordActiveDay(state, date);
+      activeDayResult = recordActiveDay(state, date);
     }
     completeMissionIfReady(state, date);
     deltaXp = state.totalXp - beforeXp;
-  });
-  if (reachedFiveCards) {
-    void grantCoins(`coin:fc5:${date}`, 10);
-  }
+  }, revealedAt);
+  grantActiveDayCoinsIfNew(activeDayResult, date);
   if (deltaXp > 0) {
     void enqueueLeaderboardSync(snapshot, { eventId, deltaXp });
   }
@@ -683,11 +820,9 @@ export async function recordFlashcardCompletion(
 ): Promise<EngagementSnapshot> {
   const eventId = `flashcard-completion:${completionId}`;
   let deltaXp = 0;
-  let processed = false;
   const snapshot = await mutate((record) => {
     const state = record.state;
     if (state.processedEvents[eventId] || revealedCount < 24) return;
-    processed = true;
     const beforeXp = state.totalXp;
     state.processedEvents[eventId] = true;
     grantXp(state, 25, localDate(completedAt));
@@ -695,10 +830,7 @@ export async function recordFlashcardCompletion(
       vocabularyCompleted: true,
     });
     deltaXp = state.totalXp - beforeXp;
-  });
-  if (processed) {
-    void grantCoins(`coin:fc-done:${completionId}`, 10);
-  }
+  }, completedAt);
   if (deltaXp > 0) {
     void enqueueLeaderboardSync(snapshot, { eventId, deltaXp });
   }
@@ -720,6 +852,8 @@ export async function recordGameRoundEngagement(
   const eventId = `game-round:${sessionId}`;
   let deltaXp = 0;
   let processed = false;
+  let activeDayResult: ActiveDayResult | null = null;
+  let sessionDate = "";
   const snapshot = await mutate((record) => {
     const state = record.state;
     if (state.processedEvents[eventId]) return;
@@ -727,17 +861,23 @@ export async function recordGameRoundEngagement(
     const beforeXp = state.totalXp;
     state.processedEvents[eventId] = true;
     const date = localDate(completedAt);
+    sessionDate = date;
     if (state.dailyMission.date !== date) state.dailyMission = newMission(date);
     grantXp(state, xpEarned, date);
     state.dailyMission.gameValidChallengesResolved += totalChallenges;
     if (contentDomain === "grammar") state.dailyMission.gameGrammarCompleted = true;
     if (contentDomain === "vocabulary") state.dailyMission.gameVocabularyCompleted = true;
-    if (totalChallenges >= 5) recordActiveDay(state, date);
+    if (totalChallenges >= 1) {
+      activeDayResult = recordActiveDay(state, date);
+    }
     completeMissionIfReady(state, date);
     deltaXp = state.totalXp - beforeXp;
-  });
-  if (processed && totalChallenges >= 5) {
-    void grantCoins(`coin:game:${sessionId}`, 15);
+  }, completedAt);
+  if (sessionDate) {
+    grantActiveDayCoinsIfNew(activeDayResult, sessionDate);
+  }
+  if (processed && totalChallenges >= 1) {
+    void grantCoins(`coin:memory:${sessionId}`, 1);
   }
   if (deltaXp > 0) {
     void enqueueLeaderboardSync(snapshot, { eventId, deltaXp });
@@ -767,38 +907,21 @@ export function getLevelSummary(totalXp: number): LevelSummary {
   };
 }
 
-function stableHash(value: string): number {
-  let hash = 2166136261;
-  for (let index = 0; index < value.length; index += 1) {
-    hash ^= value.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
-  }
-  return hash >>> 0;
-}
-
 export function getLeagueStandings(
   snapshot: EngagementSnapshot,
   now = new Date(),
 ): LeagueStanding[] {
-  const elapsedDays = Math.max(
-    0,
-    Math.min(6, dayDifference(snapshot.state.league.weekKey, localDate(now))),
+  const sp = getSaoPauloDateParts(now);
+  const weekKey = snapshot.state.league.weekKey || sp.weekKey;
+  const elapsedMinutes =
+    weekKey === sp.weekKey ? sp.elapsedMinutesInWeek : 0;
+  const playerTier = getLeagueTierForWeeklyXp(snapshot.state.weeklyXp);
+  const simulated: LeagueStanding[] = generateNaturalLeagueBots(
+    weekKey,
+    elapsedMinutes,
+    playerTier.id,
+    10,
   );
-  const simulated: LeagueStanding[] = snapshot.state.league.simulatedParticipants.map((participant) => {
-    const variance = stableHash(`${snapshot.state.league.weekKey}:${participant.id}`) % 91;
-    const dailyGrowth =
-      (stableHash(`${participant.id}:${localDate(now)}`) % 35) + 22;
-    return {
-      id: participant.id,
-      name: participant.name,
-      initial: participant.initial,
-      avatarId: participant.avatarId,
-      tone: participant.tone,
-      xp: participant.baseXp + variance + elapsedDays * dailyGrowth,
-      isPlayer: false,
-      isBot: true,
-    };
-  });
   const playerName = getPreferredDisplayName(snapshot.profile);
   simulated.push({
     id: "local-player",
@@ -813,24 +936,32 @@ export function getLeagueStandings(
   return simulated.sort((left, right) => right.xp - left.xp || left.name.localeCompare(right.name));
 }
 
-export function getWeeklyGoal(snapshot: EngagementSnapshot): {
+export function getWeeklyGoal(
+  snapshot: EngagementSnapshot,
+  now = new Date(),
+): {
   activeDays: number;
   percentage: number;
+  percentageOfSeven: number;
 } {
-  const weekKey = snapshot.state.league.weekKey;
+  const weekKey = snapshot.state.league.weekKey || getWeekKey(now);
   const activeDays = snapshot.state.activeDates.filter(
-    (date) => getWeekKey(new Date(`${date}T12:00:00`)) === weekKey,
+    (date) => getWeekKeyForDateKey(date) === weekKey,
   ).length;
-  return { activeDays, percentage: Math.min(100, Math.round((activeDays / 5) * 100)) };
+  return {
+    activeDays,
+    percentage: Math.min(100, Math.round((activeDays / 5) * 100)),
+    percentageOfSeven: Math.min(100, Math.round((Math.min(7, activeDays) / 7) * 100)),
+  };
 }
 
 export function getWeekRemaining(now = new Date()): string {
-  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
-  const weekday = now.getDay() || 7;
-  end.setDate(end.getDate() + (7 - weekday));
-  const remaining = Math.max(0, end.getTime() - now.getTime());
-  const days = Math.floor(remaining / 86_400_000);
-  const hours = Math.floor((remaining % 86_400_000) / 3_600_000);
+  const sp = getSaoPauloDateParts(now);
+  const elapsedSeconds =
+    (sp.isoWeekday - 1) * 86_400 + sp.hour * 3_600 + sp.minute * 60 + sp.second;
+  const remainingSeconds = Math.max(0, 7 * 86_400 - elapsedSeconds);
+  const days = Math.floor(remainingSeconds / 86_400);
+  const hours = Math.floor((remainingSeconds % 86_400) / 3_600);
   return `${days}d ${hours}h restantes`;
 }
 

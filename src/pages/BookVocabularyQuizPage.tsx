@@ -132,11 +132,17 @@ export default function BookVocabularyQuizPage() {
         const percentage = Math.round((finalCorrectCount / totalQuestions) * 100);
         const sid = sessionIdRef.current;
         void engagementQueueRef.current
-          .then(() => recordGrammarSessionEngagement(sid, percentage, finalBestStreak))
+          .then(() =>
+            recordGrammarSessionEngagement(sid, percentage, finalBestStreak, new Date(), {
+              kind: "game",
+              topicId: setId,
+              mode: "quiz",
+            }),
+          )
           .catch(() => undefined);
       }
     },
-    [clearAllTimers],
+    [clearAllTimers, setId],
   );
 
   const advanceFromQuestion = useCallback(

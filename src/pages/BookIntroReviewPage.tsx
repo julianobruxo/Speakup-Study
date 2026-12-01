@@ -436,7 +436,13 @@ export default function BookIntroReviewPage() {
         const sid = sessionId;
         engagementWriteRef.current = engagementWriteRef.current
           .then(() =>
-            recordGrammarSessionEngagement(sid, percentage, finalBestStreak),
+            recordGrammarSessionEngagement(
+              sid,
+              percentage,
+              finalBestStreak,
+              new Date(),
+              { kind: "review" },
+            ),
           )
           .then(() => undefined)
           .catch(() => undefined);

@@ -586,7 +586,13 @@ function GrammarActivityRunner({
         const finalBestStreak = bestStreak;
         const sid = sessionId;
         engagementWriteRef.current = engagementWriteRef.current
-          .then(() => recordGrammarSessionEngagement(sid, percentage, finalBestStreak))
+          .then(() =>
+            recordGrammarSessionEngagement(sid, percentage, finalBestStreak, new Date(), {
+              kind: "grammar_practice",
+              topicId: topic.id,
+              mode,
+            }),
+          )
           .then(() => undefined)
           .catch(() => undefined);
       }

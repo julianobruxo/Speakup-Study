@@ -219,6 +219,12 @@ export default function PracticeSessionPage() {
           sessionIdRef.current,
           Math.round((correctCount / questions.length) * 100),
           bestStreak,
+          new Date(),
+          {
+            kind: "grammar_practice",
+            topicId: "present_tobe",
+            mode: difficulty,
+          },
         );
         setSavedQuestionCount(progressSummary.uniqueQuestions);
       } catch {
