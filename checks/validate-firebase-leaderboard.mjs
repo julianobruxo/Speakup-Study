@@ -202,6 +202,35 @@ assert(
   "Slice 7A: engagement.ts resetAllLocalData must clear SRS_STORE",
 );
 
+// 8. Slice 8A: Validate cross-device Avatar Wallet rules, atomic sync, zero-PII, and local reset
+assert(
+  rules.includes("match /users/{uid}/wallet/{docId}"),
+  "Slice 8A: firestore.rules must secure users/{uid}/wallet/{docId}",
+);
+assert(
+  rules.includes("isValidAvatarWallet") && rules.includes("coins =="),
+  "Slice 8A: firestore.rules must validate avatar wallet schema and coins == lifetimeCoinsEarned - lifetimeCoinsSpent",
+);
+const walletSyncSrc = readFileSync("src/services/firebase/walletSync.ts", "utf8");
+const walletSyncCode = stripComments(walletSyncSrc);
+assert(
+  walletSyncCode.includes("runTransaction("),
+  "Slice 8A: walletSync.ts must sync wallet state atomically via runTransaction",
+);
+assert(
+  walletSyncCode.includes("isolateLocalWalletOnSignOut"),
+  "Slice 8A: walletSync.ts must export isolateLocalWalletOnSignOut",
+);
+assert(!/\bemail\b/.test(walletSyncCode), "walletSync.ts must never write email");
+assert(!/\bphotoURL\b/.test(walletSyncCode), "walletSync.ts must never write photoURL");
+assert(!/\bfullName\b/.test(walletSyncCode), "walletSync.ts must never write fullName");
+assert(!/\blearnerName\b/.test(walletSyncCode), "walletSync.ts must never write learnerName");
+assert(!/\bclassCode\b/.test(walletSyncCode), "walletSync.ts must never write classCode");
+assert(
+  engagementSrc.includes("WALLET_STORE"),
+  "Slice 8A: engagement.ts resetAllLocalData must clear WALLET_STORE",
+);
+
 console.log(
   JSON.stringify(
     {
@@ -213,6 +242,7 @@ console.log(
       avatarToneAndUiHardeningF5Verified: true,
       globalWeeklyLeagueNoClassCode: true,
       crossDeviceSrsSlice7AVerified: true,
+      avatarWalletSlice8AVerified: true,
     },
     null,
     2,

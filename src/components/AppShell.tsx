@@ -8,6 +8,8 @@ import {
 } from "../services/progress/engagement";
 import OnboardingWizard from "./OnboardingWizard";
 import { useEngagement } from "../services/progress/useEngagement";
+import { useAvatarWallet } from "../services/progress/useAvatarWallet";
+import { WALLET_LOCAL_MUTATED_EVENT, type AvatarWalletRecord } from "../services/progress/avatarWallet";
 import { ensureAnonymousSession, subscribeAuthStatus } from "../services/firebase/auth";
 import { enqueueLeaderboardSync } from "../services/firebase/leaderboardSync";
 import {
@@ -15,7 +17,14 @@ import {
   scheduleSrsCloudSync,
   syncSrsWithCloud,
 } from "../services/firebase/srsSync";
+import {
+  flushPendingWalletCloudSync,
+  scheduleWalletCloudSync,
+  syncWalletWithCloud,
+} from "../services/firebase/walletSync";
 import { SRS_LOCAL_MUTATED_EVENT } from "../services/progress/spacedRepetition";
+import PixelAvatar from "./PixelAvatar";
+import SpinningCoin from "./SpinningCoin";
 import AppIcon, {
   BrandMegaphoneIcon,
   MobileTabIcon,
@@ -24,7 +33,7 @@ import AppIcon, {
 } from "./AppIcon";
 
 interface AppShellProps {
-  activeNav?: "home" | "study" | "progress" | "profile" | "games";
+  activeNav?: "home" | "study" | "shop" | "progress" | "profile" | "games";
   className?: string;
   hideNavigation?: boolean;
   dialogOpen?: boolean;
@@ -53,6 +62,7 @@ export function AppShell({
     location.pathname.startsWith("/vocabulario");
 
   const { snapshot } = useEngagement();
+  const { wallet } = useAvatarWallet();
   const latestSnapshotRef = useRef<EngagementSnapshot | null>(null);
   const initialSyncTriggeredRef = useRef(false);
   const lastHydratedUidRef = useRef<string | null>(null);
@@ -65,6 +75,7 @@ export function AppShell({
       if (status.ready && status.uid && status.uid !== lastHydratedUidRef.current) {
         lastHydratedUidRef.current = status.uid;
         void syncSrsWithCloud(status.uid);
+        void syncWalletWithCloud(status.uid);
       }
     });
     const handleOnline = () => {
@@ -72,22 +83,32 @@ export function AppShell({
         void enqueueLeaderboardSync(latestSnapshotRef.current);
       }
       void syncSrsWithCloud();
+      void syncWalletWithCloud();
     };
     const handleLocalSrsMutated = () => {
       scheduleSrsCloudSync();
     };
+    const handleLocalWalletMutated = () => {
+      scheduleWalletCloudSync();
+    };
     const handleVisibilityChange = () => {
       if (document.visibilityState === "hidden") {
         void flushPendingSrsCloudSync();
+        void flushPendingWalletCloudSync();
       }
     };
     window.addEventListener("online", handleOnline);
     window.addEventListener(SRS_LOCAL_MUTATED_EVENT, handleLocalSrsMutated);
+    window.addEventListener(WALLET_LOCAL_MUTATED_EVENT, handleLocalWalletMutated);
     document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => {
       unsubscribeAuth();
       window.removeEventListener("online", handleOnline);
       window.removeEventListener(SRS_LOCAL_MUTATED_EVENT, handleLocalSrsMutated);
+      window.removeEventListener(
+        WALLET_LOCAL_MUTATED_EVENT,
+        handleLocalWalletMutated,
+      );
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, []);
@@ -98,25 +119,44 @@ export function AppShell({
     void enqueueLeaderboardSync(snapshot);
   }, [snapshot]);
 
+  const shopChrome = showGlobalNavigation && activeNav === "shop";
+
   return (
     <div className="app-viewport">
       <div
         className={`app-shell ${
           showGlobalNavigation ? "main-shell" : "focus-shell"
-        } ${shouldRenderMobileTabs ? "has-mobile-tabs" : ""}`}
+        } ${shouldRenderMobileTabs ? "has-mobile-tabs" : ""} ${
+          shopChrome ? "app-shell--shop" : ""
+        }`}
       >
         {showGlobalNavigation && (
-          <DesktopSidebar
-            active={activeNav}
+          <AppTopbar
             hidden={dialogOpen}
+            shopChrome={shopChrome}
             snapshot={snapshot}
+            wallet={wallet}
           />
         )}
-        <div className="shell-main">
-          {showGlobalNavigation && !isStudyRoute && (
-            <GlobalHeader active={activeNav} snapshot={snapshot} />
+        <div
+          className={
+            showGlobalNavigation ? "shell-body" : "shell-body shell-body--focus"
+          }
+        >
+          {showGlobalNavigation && (
+            <DesktopSidebar
+              active={activeNav}
+              hidden={dialogOpen}
+              shopChrome={shopChrome}
+              snapshot={snapshot}
+            />
           )}
-          <main className={`app-content ${className}`}>{children}</main>
+          <div className="shell-main">
+            {showGlobalNavigation && activeNav !== "shop" && !isStudyRoute && (
+              <SubpageHeader active={activeNav} snapshot={snapshot} />
+            )}
+            <main className={`app-content ${className}`}>{children}</main>
+          </div>
         </div>
         {shouldRenderMobileTabs && (
           <BottomNavigation
@@ -130,33 +170,43 @@ export function AppShell({
   );
 }
 
-type NavId = "home" | "study" | "progress" | "profile" | "games";
+type NavId = "home" | "study" | "shop" | "progress" | "profile" | "games";
 
 const DESKTOP_NAV_ITEMS: {
   id: NavId;
   label: string;
+  subtitle: string;
   to: string;
 }[] = [
-  { id: "home", label: "Início", to: "/" },
-  { id: "study", label: "Estudar", to: "/estudar" },
-  { id: "progress", label: "Progresso", to: "/progresso" },
-  { id: "profile", label: "Perfil", to: "/perfil" },
+  { id: "home", label: "Início", subtitle: "Dashboard de aventura", to: "/" },
+  { id: "study", label: "Estudar", subtitle: "Missões e desafios", to: "/estudar" },
+  { id: "shop", label: "Loja", subtitle: "Inventário e personalização", to: "/loja" },
+  { id: "progress", label: "Progresso", subtitle: "Experiência, níveis e conquistas", to: "/progresso" },
 ];
 
+/** SoT chrome art (Loja only, D1): rendered 1:1 at natural size. */
+const SHOP_NAV_ICONS: Partial<Record<NavId, string>> = {
+  home: "/ui/shop/nav-home.png",
+  study: "/ui/shop/nav-study.png",
+  shop: "/ui/shop/nav-shop.png",
+  progress: "/ui/shop/nav-progress.png",
+};
+
 const MOBILE_TAB_ITEMS: {
-  id: "study" | "home" | "progress" | "profile";
+  id: "study" | "home" | "shop" | "progress";
   label: string;
   to: string;
 }[] = [
   { id: "home", label: "Início", to: "/" },
   { id: "study", label: "Estudar", to: "/estudar" },
+  { id: "shop", label: "Loja", to: "/loja" },
   { id: "progress", label: "Progresso", to: "/progresso" },
-  { id: "profile", label: "Perfil", to: "/perfil" },
 ];
 
 const PAGE_COPY: Record<NavId, { kicker: string; title: string }> = {
   home: { kicker: "Sua jornada", title: "Olá" },
   study: { kicker: "Estudar", title: "Livro Intro" },
+  shop: { kicker: "Marketplace", title: "Loja de Avatares" },
   progress: { kicker: "Seu desempenho", title: "Progresso" },
   profile: { kicker: "Sua conta", title: "Perfil" },
   games: { kicker: "Desafios", title: "Jogos" },
@@ -185,30 +235,16 @@ function isItemActive(
   );
 }
 
-function getToneClass(tone: string | undefined): string {
-  switch (tone) {
-    case "orange":
-    case "green":
-    case "cyan":
-    case "wine":
-    case "violet":
-    case "purple":
-    case "rose":
-    case "amber":
-    case "teal":
-    case "sky":
-      return `shell-avatar--${tone}`;
-    default:
-      return "shell-avatar--sky";
-  }
-}
-
-function GlobalHeader({
-  active = "home",
+function AppTopbar({
+  hidden = false,
+  shopChrome = false,
   snapshot,
+  wallet,
 }: {
-  active?: NavId;
+  hidden?: boolean;
+  shopChrome?: boolean;
   snapshot: EngagementSnapshot | null;
+  wallet: AvatarWalletRecord;
 }) {
   const navigate = useNavigate();
   const profile = snapshot?.profile ?? {
@@ -219,40 +255,104 @@ function GlobalHeader({
   };
   const preferredName = getPreferredDisplayName(profile);
   const level = getLevelSummary(snapshot?.state.totalXp ?? 0);
+  const coins = wallet?.coins ?? 0;
+
+  return (
+    <header
+      aria-hidden={hidden || undefined}
+      className={`app-topbar ${hidden ? "nav-hidden" : ""}`}
+    >
+      <button
+        aria-label="Início · Speak UP Study"
+        className="app-topbar__brand"
+        onClick={() => navigate("/")}
+        type="button"
+      >
+        <span className="app-topbar__brand-icon" aria-hidden="true">
+          {shopChrome && (
+            <img alt="" className="pixel-ui-icon shop-chrome-only" draggable={false} src="/ui/shop/megaphone.png" />
+          )}
+          <span className={shopChrome ? "shop-chrome-legacy" : undefined}>
+            <BrandMegaphoneIcon size={32} />
+          </span>
+        </span>
+        <span className="app-topbar__wordmark">SPEAK UP STUDY</span>
+      </button>
+
+      <div className="app-topbar__actions">
+        <button
+          aria-label={`Abrir loja de avatares · ${coins} moedas`}
+          className="coin-pill"
+          onClick={() => navigate("/loja")}
+          type="button"
+        >
+          <span className="coin-pill__inner">
+            {shopChrome && (
+              <img
+                alt=""
+                aria-hidden="true"
+                className="pixel-ui-icon coin-pill__coin-lg shop-chrome-only"
+                draggable={false}
+                src="/ui/shop/coin-lg.png"
+              />
+            )}
+            <span className={shopChrome ? "shop-chrome-legacy" : undefined}>
+              <SpinningCoin animated={false} size={20} />
+            </span>
+            <span className="coin-pill__count tabular-nums">
+              {coins} MOEDAS
+            </span>
+          </span>
+        </button>
+
+        <button
+          aria-label="Abrir perfil"
+          className="topbar-profile"
+          onClick={() => navigate("/perfil")}
+          type="button"
+        >
+          <span className="topbar-profile__avatar" aria-hidden="true">
+            <PixelAvatar
+              className="pixel-avatar-frame"
+              headshot
+              loadout={wallet?.equipped}
+              size={shopChrome ? 44 : 34}
+            />
+          </span>
+          <span className="topbar-profile__copy">
+            <strong>{preferredName}</strong>
+            <span>
+              Nível {level.level} · {level.title}
+            </span>
+          </span>
+        </button>
+      </div>
+    </header>
+  );
+}
+
+function SubpageHeader({
+  active = "home",
+  snapshot,
+}: {
+  active?: NavId;
+  snapshot: EngagementSnapshot | null;
+}) {
+  const profile = snapshot?.profile ?? {
+    displayName: "Estudante",
+    avatarInitial: "E",
+    avatarId: "fox" as const,
+    avatarTone: "sky",
+  };
+  const preferredName = getPreferredDisplayName(profile);
   const copy = PAGE_COPY[active];
   const title =
     active === "home" ? `${greeting()}, ${preferredName}` : copy.title;
-  const initial = (
-    preferredName.charAt(0) ||
-    profile.avatarInitial ||
-    "E"
-  ).toUpperCase();
 
   return (
-    <header className="global-header">
-      <div className="global-header__copy">
-        <span className="global-header__kicker">{copy.kicker}</span>
-        <h1 className="global-header__title">{title}</h1>
-      </div>
-      <button
-        aria-label="Abrir perfil"
-        className="global-header__profile"
-        onClick={() => navigate("/perfil")}
-        type="button"
-      >
-        <span
-          className={`shell-avatar ${getToneClass(profile.avatarTone)}`}
-          aria-hidden="true"
-        >
-          {initial}
-        </span>
-        <span className="global-header__profile-copy">
-          <strong>{preferredName}</strong>
-          <span>
-            Nível {level.level} · {level.title}
-          </span>
-        </span>
-      </button>
+    <header className="subpage-header">
+      <span className="subpage-header__kicker">{copy.kicker}</span>
+      <h1 className="subpage-header__title">{title}</h1>
     </header>
   );
 }
@@ -267,10 +367,12 @@ function greeting() {
 function DesktopSidebar({
   active,
   hidden = false,
+  shopChrome = false,
   snapshot,
 }: {
   active?: NavId;
   hidden?: boolean;
+  shopChrome?: boolean;
   snapshot: EngagementSnapshot | null;
 }) {
   const navigate = useNavigate();
@@ -283,21 +385,6 @@ function DesktopSidebar({
       aria-label="Navegação principal"
       className={`desktop-sidebar ${hidden ? "nav-hidden" : ""}`}
     >
-      <button
-        aria-label="Início · Speak UP Study"
-        className="sidebar-brand"
-        onClick={() => navigate("/")}
-        type="button"
-      >
-        <span className="sidebar-brand__icon" aria-hidden="true">
-          <BrandMegaphoneIcon size={38} />
-        </span>
-        <span className="sidebar-brand__title">
-          <span>Speak UP</span>
-          <span>Study</span>
-        </span>
-      </button>
-
       <nav className="sidebar-nav" aria-label="Navegação principal">
         {DESKTOP_NAV_ITEMS.map((item) => {
           const isActive = isItemActive(
@@ -316,9 +403,21 @@ function DesktopSidebar({
               type="button"
             >
               <span className="sidebar-nav__icon" aria-hidden="true">
-                <SidebarNavIcon active={isActive} id={item.id} size={24} />
+                {shopChrome && SHOP_NAV_ICONS[item.id] && (
+                  <img alt="" className="pixel-ui-icon shop-chrome-only" draggable={false} src={SHOP_NAV_ICONS[item.id]} />
+                )}
+                <span className={shopChrome ? "shop-chrome-legacy" : undefined}>
+                  <SidebarNavIcon active={isActive} id={item.id} size={24} />
+                </span>
               </span>
-              <span className="sidebar-nav__label">{item.label}</span>
+              {shopChrome ? (
+                <span className="sidebar-nav__text">
+                  <span className="sidebar-nav__label">{item.label}</span>
+                  <span className="sidebar-nav__sub">{item.subtitle}</span>
+                </span>
+              ) : (
+                <span className="sidebar-nav__label">{item.label}</span>
+              )}
             </button>
           );
         })}
@@ -330,16 +429,20 @@ function DesktopSidebar({
           className="sidebar-streak"
         >
           <div className="sidebar-streak__copy">
-            <span className="sidebar-streak__label">Dias seguidos</span>
             <strong className="sidebar-streak__value">
-              {streak} {streak === 1 ? "dia" : "dias"}
+              {streak} {streak === 1 ? "DIA" : "DIAS"}
             </strong>
             <span className="sidebar-streak__label">
               {streak === 1 ? "seguido" : "seguidos"}
             </span>
           </div>
           <span className="sidebar-streak__flame" aria-hidden="true">
-            <StreakFlameIcon size={32} />
+            {shopChrome && (
+              <img alt="" className="pixel-ui-icon shop-chrome-only" draggable={false} src="/ui/shop/streak-flame.png" />
+            )}
+            <span className={shopChrome ? "shop-chrome-legacy" : undefined}>
+              <StreakFlameIcon size={32} />
+            </span>
           </span>
         </div>
       </div>
@@ -497,15 +600,7 @@ function BottomNavigation({
             type="button"
           >
             <span className="mobile-bottom-nav__icon" aria-hidden="true">
-              {item.id === "home" ? (
-                <AppIcon
-                  name="home"
-                  size={22}
-                  strokeWidth={isActive ? 2.1 : 1.75}
-                />
-              ) : (
-                <MobileTabIcon active={isActive} id={item.id} size={22} />
-              )}
+              <MobileTabIcon active={isActive} id={item.id} size={24} />
             </span>
             <span>{item.label}</span>
           </button>

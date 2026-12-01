@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import AppDialog from "../components/AppDialog";
 import AppIcon from "../components/AppIcon";
 import { AppShell } from "../components/AppShell";
+import PixelAvatar from "../components/PixelAvatar";
 import Toast from "../components/Toast";
 import {
   DEFAULT_DISPLAY_NAME,
   getLevelSummary,
   getPreferredDisplayName,
+  isDefaultDisplayName,
   mergeRemoteUserState,
   PRESET_AVATARS,
   resetAllLocalData,
@@ -14,7 +17,9 @@ import {
   updateLocalProfile,
   type AvatarId,
 } from "../services/progress/engagement";
+import { completeStarterMission } from "../services/progress/avatarWallet";
 import { openOnboardingWizard } from "../components/OnboardingWizard";
+import { useAvatarWallet } from "../services/progress/useAvatarWallet";
 import { useEngagement } from "../services/progress/useEngagement";
 import { useProgressSummary } from "../services/progress/useProgressSummary";
 import {
@@ -37,6 +42,11 @@ import {
   isolateLocalSrsOnSignOut,
   syncSrsWithCloud,
 } from "../services/firebase/srsSync";
+import {
+  flushPendingWalletCloudSync,
+  isolateLocalWalletOnSignOut,
+  syncWalletWithCloud,
+} from "../services/firebase/walletSync";
 import "../styles/dashboard.css";
 
 const AVATAR_TONE_OPTIONS: { id: string; label: string }[] = [
@@ -46,13 +56,6 @@ const AVATAR_TONE_OPTIONS: { id: string; label: string }[] = [
   { id: "green", label: "Verde menta" },
   { id: "orange", label: "Laranja solar" },
 ];
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "J";
-  if (parts.length === 1) return parts[0].slice(0, 1).toUpperCase();
-  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-}
 
 function AvatarEmblem({
   avatarId,
@@ -127,7 +130,9 @@ function AvatarEmblem({
 }
 
 export default function ProfilePage() {
+  const navigate = useNavigate();
   const { snapshot, reload } = useEngagement();
+  const { wallet } = useAvatarWallet();
   const { summary } = useProgressSummary();
   const [sound, setSound] = useState(isSoundEnabled);
   const [animations, setAnimations] = useState(
@@ -158,7 +163,6 @@ export default function ProfilePage() {
     avatarTone: "cyan",
   };
   const preferredName = getPreferredDisplayName(profile);
-  const safeProfileTone = sanitizeAvatarTone(profile.avatarTone);
 
   useEffect(() => {
     setName(preferredName);
@@ -205,6 +209,10 @@ export default function ProfilePage() {
 
   async function saveProfile() {
     await updateLocalProfile(name, tone, avatarId, learnerName);
+    const effectiveName = name.trim() || learnerName.trim();
+    if (!isDefaultDisplayName(effectiveName)) {
+      await completeStarterMission("mission-profile-complete");
+    }
     await reload();
     setEditing(false);
     showNotice("Perfil atualizado.");
@@ -224,10 +232,17 @@ export default function ProfilePage() {
           await enqueueLeaderboardSync(snapshot);
         }
         await syncSrsWithCloud(result.uid);
+        await syncWalletWithCloud(result.uid);
+        await completeStarterMission("mission-google-signin");
+        await flushPendingWalletCloudSync(result.uid);
         await reload();
-      } else if (result.status === "linked" && snapshot) {
-        await enqueueLeaderboardSync(snapshot);
+      } else if (result.status === "linked") {
+        if (snapshot) {
+          await enqueueLeaderboardSync(snapshot);
+        }
         await flushPendingSrsCloudSync(result.uid);
+        await completeStarterMission("mission-google-signin");
+        await flushPendingWalletCloudSync(result.uid);
       }
       showNotice(result.message);
     } finally {
@@ -240,6 +255,7 @@ export default function ProfilePage() {
     setGoogleBusy(true);
     try {
       await isolateLocalSrsOnSignOut();
+      await isolateLocalWalletOnSignOut();
       await signOutToAnonymous();
       showNotice("Sessão Google desconectada. Você continua no modo anônimo.");
     } finally {
@@ -262,11 +278,8 @@ export default function ProfilePage() {
     >
       <div className="dash-profile-grid">
         <section className="surface-card dash-profile-card">
-          <div
-            aria-hidden="true"
-            className={`dash-profile-avatar dash-avatar--${safeProfileTone}`}
-          >
-            {getInitials(preferredName)}
+          <div className="pixel-avatar-frame pixel-avatar-frame--stage">
+            <PixelAvatar loadout={wallet?.equipped} showStage size={112} />
           </div>
 
           <h1 className="dash-profile-name">{preferredName}</h1>
@@ -321,13 +334,29 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          <button
-            className="btn-pill-outline dash-profile-edit-btn"
-            onClick={() => setEditing(true)}
-            type="button"
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "10px",
+              width: "100%",
+            }}
           >
-            Editar perfil e avatar
-          </button>
+            <button
+              className="btn-3d-primary btn-3d-primary--sm dash-profile-edit-btn"
+              onClick={() => navigate("/loja")}
+              type="button"
+            >
+              Personalizar na Loja
+            </button>
+            <button
+              className="btn-pill-outline dash-profile-edit-btn"
+              onClick={() => setEditing(true)}
+              type="button"
+            >
+              Editar perfil e avatar
+            </button>
+          </div>
         </section>
 
         <section className="surface-card dash-settings-card">

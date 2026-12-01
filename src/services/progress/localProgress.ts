@@ -7,12 +7,13 @@ import type {
 } from "./progress";
 
 const DATABASE_NAME = "practice-progress";
-const DATABASE_VERSION = 4;
+const DATABASE_VERSION = 5;
 const QUESTION_STORE = "questions";
 const SESSION_STORE = "sessions";
 export const ENGAGEMENT_STORE = "engagement";
 export const GAME_SESSION_STORE = "gameSessions";
 export const SRS_STORE = "srsItems";
+export const WALLET_STORE = "avatarWallet";
 
 export const PROGRESS_UPDATED_EVENT = "practice-progress-updated";
 
@@ -61,6 +62,10 @@ function openDatabase(): Promise<IDBDatabase> {
 
         if (!database.objectStoreNames.contains(SRS_STORE)) {
           database.createObjectStore(SRS_STORE, { keyPath: "itemId" });
+        }
+
+        if (!database.objectStoreNames.contains(WALLET_STORE)) {
+          database.createObjectStore(WALLET_STORE, { keyPath: "key" });
         }
       };
 

@@ -1,0 +1,1503 @@
+/* ==========================================================================
+   Speak UP Study — Avatar Shop, Stage & Dark Navy Console Marketplace
+   16-bit Indie Retro Theme (Cool Palette ONLY). Consumes tokens.css.
+   ========================================================================== */
+
+.shop-page,
+.app-shell--shop {
+  --font-condensed: "Roboto Condensed", "Arial Narrow", sans-serif;
+}
+
+.shop-page {
+  padding: 18px 26px 26px;
+  max-width: 1180px;
+  margin: 0 auto;
+  width: 100%;
+  min-width: 0;
+}
+
+.shop-workspace {
+  display: grid;
+  grid-template-columns: 345px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  width: 100%;
+  min-width: 0;
+}
+
+/* ==========================================================================
+   Left Column — Avatar Stage (SoT art rendered 1:1; avatar at integer 9x)
+   The 345x445 arena holds pedestal, avatar and sparkles at their SoT offsets.
+   ========================================================================== */
+
+.shop-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  padding-top: 70px;
+}
+
+.shop-stage__header,
+.shop-stage__sr-hint {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.shop-stage__arena {
+  position: relative;
+  width: 345px;
+  height: 445px;
+  flex-shrink: 0;
+}
+
+.shop-stage__pedestal {
+  position: absolute;
+  left: 0;
+  top: 266px;
+  display: block;
+  pointer-events: none;
+}
+
+/* 352px avatar box (48x88 logical at 4x, content centred): logical origin lands on SoT (358,161),
+   i.e. box at arena (-5,-5) since the arena sits at SoT (283,166). */
+.shop-stage__avatar-clip {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  top: -5px;
+  width: 345px;
+  height: 352px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.shop-stage__avatar {
+  position: absolute;
+  left: -5px;
+  top: 0;
+}
+
+@keyframes shop-sparkle-float {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.92;
+  }
+  50% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+.shop-stage__sparkle {
+  position: absolute;
+  z-index: 3;
+  display: block;
+  pointer-events: none;
+  animation: shop-sparkle-float 2.6s steps(4, end) infinite;
+}
+
+.shop-stage__pedestal--compact {
+  display: none;
+}
+
+.shop-stage__ribbon {
+  width: 259px;
+  height: 51px;
+  margin-top: 9px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: url("/ui/shop/ribbon.png") no-repeat 0 0;
+  image-rendering: pixelated;
+}
+
+.shop-stage__ribbon-label {
+  font-family: var(--font-pixel);
+  font-size: 27px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: #14213d;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: translateY(-1px);
+}
+
+/* Preview card: only while a not-equipped item is being tried on. */
+/* Desktop: compact (no thumb, ~58px tall) so its bottom (≈156px) clears the avatar hair (≈166px). */
+.shop-stage__selected-card {
+  position: absolute;
+  z-index: 4;
+  top: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(320px, calc(100% - 24px));
+  padding: 5px 10px;
+  border: 3px solid #000d3d;
+  border-radius: 4px;
+  background: #ffffff;
+  box-shadow: 0 3px 0 #000d3d;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  font-family: var(--font-condensed);
+}
+
+.shop-stage__thumb {
+  display: none;
+  width: 58px;
+  height: 58px;
+  flex-shrink: 0;
+  border: 2px solid #000d3d;
+  background: #e3f3ff;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.shop-stage__meta {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.shop-stage__item-name {
+  display: block;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #00102b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shop-stage__item-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+/* Rarity Pill Badge (Stage Card & Inline Labels) */
+
+.rarity-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1.5px solid var(--border-pixel);
+  font-size: 0.6875rem;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.rarity-badge--common {
+  background: #374A69;
+  border-color: #8CA2C4;
+  color: #FFFFFF;
+}
+
+.rarity-badge--uncommon {
+  background: #0C5B49;
+  border-color: #4AD18D;
+  color: #E6FFF3;
+}
+
+.rarity-badge--rare {
+  background: #1B5ED6;
+  border-color: #70BFFF;
+  color: #FFFFFF;
+}
+
+.rarity-badge--epic {
+  background: #613094;
+  border-color: #E387F6;
+  color: #FDF0FF;
+}
+
+.rarity-badge--legendary {
+  background: #8B6418;
+  border-color: #FAD76F;
+  color: #FFF8DC;
+}
+
+.shop-stage__item-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--border-pixel);
+  white-space: nowrap;
+}
+
+.shop-stage__item-status--equipped {
+  color: #0D8A56;
+}
+
+.shop-stage__item-status--free {
+  color: var(--brand-blue-deep);
+}
+
+.shop-stage__item-status--owned {
+  color: var(--brand-blue);
+}
+
+.shop-stage__item-status--soon {
+  color: #8A6112;
+}
+
+.shop-stage__status-icon {
+  display: block;
+  flex-shrink: 0;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.shop-stage__actions {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.shop-stage__cta-btn {
+  min-width: 177px;
+  height: 56px;
+  padding: 0 18px;
+  border: 3px solid #000d3d;
+  border-radius: 4px;
+  background: linear-gradient(
+    180deg,
+    #4d8de4 0,
+    #4d8de4 4px,
+    #1661e1 4px,
+    #1661e1 calc(100% - 6px),
+    #184095 calc(100% - 6px)
+  );
+  color: #ffffff;
+  font-family: var(--font-condensed);
+  font-size: 27px;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 0 2px 0 #0b2a6b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: transform var(--ease-fast), filter var(--ease-fast);
+  user-select: none;
+}
+
+.shop-stage__cta-btn:hover:not(:disabled) {
+  filter: brightness(1.07);
+}
+
+.shop-stage__cta-btn:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+.shop-stage__cta-btn.is-equipped {
+  background: linear-gradient(180deg, #ffffff 0, #ffffff 4px, #e3f3ff 4px, #e3f3ff calc(100% - 6px), #a0cbf5 calc(100% - 6px));
+  color: #00102b;
+  text-shadow: none;
+}
+
+.shop-stage__cta-btn.is-coming-soon,
+.shop-stage__cta-btn:disabled {
+  background: #cfe3fa;
+  color: #4a5f82;
+  text-shadow: none;
+  border-color: #6b89b8;
+  opacity: 0.9;
+}
+
+.shop-stage__reset-btn {
+  padding: 1px 10px;
+  border-radius: 4px;
+  font-family: var(--font-condensed);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #0f3f9e;
+  background: transparent;
+}
+
+.shop-stage__reset-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.72);
+}
+
+/* ==========================================================================
+   Right Column — Navy Console (tabs, filters, 4x2 rarity cards)
+   ========================================================================== */
+
+.shop-console {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  padding: 14px 20px 0 23px;
+  border: 3px solid #000c2f;
+  border-radius: 6px;
+  background: #142a53;
+  box-shadow: inset 0 0 0 3px #264476;
+  color: #ffffff;
+  font-family: var(--font-condensed);
+}
+
+/* ---- Top 6 Category Tabs ---- */
+
+.shop-tabs {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  align-items: end;
+}
+
+.shop-tab {
+  position: relative;
+  display: grid;
+  grid-template-rows: 40px 20px;
+  justify-items: center;
+  align-items: center;
+  align-content: start;
+  row-gap: 2px;
+  min-width: 0;
+  height: 77px;
+  padding: 6px 3px 0;
+  border: 3px solid #334e7d;
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  background: #1c3367;
+  box-shadow: inset 0 2px 0 #2b4671;
+  color: #ffffff;
+  transition: background-color var(--ease-fast), border-color var(--ease-fast);
+}
+
+.shop-tab:hover:not(.is-active) {
+  background: #22407a;
+  border-color: #4a6ea8;
+}
+
+.shop-tab.is-active {
+  z-index: 2;
+  height: 80px;
+  margin-bottom: -3px;
+  border-color: #3663b8;
+  background: #1f3e78;
+  box-shadow: inset 0 2px 0 #4f86d8;
+}
+
+.shop-tab__icon {
+  display: block;
+}
+
+.shop-tab__label {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  text-shadow: 0 2px 0 #0a1630;
+}
+
+/* ---- Console Well ---- */
+
+.shop-console__well {
+  position: relative;
+  z-index: 1;
+  margin: 0 -20px 0 -23px;
+  padding: 13px 20px 0 23px;
+  border-top: 3px solid #2c5596;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* ---- Filter Strip + Missões Button ---- */
+
+.shop-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+}
+
+.shop-filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.shop-filter-pill {
+  min-width: 100px;
+  height: 32px;
+  padding: 0 7px;
+  border: 2px solid #000d34;
+  border-radius: 8px;
+  background: #091731;
+  box-shadow: inset 0 0 0 1px #33507f;
+  color: #e8eef8;
+  font-family: var(--font-condensed);
+  font-size: 18.5px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color var(--ease-fast), box-shadow var(--ease-fast);
+}
+
+.shop-filter-pill:hover:not(.is-active) {
+  background: #16294f;
+}
+
+.shop-filter-pill.is-active {
+  background: #283e65;
+  box-shadow: inset 0 0 0 1px #5a7bb3;
+}
+
+.shop-base-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #DCEBFF;
+  min-width: 0;
+}
+
+.shop-base-banner__pill {
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1.5px solid #6AD293;
+  background: #0C5B49;
+  color: #D9FFEC;
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  flex-shrink: 0;
+}
+
+.shop-missions-btn {
+  min-width: 128px;
+  height: 32px;
+  padding: 0 14px;
+  border: 2px solid #000d34;
+  border-radius: 16px;
+  background: #22355f;
+  box-shadow: inset 0 0 0 1px #3c5a8e;
+  color: #ffffff;
+  font-family: var(--font-condensed);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: filter var(--ease-fast), box-shadow var(--ease-fast);
+}
+
+.shop-missions-btn:hover {
+  filter: brightness(1.12);
+}
+
+.shop-missions-btn.is-open {
+  background: #1661e1;
+}
+
+.shop-missions-btn.is-complete {
+  box-shadow: inset 0 0 0 1px #3fbf8a;
+  color: #b9f8d2;
+}
+
+/* ---- Console Body (scrolls only for Base tab / missions / >8 cards) ---- */
+
+.shop-console__body {
+  min-width: 0;
+  width: 100%;
+}
+
+/* ---- 4x2 Rarity-Framed Product Grid (SoT frames: outer rim, dark gap, art panel) ---- */
+
+.shop-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 13px 14px;
+  width: 100%;
+}
+
+.shop-card {
+  --frame: #808fa9;
+  --gap: #071832;
+  --panel-border: #5f7189;
+  --panel: #39485b;
+  --label: #aab7ca;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  min-height: 200px;
+  padding: 4px;
+  border: 3px solid var(--frame);
+  background: #0d1d3f;
+  box-shadow: inset 0 0 0 4px var(--gap);
+  clip-path: polygon(3px 0, calc(100% - 3px) 0, 100% 3px, 100% calc(100% - 3px), calc(100% - 3px) 100%, 3px 100%, 0 calc(100% - 3px), 0 3px);
+  color: #ffffff;
+  font-family: var(--font-condensed);
+  text-align: center;
+  transition: transform var(--ease-fast), filter var(--ease-fast);
+}
+
+.shop-card:hover:not(:disabled) {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+}
+
+.shop-card[data-rarity="uncommon"] {
+  --frame: #3da88e;
+  --gap: #002a25;
+  --panel-border: #2f8574;
+  --panel: #12534b;
+  --label: #4cc79c;
+}
+
+.shop-card[data-rarity="rare"] {
+  --frame: #4590cb;
+  --gap: #001c4f;
+  --panel-border: #2f68aa;
+  --panel: #17406b;
+  --label: #7ab8f5;
+}
+
+.shop-card[data-rarity="epic"] {
+  --frame: #9763cb;
+  --gap: #1b0444;
+  --panel-border: #6e4397;
+  --panel: #422462;
+  --label: #c48cf2;
+}
+
+.shop-card[data-rarity="legendary"] {
+  --frame: #e6cc84;
+  --gap: #1a1203;
+  --panel-border: #b99a5f;
+  --panel: #5f4719;
+  --label: #f2d58a;
+}
+
+/* SoT gold corner ornaments (9-slice so the frame fits any card height). */
+.shop-card[data-rarity="legendary"]::after {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  inset: -3px;
+  border: 26px solid transparent;
+  /* corner-only art (edge strips empty); repeat keeps any scaling out of the 1:1 corners */
+  border-image: url("/ui/shop/frame-legendary.png") 26 repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.shop-card.is-selected {
+  --frame: #e8ffff;
+  --panel-border: #6fd3ff;
+  z-index: 2;
+}
+
+.shop-card__stage {
+  position: relative;
+  height: 61%;
+  min-height: 124px;
+  flex: 0 0 auto;
+  padding: 1px 4px 4px;
+  border: 3px solid var(--panel-border);
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.shop-card__rarity {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 20px;
+  color: var(--label);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+}
+
+.shop-card__preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.shop-card__body {
+  flex: 1 1 auto;
+  padding: 6px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.shop-card__name {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 20px;
+  color: #ffffff;
+  text-shadow: 0 2px 0 #050f26;
+  word-break: break-word;
+}
+
+.shop-card__status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 20px;
+  color: #f3f6fb;
+  text-shadow: 0 2px 0 #050f26;
+  white-space: nowrap;
+}
+
+.shop-card__coin {
+  display: block;
+  flex-shrink: 0;
+}
+
+.shop-card__status.is-equipped { color: #3fbf8a; }
+.shop-card__status.is-free { color: #6ceaa8; }
+.shop-card__status.is-owned { color: #7bc7ff; }
+.shop-card__status.is-soon { color: #f3e7c0; }
+.shop-card__status.is-price { color: #f3f6fb; }
+
+.shop-preview-badge {
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1.5px solid var(--border-pixel);
+  box-shadow: 0 1px 0 var(--border-ink), 0 0 6px rgba(45, 175, 237, 0.75);
+  color: var(--border-pixel);
+  font-size: 0.59rem;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ---- Empty Filter Message ---- */
+
+.shop-empty-filter {
+  min-height: 220px;
+  padding: 24px 16px;
+  border-radius: 8px;
+  border: 1.5px dashed #2C63B8;
+  background: rgba(15, 43, 90, 0.45);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  color: #C8DDFC;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* ---- Inline Retro Missions Drawer ---- */
+
+.shop-missions-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 2px;
+}
+
+.shop-missions-drawer__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.shop-missions-drawer__title {
+  font-family: var(--font-pixel);
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #FFFFFF;
+}
+
+.shop-missions-drawer__subtitle {
+  font-size: 0.74rem;
+  color: #B6D2FA;
+}
+
+.shop-missions-drawer__close {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 6px;
+  border: 1.5px solid #6396DB;
+  background: #1A3A70;
+  color: #FFFFFF;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.shop-missions-drawer__close:hover {
+  border-color: #95E5FF;
+  background: #234B8E;
+}
+
+.shop-missions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shop-mission-row {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1.5px solid #2C63B8;
+  background: linear-gradient(180deg, #102B5B 0%, #0A1E44 100%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  color: #FFFFFF;
+  transition: border-color var(--ease-fast), transform var(--ease-fast);
+}
+
+.shop-mission-row.is-clickable:hover {
+  border-color: #6CE0FF;
+  transform: translateY(-1px);
+}
+
+.shop-mission-row.is-done {
+  border-color: #2D7D63;
+  background: linear-gradient(180deg, #0E3739 0%, #092235 100%);
+}
+
+.shop-mission-row__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.shop-mission-row__copy strong {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #FFFFFF;
+}
+
+.shop-mission-row__copy span {
+  font-size: 0.73rem;
+  color: #B6D2FA;
+}
+
+.shop-mission-row__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.shop-mission-row__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  border: 1.5px solid #428DEA;
+  background: #081C41;
+  font-size: 0.74rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.shop-mission-row__badge.is-reward {
+  border-color: #FAD76F;
+  color: #FFE48A;
+}
+
+.shop-mission-row__badge.is-done {
+  border-color: #6AD293;
+  color: #34E28A;
+}
+
+.shop-mission-row__cta {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #8CD6FF;
+  white-space: nowrap;
+}
+
+/* ---- Base Tab Controls inside Dark Console ---- */
+
+.shop-base-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.shop-base-controls-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.shop-base-group {
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1.5px solid #244F94;
+  background: rgba(15, 43, 90, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.shop-base-group--row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.shop-base-group__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.shop-base-group__head h3 {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #E6F2FF;
+  white-space: nowrap;
+}
+
+.shop-base-tag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid #6AD293;
+  background: #0C5B49;
+  color: #D9FFEC;
+  font-size: 0.625rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.shop-base-options {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.shop-base-pill {
+  height: 27px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1.5px solid #2B5396;
+  background: #0A1E44;
+  color: #D2E4FF;
+  font-size: 0.71rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition:
+    background-color var(--ease-fast),
+    border-color var(--ease-fast),
+    color var(--ease-fast);
+}
+
+.shop-base-pill:hover:not(:disabled):not(.is-active) {
+  border-color: #5C9CF5;
+  background: #143670;
+  color: #FFFFFF;
+}
+
+.shop-base-pill.is-active {
+  background: linear-gradient(180deg, #1772FF 0%, #0256F2 100%);
+  border-color: #96D8FF;
+  color: #FFFFFF;
+  box-shadow: inset 0 1px 0 #7AC9FF;
+}
+
+.shop-skin-swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  border: 1px solid #050F26;
+  flex-shrink: 0;
+}
+
+.shop-card--compact {
+  min-height: 0;
+}
+
+.shop-card--compact .shop-card__stage {
+  min-height: 0;
+  /* 20px rarity line + 2x preview (up to 54px) + borders/padding */
+  height: 87px;
+  padding: 3px 4px 4px;
+}
+
+.shop-card--compact .shop-card__body {
+  min-height: 44px;
+  padding: 5px 4px;
+}
+
+.shop-grid--base-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* ---- Bottom Tip ---- */
+
+.shop-tip-bar {
+  position: relative;
+  width: 100%;
+  min-height: 43px;
+  margin-top: -16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.shop-tip-bar__text {
+  font-family: var(--font-condensed);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #9db3d8;
+}
+
+.shop-tip-bar__diamond {
+  display: none;
+}
+
+/* ==========================================================================
+   Loja chrome (D1: SoT header/sidebar only on /loja, desktop >= 1280px)
+   ========================================================================== */
+
+/* Below the SoT desktop target the Loja keeps the shared chrome: SoT-only art and
+   nav subtitles are rendered but hidden; the legacy art stays visible. */
+.app-shell--shop .shop-chrome-only,
+.app-shell--shop .sidebar-nav__sub {
+  display: none;
+}
+
+.app-shell--shop .shop-chrome-legacy,
+.app-shell--shop .sidebar-nav__text {
+  display: contents;
+}
+
+@media (min-width: 1280px) and (min-height: 600px) {
+  .app-shell--shop {
+    --topbar-height: 96px;
+    --sidebar-width: 236px;
+  }
+
+  .app-shell--shop .shop-chrome-only,
+  .app-shell--shop .sidebar-nav__sub {
+    display: block;
+  }
+
+  .app-shell--shop .shop-chrome-legacy {
+    display: none;
+  }
+
+  .app-shell--shop .shell-main,
+  .app-shell--shop .app-content {
+    background: #e2f2ff;
+  }
+
+  .app-shell--shop .app-topbar {
+    padding: 0 23px 0 24px;
+    background: #e3f3ff;
+    border-bottom: 4px solid #031134;
+    box-shadow: inset 0 0 0 3px #e3f3ff, inset 0 0 0 5px #a0cbf5;
+  }
+
+  .app-shell--shop .app-topbar__brand {
+    gap: 15px;
+    padding: 0;
+    border: 0;
+  }
+
+  .app-shell--shop .app-topbar__brand:hover {
+    background: transparent;
+    filter: brightness(1.05);
+  }
+
+  .app-shell--shop .app-topbar__wordmark {
+    font-size: 38px;
+    letter-spacing: 0.04em;
+    color: #1f5bd6;
+    text-shadow: 0 2px 0 #ffffff;
+  }
+
+  .app-shell--shop .app-topbar__actions {
+    gap: 16px;
+  }
+
+  .app-shell--shop .coin-pill {
+    position: relative;
+    /* SoT width; 3+ digit balances grow the pill (leftwards) instead of spilling into the profile pill */
+    min-width: 255px;
+    height: 53px;
+    padding: 0;
+    border: 3px solid #00061f;
+    border-radius: 10px;
+    background: #112750;
+    box-shadow: inset 0 0 0 2px #23407a;
+  }
+
+  .app-shell--shop .coin-pill__inner {
+    width: 100%;
+    min-height: 0;
+    padding: 0 13px 0 61px; /* 13px keeps the 2-digit SoT state at exactly 255px wide */
+    justify-content: flex-start;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .app-shell--shop .coin-pill__coin-lg {
+    position: absolute;
+    left: -2px;
+    top: -4px;
+    display: block;
+  }
+
+  .app-shell--shop .coin-pill__count {
+    font-size: 32px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    color: #f1d66b;
+    text-shadow: 0 2px 0 #3a2a05;
+  }
+
+  .app-shell--shop .topbar-profile {
+    width: 260px;
+    height: 61px;
+    gap: 8px;
+    padding: 0 6px 0 5px;
+    border: 3px solid #000a34;
+    border-radius: 31px;
+    background: #1964e3;
+    box-shadow: inset 0 2px 0 #4f8ff0;
+  }
+
+  .app-shell--shop .topbar-profile__avatar {
+    width: 48px;
+    height: 48px;
+    border: 2px solid #000a34;
+    background: #0f2b66;
+  }
+
+  .app-shell--shop .topbar-profile__avatar > svg {
+    width: 44px;
+    height: 44px;
+  }
+
+  .app-shell--shop .topbar-profile__copy {
+    line-height: 1.12;
+  }
+
+  .app-shell--shop .topbar-profile__copy strong {
+    font-family: var(--font-condensed);
+    font-size: 17.5px;
+    font-weight: 700;
+    color: #ecfdff;
+    max-width: 190px;
+  }
+
+  .app-shell--shop .topbar-profile__copy span {
+    font-family: var(--font-condensed);
+    font-size: 17px;
+    font-weight: 500;
+    color: #cfe3ff;
+    max-width: 190px;
+  }
+
+  .app-shell--shop .desktop-sidebar {
+    padding: 14px 0 23px;
+    background: #c1e3ff;
+    border-right: 3px solid #001031;
+  }
+
+  .app-shell--shop .sidebar-nav {
+    gap: 0;
+  }
+
+  .app-shell--shop .sidebar-nav__item {
+    height: 88px;
+    padding: 0 10px 0 24px;
+    gap: 14px;
+    border: 0;
+    border-bottom: 3px solid #001031;
+    border-radius: 0;
+    color: #00102b;
+    font-family: var(--font-condensed);
+  }
+
+  .app-shell--shop .sidebar-nav__item:hover:not(.is-active) {
+    background: #d4ecff;
+    border-color: #001031;
+  }
+
+  .app-shell--shop .sidebar-nav__item.is-active {
+    background: #1962e3;
+    color: #ffffff;
+    border: 0;
+    border-top: 3px solid #00133e;
+    border-bottom: 3px solid #00133e;
+    box-shadow: none;
+  }
+
+  .app-shell--shop .sidebar-nav__icon {
+    width: 46px;
+    height: auto;
+  }
+
+  .app-shell--shop .sidebar-nav__text {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    max-width: 132px;
+  }
+
+  .app-shell--shop .sidebar-nav__label {
+    font-size: 27px;
+    font-weight: 700;
+    line-height: 1.05;
+  }
+
+  .app-shell--shop .sidebar-nav__sub {
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 1.12;
+    white-space: normal;
+  }
+
+  .app-shell--shop .sidebar-footer {
+    padding: 0 26px 0 28px;
+  }
+
+  .app-shell--shop .sidebar-streak {
+    height: 75px;
+    padding: 8px 20px 8px 22px;
+    border: 0;
+    border-radius: 6px;
+    background: #ffffff;
+    box-shadow: 0 2px 0 rgba(0, 16, 49, 0.18);
+  }
+
+  .app-shell--shop .sidebar-streak__value {
+    font-family: var(--font-condensed);
+    font-size: 31px;
+    font-weight: 700;
+    color: #0b1b3a;
+  }
+
+  .app-shell--shop .sidebar-streak__label {
+    font-family: var(--font-condensed);
+    font-size: 22px;
+    font-weight: 700;
+    color: #0b1b3a;
+    line-height: 1;
+  }
+
+  /* ---- SoT 1376x768 layout: stage column + full-height console ---- */
+
+  .shop-page {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    /* Fills the viewport at the 768px SoT; below ~746px of viewport the page scrolls instead of
+       squeezing the 1:1 stage. The console height stays definite so it scrolls internally. */
+    height: calc(100dvh - var(--topbar-height));
+    min-height: 650px;
+  }
+
+  .shop-workspace {
+    /* 435px at the 1376 SoT; below it the stage gives way first so the console keeps ~SoT width. */
+    grid-template-columns: clamp(360px, calc(100vw - 941px), 435px) minmax(0, 1fr);
+    gap: 0;
+    height: 100%;
+    align-items: stretch;
+  }
+
+  .shop-stage {
+    padding-left: 4px;
+  }
+
+  .shop-console {
+    width: auto;
+    margin: 20px 26px 21px 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .shop-console__well {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .shop-console__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #2c63b8 #081c41;
+  }
+
+  /* Up to 8 cards: two rows fill the console exactly (SoT 211/203). More: fixed rows, console scrolls. */
+  .shop-grid:only-child:not(:has(> :nth-child(9))) {
+    height: 100%;
+    grid-template-rows: minmax(min-content, 211fr) minmax(min-content, 203fr);
+  }
+
+  .shop-grid:only-child:not(:has(> :nth-child(9))) .shop-card {
+    min-height: 0;
+  }
+
+  .shop-grid:only-child:has(> :nth-child(9)) {
+    grid-auto-rows: minmax(207px, auto);
+  }
+}
+
+/* ==========================================================================
+   Below the SoT desktop target: existing responsive layout (fluid)
+   ========================================================================== */
+
+@media (max-width: 1200px) and (min-width: 901px) {
+  .shop-page {
+    padding: 10px 16px 10px;
+  }
+
+  .shop-tab__label {
+    font-size: 15px;
+  }
+
+  .shop-workspace {
+    gap: 16px;
+  }
+
+  .shop-console__body {
+    max-height: calc(100dvh - var(--topbar-height) - 160px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #2c63b8 #081c41;
+  }
+}
+
+@media (max-width: 1375px) and (min-width: 1201px) {
+  .shop-tab__label {
+    font-size: 17px;
+  }
+}
+
+@media (max-width: 1100px) and (min-width: 901px) {
+  .shop-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .shop-tab__label {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 900px) {
+  .shop-page {
+    padding: 14px 16px calc(var(--bottom-nav-height) + 22px + env(safe-area-inset-bottom));
+  }
+
+  .shop-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  /* Compact stage: avatar at integer 5x (240px) on the 2x legacy pedestal (224x104). */
+  /* Decision 3: the preview card appears in flow only while an item is selected (no reserved space). */
+  .shop-stage {
+    padding-top: 0;
+  }
+
+  .shop-stage__selected-card {
+    position: static;
+    transform: none;
+    margin-bottom: 8px;
+  }
+
+  .shop-stage__thumb {
+    display: inline-flex;
+  }
+
+  .shop-stage__arena {
+    width: 240px;
+    height: 226px;
+  }
+
+  .shop-stage__pedestal--sot,
+  .shop-stage__sparkle {
+    display: none;
+  }
+
+  /* Compact: avatar box 176px = 88 units at 2x; feet (logical row ~81 → 162px) meet the pedestal top. */
+  .shop-stage__pedestal--compact {
+    display: block;
+    left: 8px;
+    top: 122px;
+  }
+
+  .shop-stage__avatar-clip {
+    top: 0;
+    width: 240px;
+    height: 176px;
+  }
+
+  .shop-stage__avatar {
+    left: 32px;
+    width: 176px;
+    height: 176px;
+  }
+
+  .shop-stage__ribbon {
+    margin-top: 4px;
+  }
+}
+
+@media (max-width: 640px) {
+  .shop-page {
+    padding: 12px 12px calc(var(--bottom-nav-height) + 20px + env(safe-area-inset-bottom));
+  }
+
+  .shop-console {
+    padding: 10px 10px 0;
+  }
+
+  .shop-console__well {
+    margin: 0 -10px;
+    padding: 10px 10px 0;
+  }
+
+  .shop-tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+
+  .shop-tab,
+  .shop-tab.is-active {
+    margin-bottom: 0;
+    height: 72px;
+    border-bottom: 3px solid currentColor;
+    border-radius: 6px;
+  }
+
+  .shop-tab {
+    border-bottom-color: #334e7d;
+  }
+
+  .shop-tab.is-active {
+    border-bottom-color: #3663b8;
+  }
+
+  .shop-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+  }
+
+  .shop-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .shop-filter-pill {
+    min-width: 0;
+  }
+
+  .shop-missions-btn {
+    width: 100%;
+  }
+
+  .shop-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .shop-base-group--row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shop-stage__sparkle {
+    animation: none;
+  }
+}
+
+html[data-animations="off"] .shop-stage__sparkle {
+  animation: none !important;
+}

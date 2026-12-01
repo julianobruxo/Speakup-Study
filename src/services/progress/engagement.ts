@@ -5,7 +5,9 @@ import {
   getProgressSnapshot,
   PROGRESS_UPDATED_EVENT,
   SRS_STORE,
+  WALLET_STORE,
 } from "./localProgress";
+import { grantCoins, WALLET_UPDATED_EVENT } from "./avatarWallet";
 import { summarizeGrammarCourseProgress } from "./grammarCourseProgress";
 import {
   enqueueLeaderboardSync,
@@ -344,6 +346,7 @@ function unlock(
   if (!achievement.unlocked && progress >= target) {
     achievement.unlocked = true;
     achievement.unlockedAt = at;
+    void grantCoins(`coin:ach:${id}`, 50);
   }
 }
 
@@ -390,6 +393,7 @@ function completeMissionIfReady(state: EngagementState, date: string) {
   if (mission.completed && !mission.bonusGranted) {
     mission.bonusGranted = true;
     grantXp(state, 80, date);
+    void grantCoins(`coin:daily:${date}`, 40);
   }
 }
 
@@ -568,9 +572,11 @@ export async function recordGrammarAnswerEngagement(
   answeredAt = new Date(),
 ): Promise<EngagementSnapshot> {
   let deltaXp = 0;
+  let processed = false;
   const snapshot = await mutate((record) => {
     const state = record.state;
     if (state.processedEvents[eventId]) return;
+    processed = true;
     const beforeXp = state.totalXp;
     state.processedEvents[eventId] = true;
     const date = localDate(answeredAt);
@@ -580,6 +586,9 @@ export async function recordGrammarAnswerEngagement(
     completeMissionIfReady(state, date);
     deltaXp = state.totalXp - beforeXp;
   });
+  if (processed && correct) {
+    void grantCoins(`coin:ans:${eventId}`, 5);
+  }
   if (deltaXp > 0) {
     void enqueueLeaderboardSync(snapshot, { eventId, deltaXp });
   }
@@ -594,9 +603,11 @@ export async function recordGrammarSessionEngagement(
 ): Promise<EngagementSnapshot> {
   const eventId = `grammar-session:${sessionId}`;
   let deltaXp = 0;
+  let processed = false;
   const snapshot = await mutate(async (record) => {
     const state = record.state;
     if (state.processedEvents[eventId]) return;
+    processed = true;
     const beforeXp = state.totalXp;
     const legacyProgress = await getProgressSnapshot();
     const uniqueQuestions = legacyProgress.questions.length
@@ -616,6 +627,9 @@ export async function recordGrammarSessionEngagement(
     });
     deltaXp = state.totalXp - beforeXp;
   });
+  if (processed) {
+    void grantCoins(`coin:sess:${sessionId}`, 15);
+  }
   if (deltaXp > 0) {
     void enqueueLeaderboardSync(snapshot, { eventId, deltaXp });
   }
@@ -629,6 +643,7 @@ export async function recordFlashcardReveal(
   const date = localDate(revealedAt);
   const eventId = `flashcard:${date}:${cardId}`;
   let deltaXp = 0;
+  let reachedFiveCards = false;
   const snapshot = await mutate((record) => {
     const state = record.state;
     if (state.processedEvents[eventId]) return;
@@ -636,8 +651,15 @@ export async function recordFlashcardReveal(
     state.processedEvents[eventId] = true;
     if (state.dailyMission.date !== date) state.dailyMission = newMission(date);
     grantXp(state, 3, date);
+    const beforeCards = state.dailyMission.vocabularyCardsRevealed.length;
     if (!state.dailyMission.vocabularyCardsRevealed.includes(cardId)) {
       state.dailyMission.vocabularyCardsRevealed.push(cardId);
+    }
+    if (
+      beforeCards < 5 &&
+      state.dailyMission.vocabularyCardsRevealed.length === 5
+    ) {
+      reachedFiveCards = true;
     }
     if (state.dailyMission.vocabularyCardsRevealed.length >= 5) {
       recordActiveDay(state, date);
@@ -645,6 +667,9 @@ export async function recordFlashcardReveal(
     completeMissionIfReady(state, date);
     deltaXp = state.totalXp - beforeXp;
   });
+  if (reachedFiveCards) {
+    void grantCoins(`coin:fc5:${date}`, 10);
+  }
   if (deltaXp > 0) {
     void enqueueLeaderboardSync(snapshot, { eventId, deltaXp });
   }
@@ -658,9 +683,11 @@ export async function recordFlashcardCompletion(
 ): Promise<EngagementSnapshot> {
   const eventId = `flashcard-completion:${completionId}`;
   let deltaXp = 0;
+  let processed = false;
   const snapshot = await mutate((record) => {
     const state = record.state;
     if (state.processedEvents[eventId] || revealedCount < 24) return;
+    processed = true;
     const beforeXp = state.totalXp;
     state.processedEvents[eventId] = true;
     grantXp(state, 25, localDate(completedAt));
@@ -669,6 +696,9 @@ export async function recordFlashcardCompletion(
     });
     deltaXp = state.totalXp - beforeXp;
   });
+  if (processed) {
+    void grantCoins(`coin:fc-done:${completionId}`, 10);
+  }
   if (deltaXp > 0) {
     void enqueueLeaderboardSync(snapshot, { eventId, deltaXp });
   }
@@ -689,9 +719,11 @@ export async function recordGameRoundEngagement(
 ): Promise<EngagementSnapshot> {
   const eventId = `game-round:${sessionId}`;
   let deltaXp = 0;
+  let processed = false;
   const snapshot = await mutate((record) => {
     const state = record.state;
     if (state.processedEvents[eventId]) return;
+    processed = true;
     const beforeXp = state.totalXp;
     state.processedEvents[eventId] = true;
     const date = localDate(completedAt);
@@ -704,6 +736,9 @@ export async function recordGameRoundEngagement(
     completeMissionIfReady(state, date);
     deltaXp = state.totalXp - beforeXp;
   });
+  if (processed && totalChallenges >= 5) {
+    void grantCoins(`coin:game:${sessionId}`, 15);
+  }
   if (deltaXp > 0) {
     void enqueueLeaderboardSync(snapshot, { eventId, deltaXp });
   }
@@ -802,7 +837,14 @@ export function getWeekRemaining(now = new Date()): string {
 export async function resetAllLocalData(): Promise<void> {
   const database = await getProgressDatabase();
   const transaction = database.transaction(
-    ["questions", "sessions", ENGAGEMENT_STORE, GAME_SESSION_STORE, SRS_STORE],
+    [
+      "questions",
+      "sessions",
+      ENGAGEMENT_STORE,
+      GAME_SESSION_STORE,
+      SRS_STORE,
+      WALLET_STORE,
+    ],
     "readwrite",
   );
   transaction.objectStore("questions").clear();
@@ -810,6 +852,7 @@ export async function resetAllLocalData(): Promise<void> {
   transaction.objectStore(ENGAGEMENT_STORE).clear();
   transaction.objectStore(GAME_SESSION_STORE).clear();
   transaction.objectStore(SRS_STORE).clear();
+  transaction.objectStore(WALLET_STORE).clear();
   await transactionDone(transaction);
   try {
     localStorage.removeItem("speakup-past-v1");
@@ -817,6 +860,7 @@ export async function resetAllLocalData(): Promise<void> {
   } catch { /* Storage can be disabled independently of IndexedDB. */ }
   window.dispatchEvent(new CustomEvent("past-progress"));
   window.dispatchEvent(new CustomEvent("speakup-srs-updated"));
+  window.dispatchEvent(new CustomEvent(WALLET_UPDATED_EVENT));
   window.dispatchEvent(new CustomEvent(ENGAGEMENT_UPDATED_EVENT));
   window.dispatchEvent(new CustomEvent(PROGRESS_UPDATED_EVENT));
 }

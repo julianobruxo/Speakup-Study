@@ -8,6 +8,7 @@ import {
   updateLocalProfile,
   type EngagementSnapshot,
 } from "../services/progress/engagement";
+import { completeStarterMission } from "../services/progress/avatarWallet";
 
 export const ONBOARDING_DONE_KEY = "speakup-onboarding-v1-done";
 export const OPEN_ONBOARDING_EVENT = "speakup-open-onboarding";
@@ -92,6 +93,11 @@ export default function OnboardingWizard({
     const tone = sanitizeAvatarTone(snapshot?.profile.avatarTone);
     const avatarId = snapshot?.profile.avatarId ?? "fox";
     await updateLocalProfile(chosenDisplay, tone, avatarId, cleanLearner);
+    if (!isDefaultDisplayName(chosenDisplay)) {
+      void completeStarterMission("mission-profile-complete").catch(
+        () => undefined,
+      );
+    }
   }
 
   function handleSkip() {

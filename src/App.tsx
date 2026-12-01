@@ -7,6 +7,7 @@ import PracticeSessionPage from "./pages/PracticeSessionPage";
 import PracticeSetupPage from "./pages/PracticeSetupPage";
 import ProfilePage from "./pages/ProfilePage";
 import ProgressPage from "./pages/ProgressPage";
+import ShopPage from "./pages/ShopPage";
 import BookGrammarTopicPage from "./pages/BookGrammarTopicPage";
 import BookIntroPage from "./pages/BookIntroPage";
 import BookIntroReviewPage from "./pages/BookIntroReviewPage";
@@ -61,6 +62,7 @@ export default function App() {
         path="/livro/intro/vocabulario/:setId/quiz"
         element={<BookVocabularyQuizPage />}
       />
+      <Route path="/loja" element={<ShopPage />} />
       <Route path="/progresso" element={<ProgressPage />} />
       <Route path="/perfil" element={<ProfilePage />} />
 

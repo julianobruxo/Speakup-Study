@@ -1,0 +1,238 @@
+import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { AppShell } from "../components/AppShell";
+import AvatarStage from "../components/AvatarStage";
+import ShopInventoryPanel, {
+  type ShopFilter,
+  type ShopTab,
+} from "../components/ShopInventoryPanel";
+import Toast from "../components/Toast";
+import {
+  getAvatarItem,
+  isFreeStarterCatalogItem,
+  type AvatarBaseField,
+  type AvatarBodyType,
+  type AvatarCatalogItem,
+  type AvatarEyeStyle,
+  type AvatarLoadout,
+  type AvatarSkinTone,
+} from "../content/avatars/catalog";
+import { playSfx } from "../services/audio/sfx";
+import {
+  equipAvatarItem,
+  purchaseAvatarItem,
+  STARTER_MISSIONS,
+  updateAvatarBase,
+} from "../services/progress/avatarWallet";
+import { useAvatarWallet } from "../services/progress/useAvatarWallet";
+import "../styles/shop.css";
+
+export default function ShopPage() {
+  const navigate = useNavigate();
+  const { wallet } = useAvatarWallet();
+  const [activeTab, setActiveTab] = useState<ShopTab>("outfit");
+  const [activeFilter, setActiveFilter] = useState<ShopFilter>("all");
+  // Resting state (SoT): the stage shows the equipped look; nothing is previewed.
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [missionsOpen, setMissionsOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [toast, setToast] = useState("");
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  function showToast(message: string) {
+    if (toastTimerRef.current !== null) {
+      clearTimeout(toastTimerRef.current);
+    }
+    setToast(message);
+    toastTimerRef.current = setTimeout(() => {
+      toastTimerRef.current = null;
+      setToast("");
+    }, 3200);
+  }
+
+  const selectedItem = getAvatarItem(selectedItemId) ?? null;
+  // Locked (comingSoon) items have no wearable sprite: keep the equipped look on stage.
+  const previewLoadout: AvatarLoadout =
+    selectedItem && !selectedItem.comingSoon
+      ? { ...wallet.equipped, [selectedItem.slot]: selectedItem.id }
+      : wallet.equipped;
+
+  const isSelectedFree = isFreeStarterCatalogItem(selectedItem ?? undefined);
+  const isSelectedOwned = selectedItem
+    ? isSelectedFree || wallet.ownedItemIds.includes(selectedItem.id)
+    : false;
+  const isSelectedEquipped = selectedItem
+    ? wallet.equipped[selectedItem.slot] === selectedItem.id
+    : false;
+  const canAffordSelected = selectedItem
+    ? isSelectedFree || isSelectedOwned || wallet.coins >= selectedItem.price
+    : false;
+
+  const remainingMissionCoins = STARTER_MISSIONS.reduce(
+    (sum, mission) =>
+      wallet.processedCoinEvents[`starter:${mission.id}`]
+        ? sum
+        : sum + mission.rewardCoins,
+    0,
+  );
+
+  async function handleBaseUpdate(
+    field: AvatarBaseField,
+    value: AvatarBodyType | AvatarSkinTone | AvatarEyeStyle,
+  ) {
+    if (busy || wallet.equipped[field] === value) return;
+    setBusy(true);
+    try {
+      const hadFirstMission = Boolean(
+        wallet.processedCoinEvents["starter:mission-first-avatar"],
+      );
+      const nextWallet = await updateAvatarBase(field, value);
+      playSfx("flip");
+      if (
+        !hadFirstMission &&
+        nextWallet.processedCoinEvents["starter:mission-first-avatar"]
+      ) {
+        showToast("Avatar personalizado! +25 moedas pela missão!");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handlePrimaryAction(item: AvatarCatalogItem) {
+    if (busy || item.comingSoon) return;
+    setBusy(true);
+    try {
+      const isFree = isFreeStarterCatalogItem(item);
+      const owned = isFree || wallet.ownedItemIds.includes(item.id);
+      const equipped = wallet.equipped[item.slot] === item.id;
+
+      if (equipped) {
+        await equipAvatarItem(item.slot, null);
+        playSfx("flip");
+        showToast("Item removido do avatar.");
+        return;
+      }
+
+      if (owned) {
+        const hadFirstMission = Boolean(
+          wallet.processedCoinEvents["starter:mission-first-avatar"],
+        );
+        const nextWallet = await equipAvatarItem(item.slot, item.id);
+        playSfx("flip");
+        if (
+          !hadFirstMission &&
+          nextWallet.processedCoinEvents["starter:mission-first-avatar"]
+        ) {
+          showToast("Item equipado! +25 moedas pela missão!");
+        } else {
+          showToast("Item equipado!");
+        }
+        return;
+      }
+
+      const res = await purchaseAvatarItem(item.id);
+      if (res.ok) {
+        const hadFirstMission = Boolean(
+          wallet.processedCoinEvents["starter:mission-first-avatar"],
+        );
+        const nextWallet = await equipAvatarItem(item.slot, item.id);
+        playSfx("correct");
+        if (
+          !hadFirstMission &&
+          nextWallet.processedCoinEvents["starter:mission-first-avatar"]
+        ) {
+          showToast("Item comprado e equipado! +25 moedas pela missão!");
+        } else {
+          showToast("Item comprado e equipado!");
+        }
+        return;
+      }
+
+      if (res.reason === "insufficient_coins") {
+        playSfx("wrong");
+        showToast("Moedas insuficientes! Pratique ou conclua missões.");
+        return;
+      }
+
+      if (res.reason === "already_owned") {
+        await equipAvatarItem(item.slot, item.id);
+        playSfx("flip");
+        showToast("Item equipado!");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function handleTabChange(nextTab: ShopTab) {
+    setActiveTab(nextTab);
+    setSelectedItemId(null);
+    setMissionsOpen(false);
+  }
+
+  function handleFilterChange(nextFilter: ShopFilter) {
+    setActiveFilter(nextFilter);
+    setMissionsOpen(false);
+  }
+
+  function handleSelectItem(itemId: string) {
+    setSelectedItemId(itemId);
+    setMissionsOpen(false);
+  }
+
+  function handleQuickEquipStarter(item: AvatarCatalogItem) {
+    setSelectedItemId(null);
+    void handlePrimaryAction(item);
+  }
+
+  return (
+    <AppShell activeNav="shop" className="shop-page">
+      <div className="shop-workspace">
+        <AvatarStage
+          busy={busy}
+          canAfford={canAffordSelected}
+          isEquipped={isSelectedEquipped}
+          isFree={isSelectedFree}
+          isOwned={isSelectedOwned}
+          loadout={previewLoadout}
+          onClearPreview={() => setSelectedItemId(null)}
+          onEmptyAction={() =>
+            showToast("Selecione um item do catálogo para equipar.")
+          }
+          onPrimaryAction={(item) => void handlePrimaryAction(item)}
+          selectedItem={selectedItem}
+        />
+
+        <ShopInventoryPanel
+          activeFilter={activeFilter}
+          activeTab={activeTab}
+          busy={busy}
+          missionsOpen={missionsOpen}
+          onBaseUpdate={(field, value) => void handleBaseUpdate(field, value)}
+          onCloseMissions={() => setMissionsOpen(false)}
+          onFilterChange={handleFilterChange}
+          onNavigateProfile={() => navigate("/perfil")}
+          onOpenMissions={() => setMissionsOpen(true)}
+          onQuickEquipStarter={handleQuickEquipStarter}
+          onSelectItem={handleSelectItem}
+          onTabChange={handleTabChange}
+          remainingMissionCoins={remainingMissionCoins}
+          selectedItemId={selectedItemId}
+          wallet={wallet}
+        />
+      </div>
+
+      <Toast message={toast} />
+    </AppShell>
+  );
+}

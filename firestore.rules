@@ -28,6 +28,19 @@ rules_version = '2';
 //   - items: map (required, max 700 entries) - per-item spaced repetition scheduling map
 //   - updatedAt: timestamp | string (required, string max 64 chars) - last sync timestamp
 //
+// Collection: users/{uid}/wallet
+// Document ID: {docId} (allowed values: avatar)
+// Visibility: Private to the authenticated owner only; deletes denied (allow delete: if false)
+// Fields (all required; NO PII such as email, photoURL, fullName, learnerName, or classCode):
+//   - schemaVersion: int (required, must equal 1) - wallet schema version
+//   - coins: int (required, 0..1000000; must equal lifetimeCoinsEarned - lifetimeCoinsSpent) - current coin balance
+//   - lifetimeCoinsEarned: int (required, 0..1000000; <= 10000 on create; monotonic +0..500 per update) - cumulative earned coins
+//   - lifetimeCoinsSpent: int (required, 0..1000000; monotonic +0..2000 per update) - cumulative spent coins
+//   - ownedItemIds: list (required, max 100 items, boundary elements string 1..64) - owned avatar item IDs
+//   - equipped: map (required, exact keys: bodyType, skinTone, eyes, hair, outfit, shoes, accessory, specialSet; base customization enum allowlists + 5 slots null or string 1..64) - equipped avatar items
+//   - processedCoinEventIds: list (required, max 500 items) - deduplication IDs for coin reward events
+//   - updatedAt: timestamp | string (required, string max 64 chars) - last sync timestamp
+//
 // Collection: leaderboard_weekly/{weekKey}/entries
 // Document ID: {uid} (Firebase Auth UID)
 // Visibility: Readable by any authenticated user; creatable/updatable only by owner {uid}; deletes denied (allow delete: if false)
@@ -133,6 +146,59 @@ service cloud.firestore {
       return bookId is string && bookId in ['intro'];
     }
 
+    // Validate wallet docId against the allowed wallet document catalog
+    function isValidWalletDocId(docId) {
+      return docId is string && docId in ['avatar'];
+    }
+
+    // Validate wallet coin integer range
+    function isValidCoinAmount(val) {
+      return val is int && val >= 0 && val <= 1000000;
+    }
+
+    // Validate ownedItemIds list size and boundary element sanity
+    function isValidOwnedItemIds(itemIds) {
+      return itemIds is list &&
+             itemIds.size() <= 100 &&
+             (itemIds.size() == 0 ||
+              (itemIds[0] is string &&
+               itemIds[0].size() >= 1 &&
+               itemIds[0].size() <= 64 &&
+               itemIds[itemIds.size() - 1] is string &&
+               itemIds[itemIds.size() - 1].size() >= 1 &&
+               itemIds[itemIds.size() - 1].size() <= 64));
+    }
+
+    // Validate a single equipped avatar slot value (null or bounded non-empty item ID string)
+    function isValidEquippedSlot(val) {
+      return val == null || (val is string && val.size() >= 1 && val.size() <= 64);
+    }
+
+    // Validate equipped avatar slots map (strict keys, zero PII, bounded item IDs)
+    function isValidEquippedMap(equipped) {
+      let allowedSlots = [
+        'bodyType', 'skinTone', 'eyes',
+        'hair', 'outfit', 'shoes', 'accessory', 'specialSet'
+      ];
+      return equipped is map &&
+             hasOnlyAllowedFields(equipped, allowedSlots) &&
+             hasRequiredFields(equipped, allowedSlots) &&
+             equipped.bodyType is string &&
+             equipped.bodyType in [
+               'medium-m', 'medium-f', 'bulky', 'snatched',
+               'slim-f', 'fit-f', 'heavy-m', 'heavy-f'
+             ] &&
+             equipped.skinTone is string &&
+             equipped.skinTone in ['light', 'medium', 'tan', 'deep'] &&
+             equipped.eyes is string &&
+             equipped.eyes in ['hero', 'curious', 'lashes-big', 'cautious'] &&
+             isValidEquippedSlot(equipped.hair) &&
+             isValidEquippedSlot(equipped.outfit) &&
+             isValidEquippedSlot(equipped.shoes) &&
+             isValidEquippedSlot(equipped.accessory) &&
+             isValidEquippedSlot(equipped.specialSet);
+    }
+
     // ===============================================================
     // Domain Validators (Called in BOTH create and update)
     // ===============================================================
@@ -219,6 +285,40 @@ service cloud.firestore {
              isValidUpdatedAt(data.updatedAt);
     }
 
+    // Strict schema validator for private users/{uid}/wallet/{docId} avatar wallet
+    function isValidAvatarWallet(data) {
+      let allowedFields = [
+        'schemaVersion',
+        'coins',
+        'lifetimeCoinsEarned',
+        'lifetimeCoinsSpent',
+        'ownedItemIds',
+        'equipped',
+        'processedCoinEventIds',
+        'updatedAt'
+      ];
+      return hasOnlyAllowedFields(data, allowedFields) &&
+             hasRequiredFields(data, allowedFields) &&
+             data.schemaVersion is int &&
+             data.schemaVersion == 1 &&
+             isValidCoinAmount(data.coins) &&
+             isValidCoinAmount(data.lifetimeCoinsEarned) &&
+             isValidCoinAmount(data.lifetimeCoinsSpent) &&
+             data.coins == data.lifetimeCoinsEarned - data.lifetimeCoinsSpent &&
+             isValidOwnedItemIds(data.ownedItemIds) &&
+             isValidEquippedMap(data.equipped) &&
+             isValidProcessedEventIds(data.processedCoinEventIds) &&
+             isValidUpdatedAt(data.updatedAt);
+    }
+
+    // Enforce monotonic bounded coin earn/spend deltas on users/{uid}/wallet/{docId} updates
+    function isValidAvatarWalletTransition() {
+      return request.resource.data.lifetimeCoinsEarned >= resource.data.lifetimeCoinsEarned &&
+             (request.resource.data.lifetimeCoinsEarned - resource.data.lifetimeCoinsEarned) <= 500 &&
+             request.resource.data.lifetimeCoinsSpent >= resource.data.lifetimeCoinsSpent &&
+             (request.resource.data.lifetimeCoinsSpent - resource.data.lifetimeCoinsSpent) <= 2000;
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -242,6 +342,20 @@ service cloud.firestore {
       allow create, update: if isOwner(uid) &&
                                isValidSrsBookId(bookId) &&
                                isValidSrsBookState(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Private cross-device Avatar Wallet state (no PII stored; owner-only access)
+    match /users/{uid}/wallet/{docId} {
+      allow read: if isOwner(uid) && isValidWalletDocId(docId);
+      allow create: if isOwner(uid) &&
+                       isValidWalletDocId(docId) &&
+                       isValidAvatarWallet(request.resource.data) &&
+                       request.resource.data.lifetimeCoinsEarned <= 10000;
+      allow update: if isOwner(uid) &&
+                       isValidWalletDocId(docId) &&
+                       isValidAvatarWallet(request.resource.data) &&
+                       isValidAvatarWalletTransition();
       allow delete: if false;
     }
 
