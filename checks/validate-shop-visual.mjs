@@ -46,7 +46,7 @@ const BOX = {
 };
 const TAB = { count: 6, top: 133, bottom: 210, width: 98, firstLeft: 697 };
 const CARD = { cols: [697, 858, 1018, 1178], width: 146, rows: [[274, 485], [498, 701]] };
-const AVATAR_FIGURE = [380, 172, 525, 490, 4]; // visible (opaque) pixels of the stage avatar
+const AVATAR_FIGURE = [400, 173, 510, 485, 4]; // visible (opaque) pixels of the rebooted Masculino · Magro HD stage avatar
 const TOL = 4;
 // Sizes derived from SoT text widths (measured run widths / rendered widths, 2026-11-30).
 const FONTS = {
@@ -70,6 +70,9 @@ const CARDS = [
   ["Épico", "Casaco Noturno", "220 Moedas"],
   ["Lendário", "Manto Arcano", "350 Moedas"],
   ["Lendário", "Armadura Real", "Conquista"],
+];
+const EXTRA_CARDS = [
+  ["Raro", "Traje Ninja do Vento", "140 Moedas"],
 ];
 
 // ---- infrastructure ----
@@ -255,14 +258,23 @@ try {
   check("tabs: 6 tabs, SoT row/width", m.tabs.length === TAB.count && within(m.tabs[0][0], TAB.firstLeft, TOL) &&
     m.tabs.every((t) => within(t[3], TAB.bottom, TOL) && within(t[2] - t[0], TAB.width, TOL)) &&
     m.tabs.filter((_, i) => i !== 2).every((t) => within(t[1], TAB.top, TOL)), m.tabs);
-  check("cards: 4x2 grid", m.cards.length === 8, m.cards.length);
-  m.cards.forEach((c, i) => {
+  check("cards: 4x2+ grid (8 SoT + 1 expansion)", m.cards.length === CARDS.length + EXTRA_CARDS.length, m.cards.length);
+  m.cards.slice(0, CARDS.length).forEach((c, i) => {
     const col = CARD.cols[i % 4]; const [top, bottom] = CARD.rows[Math.floor(i / 4)];
     check(`card ${i + 1} geometry`, within(c.box[0], col, TOL) && within(c.box[2] - c.box[0], CARD.width, TOL) &&
       within(c.box[1], top, TOL) && within(c.box[3], bottom, TOL), { expected: [col, top, col + CARD.width, bottom], actual: c.box });
     const [rarity, name, status] = CARDS[i] ?? [];
     check(`card ${i + 1} content`, c.rarity === rarity && c.name === name && c.status === status,
       { expected: CARDS[i], actual: [c.rarity, c.name, c.status] });
+  });
+  m.cards.slice(CARDS.length).forEach((c, offset) => {
+    const idx = CARDS.length + offset;
+    const col = CARD.cols[idx % 4];
+    check(`card ${idx + 1} geometry`, within(c.box[0], col, TOL) && within(c.box[2] - c.box[0], CARD.width, TOL),
+      { expectedCol: col, expectedWidth: CARD.width, actual: c.box });
+    const [rarity, name, status] = EXTRA_CARDS[offset] ?? [];
+    check(`card ${idx + 1} content`, c.rarity === rarity && c.name === name && c.status === status,
+      { expected: EXTRA_CARDS[offset], actual: [c.rarity, c.name, c.status] });
   });
   for (const [sel, spec] of Object.entries(FONTS)) {
     const f = m.fonts[sel];

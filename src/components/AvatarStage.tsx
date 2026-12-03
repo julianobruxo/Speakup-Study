@@ -10,6 +10,7 @@ import SpinningCoin from "./SpinningCoin";
 export interface AvatarStageProps {
   loadout: AvatarLoadout;
   selectedItem: AvatarCatalogItem | null;
+  effectivePrice?: number;
   isOwned: boolean;
   isEquipped: boolean;
   isFree: boolean;
@@ -35,6 +36,7 @@ const AVATAR_STAGE_BOX = 88 * 4;
 export default function AvatarStage({
   loadout,
   selectedItem,
+  effectivePrice,
   isOwned,
   isEquipped,
   isFree,
@@ -44,6 +46,7 @@ export default function AvatarStage({
   onEmptyAction,
   onClearPreview,
 }: AvatarStageProps) {
+  const displayPrice = effectivePrice ?? selectedItem?.price ?? 0;
   const rarity = selectedItem ? getAvatarItemRarity(selectedItem) : "common";
   const isComingSoon = Boolean(selectedItem?.comingSoon);
   // Locked items never change the stage, so they show info but are not a "preview".
@@ -53,7 +56,8 @@ export default function AvatarStage({
     selectedItem &&
       (selectedItem.assetType === "svg" ||
         selectedItem.imageUrl ||
-        selectedItem.spriteId),
+        selectedItem.spriteId ||
+        (selectedItem.bundleItemIds && selectedItem.bundleItemIds.length > 0)),
   );
 
   let statusClass = "shop-stage__item-status--price";
@@ -112,7 +116,7 @@ export default function AvatarStage({
                 ) : (
                   <>
                     <SpinningCoin animated={false} size={16} />
-                    <span>{selectedItem.price} Moedas</span>
+                    <span>{displayPrice} Moedas</span>
                   </>
                 )}
               </span>
@@ -186,7 +190,7 @@ export default function AvatarStage({
             ) : (
               <>
                 <SpinningCoin animated={false} size={16} />
-                <span>Comprar · {selectedItem.price}</span>
+                <span>Comprar · {displayPrice}</span>
               </>
             )}
           </button>

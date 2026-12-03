@@ -1,11 +1,14 @@
 import {
   DEFAULT_AVATAR_LOADOUT,
   getAvatarItem,
+  getBundlePricing,
+  isBundleCatalogItem,
   isFreeStarterCatalogItem,
   isValidAvatarBodyType,
   isValidAvatarCatalogId,
   isValidAvatarEyeStyle,
   isValidAvatarSkinTone,
+  normalizeAvatarBodyType,
   type AvatarBaseField,
   type AvatarBodyType,
   type AvatarEyeStyle,
@@ -171,6 +174,8 @@ export function sanitizeOwnedItemIds(raw: unknown): string[] {
     if (typeof entry !== "string") continue;
     const id = entry.trim();
     if (!id || seen.has(id) || !isValidAvatarCatalogId(id)) continue;
+    const item = getAvatarItem(id);
+    if (item && isBundleCatalogItem(item)) continue;
     seen.add(id);
     valid.push(id);
     if (valid.length >= MAX_OWNED_ITEMS) break;
@@ -188,9 +193,7 @@ export function sanitizeAvatarLoadout(
   const obj = raw as Record<string, unknown>;
 
   const next: AvatarLoadout = {
-    bodyType: isValidAvatarBodyType(obj.bodyType)
-      ? obj.bodyType
-      : DEFAULT_AVATAR_LOADOUT.bodyType,
+    bodyType: normalizeAvatarBodyType(obj.bodyType),
     skinTone: isValidAvatarSkinTone(obj.skinTone)
       ? obj.skinTone
       : DEFAULT_AVATAR_LOADOUT.skinTone,
@@ -487,6 +490,10 @@ export async function completeStarterMission(
 export async function purchaseAvatarItem(
   itemId: string,
 ): Promise<PurchaseAvatarResult> {
+  const maybeBundle = getAvatarItem(itemId);
+  if (maybeBundle && isBundleCatalogItem(maybeBundle)) {
+    return purchaseAvatarBundle(maybeBundle.id);
+  }
   const op = walletMutationQueue.then(async () => {
     const database = await getProgressDatabase();
     const transaction = database.transaction(WALLET_STORE, "readwrite");
@@ -535,6 +542,194 @@ export async function purchaseAvatarItem(
     await transactionDone(transaction);
     announceWalletUpdated(true);
     return { ok: true, wallet: next };
+  });
+
+  walletMutationQueue = op.then(
+    () => undefined,
+    () => undefined,
+  );
+  return op;
+}
+
+/**
+ * Atomically purchases all unowned pieces of a modular bundle at the discounted
+ * missing-items price, appends only missing piece IDs to `ownedItemIds`, and
+ * equips all bundle pieces into their real slots (zero Firestore schema changes).
+ */
+export async function purchaseAvatarBundle(
+  bundleId: string,
+): Promise<PurchaseAvatarResult> {
+  const op = walletMutationQueue.then(async () => {
+    const database = await getProgressDatabase();
+    const transaction = database.transaction(WALLET_STORE, "readwrite");
+    const store = transaction.objectStore(WALLET_STORE);
+    const existing = (await requestResult(store.get(WALLET_KEY))) as
+      | Partial<AvatarWalletRecord>
+      | undefined;
+    const current = normalizeWalletRecord(existing);
+
+    const bundle = getAvatarItem(bundleId);
+    const pricing = getBundlePricing(bundle, current.ownedItemIds);
+    if (!bundle || !pricing) {
+      await transactionDone(transaction);
+      return { ok: false, reason: "not_found" as const, wallet: current };
+    }
+    if (bundle.comingSoon) {
+      await transactionDone(transaction);
+      return { ok: false, reason: "coming_soon" as const, wallet: current };
+    }
+    if (pricing.isFullyOwned) {
+      await transactionDone(transaction);
+      return { ok: false, reason: "already_owned" as const, wallet: current };
+    }
+    if (current.coins < pricing.effectivePrice) {
+      await transactionDone(transaction);
+      return {
+        ok: false,
+        reason: "insufficient_coins" as const,
+        wallet: current,
+      };
+    }
+
+    const firstAvatarEventId = "starter:mission-first-avatar";
+    const firstAvatarReward =
+      STARTER_MISSIONS.find((m) => m.id === "mission-first-avatar")
+        ?.rewardCoins ?? 25;
+    const shouldAwardFirstAvatar =
+      !current.processedCoinEvents[firstAvatarEventId];
+
+    const nextEarned =
+      current.lifetimeCoinsEarned +
+      (shouldAwardFirstAvatar ? firstAvatarReward : 0);
+    const nextSpent = current.lifetimeCoinsSpent + pricing.effectivePrice;
+    const nextCoins = Math.max(0, nextEarned - nextSpent);
+    const nextOwned = sanitizeOwnedItemIds([
+      ...current.ownedItemIds,
+      ...pricing.missingIds,
+    ]);
+    const nextEquipped: AvatarLoadout = { ...current.equipped };
+    for (const pieceId of pricing.itemIds) {
+      const piece = getAvatarItem(pieceId);
+      if (piece && !piece.comingSoon) {
+        nextEquipped[piece.slot] = piece.id;
+      }
+    }
+    const nextEvents = shouldAwardFirstAvatar
+      ? capProcessedCoinEvents([
+          ...Object.keys(current.processedCoinEvents),
+          firstAvatarEventId,
+        ])
+      : current.processedCoinEvents;
+
+    const next: AvatarWalletRecord = {
+      ...current,
+      schemaVersion: WALLET_SCHEMA_VERSION,
+      coins: nextCoins,
+      lifetimeCoinsEarned: nextEarned,
+      lifetimeCoinsSpent: nextSpent,
+      ownedItemIds: nextOwned,
+      equipped: sanitizeAvatarLoadout(nextEquipped, new Set(nextOwned)),
+      processedCoinEvents: nextEvents,
+      updatedAt: Math.max(Date.now(), current.updatedAt + 1),
+    };
+
+    store.put(next);
+    await transactionDone(transaction);
+    announceWalletUpdated(true);
+    return { ok: true, wallet: next };
+  });
+
+  walletMutationQueue = op.then(
+    () => undefined,
+    () => undefined,
+  );
+  return op;
+}
+
+/**
+ * Equips or unequips all component pieces of an owned modular bundle into their
+ * real slots (`hair`, `accessory`, `outfit`, `shoes`).
+ */
+export async function equipAvatarBundle(
+  bundleId: string,
+  equip: boolean,
+): Promise<AvatarWalletRecord> {
+  const op = walletMutationQueue.then(async () => {
+    const database = await getProgressDatabase();
+    const transaction = database.transaction(WALLET_STORE, "readwrite");
+    const store = transaction.objectStore(WALLET_STORE);
+    const existing = (await requestResult(store.get(WALLET_KEY))) as
+      | Partial<AvatarWalletRecord>
+      | undefined;
+    const current = normalizeWalletRecord(existing);
+
+    const bundle = getAvatarItem(bundleId);
+    const pricing = getBundlePricing(bundle, current.ownedItemIds);
+    if (!bundle || !pricing || bundle.comingSoon) {
+      await transactionDone(transaction);
+      return current;
+    }
+    if (equip && !pricing.isFullyOwned) {
+      await transactionDone(transaction);
+      return current;
+    }
+
+    const nextEquipped: AvatarLoadout = { ...current.equipped };
+    for (const pieceId of pricing.itemIds) {
+      const piece = getAvatarItem(pieceId);
+      if (!piece || piece.comingSoon) continue;
+      if (equip) {
+        nextEquipped[piece.slot] = piece.id;
+      } else if (nextEquipped[piece.slot] === piece.id) {
+        nextEquipped[piece.slot] = null;
+      }
+    }
+
+    const firstAvatarEventId = "starter:mission-first-avatar";
+    const firstAvatarReward =
+      STARTER_MISSIONS.find((m) => m.id === "mission-first-avatar")
+        ?.rewardCoins ?? 25;
+    const shouldAwardFirstAvatar =
+      equip && !current.processedCoinEvents[firstAvatarEventId];
+
+    if (
+      loadoutsEqual(current.equipped, nextEquipped) &&
+      !shouldAwardFirstAvatar
+    ) {
+      await transactionDone(transaction);
+      return current;
+    }
+
+    const nextEarned =
+      current.lifetimeCoinsEarned +
+      (shouldAwardFirstAvatar ? firstAvatarReward : 0);
+    const nextSpent = Math.min(current.lifetimeCoinsSpent, nextEarned);
+    const nextCoins = nextEarned - nextSpent;
+    const nextEvents = shouldAwardFirstAvatar
+      ? capProcessedCoinEvents([
+          ...Object.keys(current.processedCoinEvents),
+          firstAvatarEventId,
+        ])
+      : current.processedCoinEvents;
+
+    const next: AvatarWalletRecord = {
+      ...current,
+      schemaVersion: WALLET_SCHEMA_VERSION,
+      coins: nextCoins,
+      lifetimeCoinsEarned: nextEarned,
+      lifetimeCoinsSpent: nextSpent,
+      equipped: sanitizeAvatarLoadout(
+        nextEquipped,
+        new Set(current.ownedItemIds),
+      ),
+      processedCoinEvents: nextEvents,
+      updatedAt: Math.max(Date.now(), current.updatedAt + 1),
+    };
+
+    store.put(next);
+    await transactionDone(transaction);
+    announceWalletUpdated(true);
+    return next;
   });
 
   walletMutationQueue = op.then(
@@ -633,7 +828,7 @@ export async function equipAvatarItem(
 
     if (itemId !== null) {
       const item = getAvatarItem(itemId);
-      if (!item || item.comingSoon || item.slot !== slot) {
+      if (!item || item.comingSoon || item.slot !== slot || isBundleCatalogItem(item)) {
         await transactionDone(transaction);
         return current;
       }

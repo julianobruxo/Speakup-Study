@@ -6,9 +6,11 @@ import {
   AVATAR_SEX_OPTIONS,
   AVATAR_SKIN_TONES,
   AVATAR_SLOT_LABELS,
+  getAvatarItem,
   getAvatarItemRarity,
   getBodyTypeBuild,
   getBodyTypeSex,
+  getBundlePricing,
   isFreeStarterCatalogItem,
   resolveAvatarBodyType,
   type AvatarBaseField,
@@ -108,14 +110,42 @@ function isListedInGrid(
   );
 }
 
+function getItemOwnershipState(
+  item: AvatarCatalogItem,
+  wallet: AvatarWalletRecord,
+) {
+  const bundlePricing = getBundlePricing(item, wallet.ownedItemIds);
+  if (bundlePricing) {
+    const isEquipped =
+      bundlePricing.itemIds.length > 0 &&
+      bundlePricing.itemIds.every((pieceId) => {
+        const piece = getAvatarItem(pieceId);
+        return Boolean(piece && wallet.equipped[piece.slot] === piece.id);
+      });
+    return {
+      isFree: false,
+      isOwned: bundlePricing.isFullyOwned,
+      isEquipped,
+      displayPrice: bundlePricing.effectivePrice,
+    };
+  }
+  const isFree = isFreeStarterCatalogItem(item);
+  const isOwned = isFree || wallet.ownedItemIds.includes(item.id);
+  const isEquipped = wallet.equipped[item.slot] === item.id;
+  return {
+    isFree,
+    isOwned,
+    isEquipped,
+    displayPrice: item.price,
+  };
+}
+
 function matchesFilter(
   item: AvatarCatalogItem,
   filter: ShopFilter,
   wallet: AvatarWalletRecord,
 ): boolean {
-  const isFree = isFreeStarterCatalogItem(item);
-  const isOwned = isFree || wallet.ownedItemIds.includes(item.id);
-  const isEquipped = wallet.equipped[item.slot] === item.id;
+  const { isFree, isOwned, isEquipped } = getItemOwnershipState(item, wallet);
 
   if (filter === "available") {
     return !isFree && !isOwned && !item.comingSoon;
@@ -581,9 +611,8 @@ export function ShopInventoryPanel({
             <div className="shop-grid">
               {visibleItems.map((item) => {
                 const rarity = getAvatarItemRarity(item);
-                const isFree = isFreeStarterCatalogItem(item);
-                const isOwned = isFree || wallet.ownedItemIds.includes(item.id);
-                const isEquipped = wallet.equipped[item.slot] === item.id;
+                const { isFree, isOwned, isEquipped, displayPrice } =
+                  getItemOwnershipState(item, wallet);
                 const isSelected = selectedItemId === item.id;
                 const isLocked = Boolean(item.comingSoon);
 
@@ -689,7 +718,7 @@ export function ShopInventoryPanel({
                               draggable={false}
                               src="/ui/shop/coin-sm.png"
                             />
-                            <span>{item.price} Moedas</span>
+                            <span>{displayPrice} Moedas</span>
                           </>
                         )}
                       </span>

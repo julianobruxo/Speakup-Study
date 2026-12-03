@@ -2,14 +2,12 @@ export type AvatarSlot = "hair" | "outfit" | "shoes" | "accessory" | "specialSet
 export type AvatarBaseField = "bodyType" | "skinTone" | "eyes";
 
 export type AvatarSex = "m" | "f";
-export type AvatarBuild = "padrao" | "magro" | "forte" | "gordo";
+export type AvatarBuild = "magro" | "forte" | "gordo";
 
 export type AvatarBodyType =
-  | "medium-m"
   | "snatched"
   | "bulky"
   | "heavy-m"
-  | "medium-f"
   | "slim-f"
   | "fit-f"
   | "heavy-f";
@@ -28,18 +26,15 @@ export const AVATAR_SEX_OPTIONS: readonly AvatarBaseOption<AvatarSex>[] = [
 ];
 
 export const AVATAR_BUILD_OPTIONS: readonly AvatarBaseOption<AvatarBuild>[] = [
-  { id: "padrao", label: "Padrão" },
   { id: "magro", label: "Magro" },
   { id: "forte", label: "Forte" },
   { id: "gordo", label: "Gordo" },
 ];
 
 export const AVATAR_BODY_TYPES: readonly AvatarBaseOption<AvatarBodyType>[] = [
-  { id: "medium-m", label: "Masculino · Padrão" },
   { id: "snatched", label: "Masculino · Magro" },
   { id: "bulky", label: "Masculino · Forte" },
   { id: "heavy-m", label: "Masculino · Gordo" },
-  { id: "medium-f", label: "Feminino · Padrão" },
   { id: "slim-f", label: "Feminino · Magro" },
   { id: "fit-f", label: "Feminino · Forte" },
   { id: "heavy-f", label: "Feminino · Gordo" },
@@ -49,11 +44,9 @@ const BODY_TYPE_TO_SEX_BUILD: Record<
   AvatarBodyType,
   { sex: AvatarSex; build: AvatarBuild }
 > = {
-  "medium-m": { sex: "m", build: "padrao" },
   snatched: { sex: "m", build: "magro" },
   bulky: { sex: "m", build: "forte" },
   "heavy-m": { sex: "m", build: "gordo" },
-  "medium-f": { sex: "f", build: "padrao" },
   "slim-f": { sex: "f", build: "magro" },
   "fit-f": { sex: "f", build: "forte" },
   "heavy-f": { sex: "f", build: "gordo" },
@@ -64,13 +57,11 @@ const SEX_BUILD_TO_BODY_TYPE: Record<
   Record<AvatarBuild, AvatarBodyType>
 > = {
   m: {
-    padrao: "medium-m",
     magro: "snatched",
     forte: "bulky",
     gordo: "heavy-m",
   },
   f: {
-    padrao: "medium-f",
     magro: "slim-f",
     forte: "fit-f",
     gordo: "heavy-f",
@@ -118,6 +109,17 @@ export function isValidAvatarBodyType(value: unknown): value is AvatarBodyType {
   return typeof value === "string" && VALID_BODY_TYPES.has(value);
 }
 
+/**
+ * Normalizes saved/legacy bodyType IDs into the 6 active independent body builds
+ * (Magro / Forte / Gordo for Masculino and Feminino) without breaking Firestore allowlists.
+ */
+export function normalizeAvatarBodyType(value: unknown): AvatarBodyType {
+  if (isValidAvatarBodyType(value)) return value;
+  if (value === "medium-m") return "snatched";
+  if (value === "medium-f") return "slim-f";
+  return DEFAULT_AVATAR_LOADOUT.bodyType;
+}
+
 export function isValidAvatarSkinTone(value: unknown): value is AvatarSkinTone {
   return typeof value === "string" && VALID_SKIN_TONES.has(value);
 }
@@ -138,7 +140,7 @@ export interface AvatarLoadout {
 }
 
 export const DEFAULT_AVATAR_LOADOUT: AvatarLoadout = {
-  bodyType: "medium-m",
+  bodyType: "snatched",
   skinTone: "light",
   eyes: "hero",
   hair: "hair-free-sidepart",
@@ -181,6 +183,10 @@ export interface AvatarCatalogItem {
   baseOnly?: boolean;
   /** Status label shown instead of "Em breve" for comingSoon items (e.g. "Conquista"). */
   lockLabel?: string;
+  /** Modular bundle: component item IDs unlocked & equipped together (zero extra Firestore fields). */
+  bundleItemIds?: readonly string[];
+  /** Percentage discount (0..100) applied exclusively to unowned pieces of a bundle. */
+  bundleDiscountPercent?: number;
 }
 
 export const AVATAR_SLOT_LABELS: Record<AvatarSlot, string> = {
@@ -200,7 +206,7 @@ export function getBaseBodySpriteUrl(
 
 export function getBaseHeadSpriteUrl(
   skinTone: AvatarSkinTone,
-  bodyType: AvatarBodyType = "medium-m",
+  bodyType: AvatarBodyType = "snatched",
 ): string {
   const folder = isFeminineBodyType(bodyType) ? "base-head-f" : "base-head";
   return `/avatars/sprites/${folder}/${skinTone}.png`;
@@ -208,7 +214,7 @@ export function getBaseHeadSpriteUrl(
 
 export function getEyesSpriteUrl(
   eyes: AvatarEyeStyle,
-  bodyType: AvatarBodyType = "medium-m",
+  bodyType: AvatarBodyType = "snatched",
 ): string {
   const folder = isFeminineBodyType(bodyType) ? "eyes-f" : "eyes";
   return `/avatars/sprites/${folder}/${eyes}.png`;
@@ -219,6 +225,11 @@ export function getOutfitSpriteUrl(
   bodyType: AvatarBodyType,
 ): string {
   return `/avatars/sprites/outfits/${bodyType}/${outfitId}.png`;
+}
+
+/** Map a canonical 48x88 sprite path (/avatars/sprites/...) to its native 96x176 HD twin. */
+export function toHdSpriteUrl(url: string): string {
+  return url.replace(/^\/avatars\/sprites\//, "/avatars/sprites-hd/");
 }
 
 /* Caps / berets: hide all hair above row 9 (spikes, buns, afro top) and, down to the band (row 12), the columns the
@@ -322,6 +333,17 @@ export const AVATAR_CATALOG: AvatarCatalogItem[] = [
     assetType: "image",
     imageUrl: "/avatars/sprites/hair/hair-long-sky.png",
     backImageUrl: "/avatars/sprites/hair-back/hair-long-sky.png",
+  },
+  {
+    id: "hair-ninja-vento",
+    slot: "hair",
+    name: "Espetado Dourado",
+    description: "Cabelo espetado dourado cheio de energia ninja 16-bit.",
+    price: 60,
+    tier: 2,
+    assetType: "image",
+    imageUrl: "/avatars/sprites/hair/hair-ninja-vento.png",
+    rarity: "rare",
   },
 
   // ── Outfit: Roupas grid (SoT order) ─────────────────────────────────────
@@ -431,6 +453,19 @@ export const AVATAR_CATALOG: AvatarCatalogItem[] = [
     thumbUrl: "/ui/pixel/thumbs/outfit-armadura-real.png",
     comingSoon: true,
     lockLabel: "Conquista",
+  },
+  {
+    id: "outfit-ninja-vento",
+    slot: "outfit",
+    name: "Traje Ninja do Vento",
+    description: "Jaqueta laranja e azul-marinho com bolsa tática de shinobi.",
+    price: 140,
+    tier: 2,
+    assetType: "image",
+    imageUrl: "/avatars/sprites/outfits/medium-m/outfit-ninja-vento.png",
+    isBodyVariant: true,
+    rarity: "rare",
+    thumbUrl: "/ui/pixel/thumbs/outfit-ninja-vento.png",
   },
 
   // ── Outfit: base-only and legacy (ownership preserved; hidden from Roupas unless owned/equipped)
@@ -560,6 +595,17 @@ export const AVATAR_CATALOG: AvatarCatalogItem[] = [
     assetType: "image",
     imageUrl: "/avatars/sprites/shoes/shoes-loafers-classic.png",
   },
+  {
+    id: "shoes-ninja-vento",
+    slot: "shoes",
+    name: "Sandália Ninja",
+    description: "Sandálias ninjas azul-marinho leves para corridas rápidas.",
+    price: 70,
+    tier: 2,
+    assetType: "image",
+    imageUrl: "/avatars/sprites/shoes/shoes-ninja-vento.png",
+    rarity: "rare",
+  },
 
   // ── Accessories: 6 Paid Face & Headwear Styles ───────────────────────────
   {
@@ -630,8 +676,38 @@ export const AVATAR_CATALOG: AvatarCatalogItem[] = [
     accessoryLayer: "headwear",
     hairHideRects: UNDER_HAT_HAIR_HIDE,
   },
+  {
+    id: "acc-bandana-ninja",
+    slot: "accessory",
+    name: "Bandana Ninja",
+    description: "Bandana azul-marinho com placa metálica espiral sobre a testa.",
+    price: 80,
+    tier: 2,
+    assetType: "image",
+    imageUrl: "/avatars/sprites/accessories/acc-bandana-ninja.png",
+    accessoryLayer: "headwear",
+    rarity: "rare",
+  },
 
-  // ── Special Sets (2 future teasers with comingSoon: true) ─────────────────
+  // ── Special Sets (Modular Bundles + future teasers) ───────────────────────
+  {
+    id: "special-ninja-vento",
+    slot: "specialSet",
+    name: "Set Ninja do Vento",
+    description:
+      "Conjunto completo com cabelo espetado, bandana, traje e sandálias ninjas (20% OFF nas peças que faltam).",
+    price: 280,
+    tier: 3,
+    assetType: "image",
+    rarity: "epic",
+    bundleItemIds: [
+      "hair-ninja-vento",
+      "acc-bandana-ninja",
+      "outfit-ninja-vento",
+      "shoes-ninja-vento",
+    ],
+    bundleDiscountPercent: 20,
+  },
   {
     id: "special-wizard",
     slot: "specialSet",
@@ -675,6 +751,73 @@ export function isFreeStarterCatalogItem(
   item: AvatarCatalogItem | undefined,
 ): boolean {
   return Boolean(item && item.price === 0 && !item.comingSoon);
+}
+
+export function isBundleCatalogItem(
+  item: AvatarCatalogItem | undefined | null,
+): boolean {
+  return Boolean(item && item.bundleItemIds && item.bundleItemIds.length > 0);
+}
+
+export interface AvatarBundlePricing {
+  itemIds: string[];
+  ownedIds: string[];
+  missingIds: string[];
+  fullSubtotal: number;
+  missingSubtotal: number;
+  discountPercent: number;
+  effectivePrice: number;
+  isFullyOwned: boolean;
+}
+
+/**
+ * Computes modular bundle ownership and discounted price applied exclusively
+ * to pieces not yet owned by the player.
+ */
+export function getBundlePricing(
+  bundle: AvatarCatalogItem | undefined | null,
+  ownedItemIds: readonly string[],
+): AvatarBundlePricing | null {
+  if (!bundle || !bundle.bundleItemIds || bundle.bundleItemIds.length === 0) {
+    return null;
+  }
+  const ownedSet = new Set(ownedItemIds);
+  const itemIds: string[] = [];
+  const ownedIds: string[] = [];
+  const missingIds: string[] = [];
+  let fullSubtotal = 0;
+  let missingSubtotal = 0;
+
+  for (const id of bundle.bundleItemIds) {
+    const piece = getAvatarItem(id);
+    if (!piece || piece.comingSoon) continue;
+    itemIds.push(piece.id);
+    fullSubtotal += piece.price;
+    if (isFreeStarterCatalogItem(piece) || ownedSet.has(piece.id)) {
+      ownedIds.push(piece.id);
+    } else {
+      missingIds.push(piece.id);
+      missingSubtotal += piece.price;
+    }
+  }
+
+  const rawDiscount = bundle.bundleDiscountPercent ?? 0;
+  const discountPercent = Math.max(0, Math.min(100, rawDiscount));
+  const effectivePrice =
+    missingIds.length === 0
+      ? 0
+      : Math.max(0, Math.round(missingSubtotal * (1 - discountPercent / 100)));
+
+  return {
+    itemIds,
+    ownedIds,
+    missingIds,
+    fullSubtotal,
+    missingSubtotal,
+    discountPercent,
+    effectivePrice,
+    isFullyOwned: itemIds.length > 0 && missingIds.length === 0,
+  };
 }
 
 export type AvatarRarity =
