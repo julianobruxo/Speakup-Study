@@ -7,6 +7,9 @@ morphing or stretching) from:
   - art-sources/avatar-models/base-hd/male bodies.jpg   (left=heavy-m/Gordo, center=snatched/Magro, right=bulky/Forte)
   - art-sources/avatar-models/base-hd/female bodies.jpg (left=heavy-f/Gordo, center=slim-f/Magro, right=fit-f/Forte)
 
+Faces are bare (Slice 2A): baked brows/eyes/mouth are repainted as skin (FACE_STRIP) so the
+expression overlays from scripts/generate-reboot-face-hair.py never leave ghost features.
+
 Emits 48 verified RGBA PNGs with strict binary alpha (0 or 255):
   - 24 native 96x176 HD sprites under public/avatars/sprites-hd/base-body/<bodyType>/{light,medium,tan,deep}.png
   - 24 companion 48x88 SD sprites under public/avatars/sprites/base-body/<bodyType>/{light,medium,tan,deep}.png
@@ -318,6 +321,40 @@ def is_eye_feature(rgb: tuple[int, int, int], hx: int, hy: int, head_top_y: int)
     return False
 
 
+# Slice 2A bare-face strip (HD rows, measured on the Phase 1 sprites): the baked brows/eyes and
+# mouth are repainted as plain skin so expression overlays never sit on "ghost eyes".
+# (eye_y0, eye_y1, mouth_y0, mouth_y1) per build; the nose (structural shading) is kept.
+FACE_STRIP: dict[str, tuple[int, int, int, int]] = {
+    "snatched": (18, 24, 29, 32),
+    "bulky": (18, 24, 29, 32),
+    "heavy-m": (19, 25, 30, 33),
+    "slim-f": (17, 24, 29, 32),
+    "fit-f": (17, 24, 29, 32),
+    "heavy-f": (18, 25, 30, 33),
+}
+FACE_STRIP_EYE_X0 = 42
+FACE_STRIP_MOUTH_X0 = 44
+NOSE_KEEP = (51, 25, 56, 29)  # x0, y0, x1, y1 inclusive
+
+
+def strip_face_roles(
+    roles: dict[tuple[int, int], tuple[str, int | tuple[int, int, int]]],
+    body_id: str,
+) -> None:
+    """Repaint baked brows/eyes/mouth as skin (shade 1; shade 3 next to the far-side outline)."""
+    ey0, ey1, my0, my1 = FACE_STRIP[body_id]
+    nx0, ny0, nx1, ny1 = NOSE_KEEP
+    for y, x0 in [(y, FACE_STRIP_EYE_X0) for y in range(ey0, ey1 + 1)] + [
+        (y, FACE_STRIP_MOUTH_X0) for y in range(my0, my1 + 1)
+    ]:
+        right = max(x for (x, yy) in roles if yy == y)
+        for x in range(x0, right):
+            # The nose is kept only below the eye zone (heavy builds' lower lids share row 25).
+            if (x, y) not in roles or (nx0 <= x <= nx1 and ny0 <= y <= ny1 and y > ey1):
+                continue
+            roles[(x, y)] = ("skin", 3 if x == right - 1 else 1)
+
+
 def map_skin_shade(rgb: tuple[int, int, int]) -> int:
     lum = luminance(rgb)
     if lum >= 202:
@@ -336,8 +373,9 @@ def map_skin_shade(rgb: tuple[int, int, int]) -> int:
 def recolor_all_tones(
     base_hd: Image.Image,
     head_top_y: int,
+    body_id: str,
 ) -> dict[str, Image.Image]:
-    """Transfer warm skin pixels across all 4 canonical skin tones while preserving ink, eyes, and navy basewear."""
+    """Transfer warm skin pixels across all 4 canonical skin tones (bare face: no baked expression)."""
     bpx = base_hd.load()
     assert bpx is not None
 
@@ -357,6 +395,8 @@ def recolor_all_tones(
                 roles[(x, y)] = ("fixed", rgb)
             else:
                 roles[(x, y)] = ("skin", map_skin_shade(rgb))
+
+    strip_face_roles(roles, body_id)
 
     out: dict[str, Image.Image] = {}
     for tone in SKIN_TONES:
@@ -492,7 +532,7 @@ def main() -> int:
     for im, bg, bboxes, body_ids in loaded:
         for body_id, bbox in zip(body_ids, bboxes):
             hd_base, head_top_y = extract_figure_hd(im, bg, bbox, uniform_pitch)
-            toned_hd = recolor_all_tones(hd_base, int(head_top_y))
+            toned_hd = recolor_all_tones(hd_base, int(head_top_y), body_id)
             for tone in SKIN_TONES:
                 hd_img = toned_hd[tone]
                 hd_dst = args.hd_root / "base-body" / body_id / f"{tone}.png"

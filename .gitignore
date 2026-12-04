@@ -8,3 +8,5 @@ dist/
 .vercel
 art-sources/avatar-models/
 public/avatars/sprites/models/
+__pycache__/
+*.py[cod]

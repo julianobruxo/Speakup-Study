@@ -30,12 +30,6 @@ HD_SCALE = 2
 HD_CANVAS_W = CANVAS_W * HD_SCALE  # 96
 HD_CANVAS_H = CANVAS_H * HD_SCALE  # 176
 
-# Mirrors UNDER_HAT_HAIR_HIDE in src/content/avatars/catalog.ts (48x88 coordinates).
-UNDER_HAT_HAIR_HIDE: tuple[tuple[int, int, int, int], ...] = (
-    (0, 0, 48, 9),
-    (12, 9, 27, 4),
-)
-
 BODY_TYPES: tuple[str, ...] = (
     "medium-m",
     "snatched",
@@ -256,44 +250,6 @@ def normalize_piece(
     dst_path.parent.mkdir(parents=True, exist_ok=True)
     canvas.save(dst_path, format="PNG")
     return canvas
-
-
-def generate_under_hat_hair(hair_img: Image.Image, dst_path: Path, scale: int) -> Image.Image:
-    """
-    Create the pre-cut --under-hat hair variant matching UNDER_HAT_HAIR_HIDE * scale,
-    re-contouring newly exposed top edges with crisp pixel ink.
-    """
-    cw = CANVAS_W * scale
-    ch = CANVAS_H * scale
-    cut = hair_img.copy().convert("RGBA")
-    px = cut.load()
-    assert px is not None
-
-    hidden = [[False] * cw for _ in range(ch)]
-    for rx, ry, rw, rh in UNDER_HAT_HAIR_HIDE:
-        sx, sy, sw, sh = rx * scale, ry * scale, rw * scale, rh * scale
-        for y in range(max(0, sy), min(ch, sy + sh)):
-            for x in range(max(0, sx), min(cw, sx + sw)):
-                hidden[y][x] = True
-                px[x, y] = (0, 0, 0, 0)
-
-    ink = (20, 36, 66, 255)
-    to_ink: list[tuple[int, int]] = []
-    for y in range(ch):
-        for x in range(cw):
-            if px[x, y][3] == 0:
-                continue
-            for nx, ny in ((x, y - 1), (x - 1, y), (x + 1, y)):
-                if 0 <= nx < cw and 0 <= ny < ch and hidden[ny][nx]:
-                    if hair_img.getpixel((nx, ny))[3] == 255:
-                        to_ink.append((x, y))
-                        break
-    for x, y in to_ink:
-        px[x, y] = ink
-
-    dst_path.parent.mkdir(parents=True, exist_ok=True)
-    cut.save(dst_path, format="PNG")
-    return cut
 
 
 def normalize_outfit_variants(
@@ -567,11 +523,6 @@ def publish_set(
         jobs.extend(
             [
                 (src_dir / "hair.png", dst_root / "hair" / f"hair-{slug}.png", dims),
-                (
-                    src_dir / "hair--under-hat.png",
-                    dst_root / "hair" / f"hair-{slug}--under-hat.png",
-                    dims,
-                ),
                 (src_dir / "bandana.png", dst_root / "accessories" / f"{bandana_id}.png", dims),
                 (src_dir / "shoes.png", dst_root / "shoes" / f"shoes-{slug}.png", dims),
             ]
@@ -685,14 +636,6 @@ def main() -> int:
                 f"OK  {dst.as_posix()}  {dims[0]}x{dims[1]} RGBA  "
                 f"opaque={stats['opaque']}  semiAlpha={stats['semi_alpha']}  magenta={stats['magenta']}"
             )
-
-        under_hat_dst = out_dir / "hair--under-hat.png"
-        generate_under_hat_hair(pieces["hair"], under_hat_dst, scale)
-        under_stats = verify_sprite(under_hat_dst, dims)
-        print(
-            f"OK  {under_hat_dst.as_posix()}  {dims[0]}x{dims[1]} RGBA  "
-            f"opaque={under_stats['opaque']}  semiAlpha={under_stats['semi_alpha']}  magenta={under_stats['magenta']}"
-        )
 
         rgba, fg, bbox = keyed["outfit"]
         outfit_variants = normalize_outfit_variants(rgba, fg, bbox, out_dir, scale)

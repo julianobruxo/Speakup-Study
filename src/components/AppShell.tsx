@@ -357,7 +357,8 @@ function AppTopbar({
               </span>
             )}
             <span className="coin-pill__count tabular-nums">
-              {homeChrome ? coins : `${coins} MOEDAS`}
+              {coins}
+              {!homeChrome && <span className="coin-pill__label" aria-hidden="true"> MOEDAS</span>}
             </span>
           </span>
         </button>

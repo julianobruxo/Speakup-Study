@@ -8,10 +8,13 @@ import ShopInventoryPanel, {
 } from "../components/ShopInventoryPanel";
 import Toast from "../components/Toast";
 import {
+  formatHairValue,
   getAvatarItem,
   getBundlePricing,
+  getEquippedItemId,
   isBundleCatalogItem,
   isFreeStarterCatalogItem,
+  parseHairValue,
   type AvatarBaseField,
   type AvatarBodyType,
   type AvatarCatalogItem,
@@ -82,7 +85,11 @@ export default function ShopPage() {
       }
       return next;
     }
-    return { ...wallet.equipped, [selectedItem.slot]: selectedItem.id };
+    // Hair styles are previewed in the colour currently worn.
+    const value = selectedItem.defaultHairColor
+      ? formatHairValue(selectedItem.id, parseHairValue(wallet.equipped.hair).color)
+      : selectedItem.id;
+    return { ...wallet.equipped, [selectedItem.slot]: value };
   })();
 
   const selectedEffectivePrice = selectedBundlePricing
@@ -101,9 +108,9 @@ export default function ShopPage() {
       ? selectedBundlePricing.itemIds.length > 0 &&
         selectedBundlePricing.itemIds.every((pieceId) => {
           const piece = getAvatarItem(pieceId);
-          return Boolean(piece && wallet.equipped[piece.slot] === piece.id);
+          return Boolean(piece && getEquippedItemId(wallet.equipped, piece.slot) === piece.id);
         })
-      : wallet.equipped[selectedItem.slot] === selectedItem.id
+      : getEquippedItemId(wallet.equipped, selectedItem.slot) === selectedItem.id
     : false;
   const canAffordSelected = selectedItem
     ? isSelectedFree ||
@@ -153,7 +160,7 @@ export default function ShopPage() {
           pricing.itemIds.length > 0 &&
           pricing.itemIds.every((pieceId) => {
             const piece = getAvatarItem(pieceId);
-            return Boolean(piece && wallet.equipped[piece.slot] === piece.id);
+            return Boolean(piece && getEquippedItemId(wallet.equipped, piece.slot) === piece.id);
           });
 
         if (allEquipped) {
@@ -213,7 +220,7 @@ export default function ShopPage() {
 
       const isFree = isFreeStarterCatalogItem(item);
       const owned = isFree || wallet.ownedItemIds.includes(item.id);
-      const equipped = wallet.equipped[item.slot] === item.id;
+      const equipped = getEquippedItemId(wallet.equipped, item.slot) === item.id;
 
       if (equipped) {
         await equipAvatarItem(item.slot, null);
@@ -273,6 +280,19 @@ export default function ShopPage() {
     }
   }
 
+  /** Hair colour swatches and the bald card: a hair value ("<styleId>:<colour>") or null. */
+  async function handleHairChange(value: string | null) {
+    if (busy || wallet.equipped.hair === value) return;
+    setBusy(true);
+    try {
+      setSelectedItemId(null);
+      await equipAvatarItem("hair", value);
+      playSfx("flip");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function handleTabChange(nextTab: ShopTab) {
     setActiveTab(nextTab);
     setSelectedItemId(null);
@@ -321,6 +341,7 @@ export default function ShopPage() {
           onBaseUpdate={(field, value) => void handleBaseUpdate(field, value)}
           onCloseMissions={() => setMissionsOpen(false)}
           onFilterChange={handleFilterChange}
+          onHairChange={(value) => void handleHairChange(value)}
           onNavigateProfile={() => navigate("/perfil")}
           onOpenMissions={() => setMissionsOpen(true)}
           onQuickEquipStarter={handleQuickEquipStarter}

@@ -1,3 +1,5 @@
+import { REFINED_ASSETS, REFINED_BUNDLES, REFINED_HAIR_UNDER } from "./refinedSprites";
+
 export type AvatarSlot = "hair" | "outfit" | "shoes" | "accessory" | "specialSet";
 export type AvatarBaseField = "bodyType" | "skinTone" | "eyes";
 
@@ -83,10 +85,6 @@ export function resolveAvatarBodyType(
   return SEX_BUILD_TO_BODY_TYPE[sex][build];
 }
 
-export function isFeminineBodyType(bodyType: AvatarBodyType): boolean {
-  return BODY_TYPE_TO_SEX_BUILD[bodyType].sex === "f";
-}
-
 export const AVATAR_SKIN_TONES: readonly AvatarBaseOption<AvatarSkinTone>[] = [
   { id: "light", label: "Claro", swatch: "#F0C5A0" },
   { id: "medium", label: "Bronzeado", swatch: "#D49E72" },
@@ -95,11 +93,46 @@ export const AVATAR_SKIN_TONES: readonly AvatarBaseOption<AvatarSkinTone>[] = [
 ];
 
 export const AVATAR_EYE_STYLES: readonly AvatarBaseOption<AvatarEyeStyle>[] = [
-  { id: "hero", label: "Herói" },
+  { id: "hero", label: "Relaxado" }, // stored ID stays "hero" (firestore.rules allowlist)
   { id: "curious", label: "Curioso" },
-  { id: "lashes-big", label: "Expressivo" },
+  { id: "lashes-big", label: "Rindo" },
   { id: "cautious", label: "Focado" },
 ];
+
+/**
+ * Expression art per stored `eyes` ID. The stored IDs are allowlisted in firestore.rules
+ * (`equipped.eyes`), so the laughing expression keeps the legacy ID "lashes-big".
+ */
+export const AVATAR_EXPRESSION_ART: Record<AvatarEyeStyle, string> = {
+  hero: "hero",
+  curious: "curious",
+  "lashes-big": "laughing",
+  cautious: "cautious",
+};
+
+export type AvatarHairColor =
+  | "preto"
+  | "castanho"
+  | "loiro"
+  | "rosa"
+  | "prateado"
+  | "azul-celeste";
+
+/** Hair colours: free for every owned style, worn as "<styleId>:<colour>" in equipped.hair. */
+export const AVATAR_HAIR_COLORS: readonly AvatarBaseOption<AvatarHairColor>[] = [
+  { id: "preto", label: "Preto", swatch: "#2B2636" },
+  { id: "castanho", label: "Castanho", swatch: "#6A3B2B" },
+  { id: "loiro", label: "Loiro", swatch: "#C88F4B" },
+  { id: "rosa", label: "Rosa", swatch: "#E982A0" },
+  { id: "prateado", label: "Prateado", swatch: "#BCBDD8" },
+  { id: "azul-celeste", label: "Azul celeste", swatch: "#579CC9" },
+];
+
+const VALID_HAIR_COLORS = new Set<string>(AVATAR_HAIR_COLORS.map((o) => o.id));
+
+export function isValidAvatarHairColor(value: unknown): value is AvatarHairColor {
+  return typeof value === "string" && VALID_HAIR_COLORS.has(value);
+}
 
 const VALID_BODY_TYPES = new Set<string>(AVATAR_BODY_TYPES.map((o) => o.id));
 const VALID_SKIN_TONES = new Set<string>(AVATAR_SKIN_TONES.map((o) => o.id));
@@ -187,6 +220,13 @@ export interface AvatarCatalogItem {
   bundleItemIds?: readonly string[];
   /** Percentage discount (0..100) applied exclusively to unowned pieces of a bundle. */
   bundleDiscountPercent?: number;
+  /** Retired item: hidden from every grid and not wearable; kept so owned IDs survive wallet sanitizing. */
+  retired?: boolean;
+  /** Phase 2 hair: sprites on the taller headroom canvas (48x100 SD / 96x200 HD, from body row -HAIR_HEADROOM). */
+  hairHeadroom?: boolean;
+  /** Recolourable hair: the style's reference colour, used when equipped.hair carries no colour. Sprites per colour at
+   *  hair{,-back}/<id>/<colour>.png. */
+  defaultHairColor?: AvatarHairColor;
 }
 
 export const AVATAR_SLOT_LABELS: Record<AvatarSlot, string> = {
@@ -204,20 +244,13 @@ export function getBaseBodySpriteUrl(
   return `/avatars/sprites/base-body/${bodyType}/${skinTone}.png`;
 }
 
-export function getBaseHeadSpriteUrl(
-  skinTone: AvatarSkinTone,
-  bodyType: AvatarBodyType = "snatched",
-): string {
-  const folder = isFeminineBodyType(bodyType) ? "base-head-f" : "base-head";
-  return `/avatars/sprites/${folder}/${skinTone}.png`;
-}
-
-export function getEyesSpriteUrl(
+/** Expression overlay (brows/eyes/mouth) drawn over the bare face of a build, per skin tone. */
+export function getExpressionSpriteUrl(
   eyes: AvatarEyeStyle,
-  bodyType: AvatarBodyType = "snatched",
+  bodyType: AvatarBodyType,
+  skinTone: AvatarSkinTone,
 ): string {
-  const folder = isFeminineBodyType(bodyType) ? "eyes-f" : "eyes";
-  return `/avatars/sprites/${folder}/${eyes}.png`;
+  return `/avatars/sprites/expressions/${bodyType}/${skinTone}/${AVATAR_EXPRESSION_ART[eyes]}.png`;
 }
 
 export function getOutfitSpriteUrl(
@@ -232,28 +265,357 @@ export function toHdSpriteUrl(url: string): string {
   return url.replace(/^\/avatars\/sprites\//, "/avatars/sprites-hd/");
 }
 
-/* Caps / berets: hide all hair above row 9 (spikes, buns, afro top) and, down to the band (row 12), the columns the
-   hat covers. Mirrors HAIR_HIDE in the sprite generator (tools/avatar_hd/authored.py), which draws the hats to fit. */
-const UNDER_HAT_HAIR_HIDE = [
-  [0, 0, 48, 9],
-  [12, 9, 27, 4],
-] as const;
+export type AvatarSpriteTier = "sd" | "hd" | "master";
+
+/** What a composition wears; items are catalog entries (hair colour separately). */
+export interface AvatarLayerInput {
+  bodyType: AvatarBodyType;
+  skinTone: AvatarSkinTone;
+  eyes: AvatarEyeStyle;
+  hair?: AvatarCatalogItem | null;
+  hairColor?: AvatarHairColor | null;
+  outfit?: AvatarCatalogItem | null;
+  shoes?: AvatarCatalogItem | null;
+  accessory?: AvatarCatalogItem | null;
+  specialSet?: AvatarCatalogItem | null;
+}
+
+/** One drawn sprite: `box` is the body canvas (48x88 units at SD) or the taller hair canvas (headroom above it). */
+export interface AvatarLayer {
+  name: string;
+  href: string;
+  box: "body" | "hair";
+  /** Hidden where the headwear's hair mask is opaque. */
+  masked?: boolean;
+}
+
+export interface ResolvedAvatarLayers {
+  layers: AvatarLayer[];
+  /** Hair-canvas mask of the worn headwear (opaque = hair hidden). */
+  hairMask?: string;
+  /** True when the base, face and hair come from the refined art family at the requested tier. */
+  refined: boolean;
+}
+
+/** An item that can be drawn (not retired, not a "coming soon" teaser). */
+export function isWearableItem(item: AvatarCatalogItem | null | undefined): item is AvatarCatalogItem {
+  return Boolean(item && !item.comingSoon && !item.retired);
+}
+
+const REFINED_ROOT = "/avatars/refined/";
+
+/** Refined art of a wearable for one build, as manifest paths (layer, plus the headwear hair mask). */
+function refinedWearablePaths(item: AvatarCatalogItem, bodyType: AvatarBodyType) {
+  const id = item.spriteId ?? item.id;
+  if (item.slot === "outfit") return { layer: `outfits/${bodyType}/${id}.png` };
+  if (item.slot === "shoes") return { layer: `shoes/${bodyType}/${id}.png` };
+  if (item.slot === "accessory") {
+    return { layer: `accessories/${bodyType}/${id}.png`, mask: `accessory-masks/${bodyType}/${id}.png` };
+  }
+  return null;
+}
+
+/** The item has refined art for this build (so it can be drawn and previewed worn). */
+export function hasRefinedWearable(item: AvatarCatalogItem | null | undefined, bodyType: AvatarBodyType): boolean {
+  const paths = item && refinedWearablePaths(item, bodyType);
+  return Boolean(paths && REFINED_ASSETS.has(paths.layer));
+}
+
+/**
+ * Every layer of an avatar, in draw order, from the generated manifests only (no per-configuration code).
+ *
+ * - The approved C2 bundle is a held baseline: used only when its exact body, expression and hair are worn.
+ * - Otherwise the base and hair are refined when every visible piece exists in REFINED_ASSETS (body, expression,
+ *   hair front, hair back if the style has one, hairline shadow); else all of them come from the legacy family.
+ * - Hair worn under headwear uses the generated re-outlined hair-under/<class>/ variant of the style when it exists
+ *   (REFINED_HAIR_UNDER maps headwear to its hair class), otherwise the headwear's hair mask.
+ * - Wearables and set pieces are drawn only on a refined base, from the same tier, when the build has their art;
+ *   otherwise they are not drawn, as before (no refined clothing next to legacy art).
+ * - A worn special set is an exclusive, complete package: when it ships pieces for this build
+ *   (sets/<id>/<build>/...), it replaces every individual hair, outfit, shoes and accessory layer. Body, skin tone and
+ *   expression stay, and the individual items come back when the set is removed (they are never changed). A set
+ *   without pieces for the build is ignored.
+ */
+const SET_PIECES = ["back", "outfit", "shoes", "front", "headwear", "mask"] as const;
+
+export function resolveAvatarLayers(input: AvatarLayerInput, tier: AvatarSpriteTier): ResolvedAvatarLayers {
+  const { bodyType, skinTone, eyes } = input;
+  const has = (path: string) => REFINED_ASSETS.has(path);
+  const art = AVATAR_EXPRESSION_ART[eyes];
+  // A set needs its pieces for this build and a refined body + expression to stand on.
+  const setItem = isWearableItem(input.specialSet) && input.specialSet.slot === "specialSet" ? input.specialSet : null;
+  const set = setItem && has(`base-body/${bodyType}/${skinTone}.png`) && has(`expressions/${bodyType}/${skinTone}/${art}.png`) &&
+    SET_PIECES.some((name) => has(`sets/${setItem.id}/${bodyType}/${name}.png`)) ? setItem : null;
+  const worn = (slot: AvatarSlot, item: AvatarCatalogItem | null | undefined) =>
+    !set && isWearableItem(item) && item.slot === slot ? item : null;
+  const hair = worn("hair", input.hair);
+  const body = getBaseBodySpriteUrl(bodyType, skinTone);
+  const expression = getExpressionSpriteUrl(eyes, bodyType, skinTone);
+  const front = hair ? getHairSpriteUrl(hair, input.hairColor ?? null, "front") : undefined;
+  const back = hair ? getHairSpriteUrl(hair, input.hairColor ?? null, "back") : undefined;
+
+  let base: { body: string; face?: string; shadow?: string; expression: string; front?: string; back?: string };
+  let refined: boolean;
+  const bundle = !back && REFINED_BUNDLES.find((asset) =>
+    body === `/avatars/sprites/${asset.body}` &&
+    expression === `/avatars/sprites/${asset.expression}` &&
+    front === `/avatars/sprites/${asset.front}`);
+  const colour = hair ? input.hairColor ?? hair.defaultHairColor ?? null : null;
+  const pool = {
+    body: `base-body/${bodyType}/${skinTone}.png`,
+    face: `face/${bodyType}/${skinTone}.png`,
+    expression: `expressions/${bodyType}/${skinTone}/${art}.png`,
+    front: hair && colour ? `hair/${hair.id}/${colour}.png` : undefined,
+    back: hair && colour && hair.backImageUrl ? `hair-back/${hair.id}/${colour}.png` : undefined,
+    shadow: hair ? `hair-shadow/${hair.id}/${bodyType}/${skinTone}.png` : undefined,
+  };
+  const root = `${REFINED_ROOT}${tier}/`;
+  if (bundle) {
+    refined = true;
+    base = { body: root + bundle.body, face: root + bundle.face, expression: root + bundle.expression,
+      front: root + bundle.front, shadow: root + bundle.shadow };
+  } else if (has(pool.body) && has(pool.expression) && (!hair ||
+    (pool.front && has(pool.front) && (!hair.backImageUrl || (pool.back && has(pool.back))) && pool.shadow && has(pool.shadow)))) {
+    refined = true;
+    base = {
+      body: root + pool.body,
+      face: has(pool.face) ? root + pool.face : undefined,
+      expression: root + pool.expression,
+      front: pool.front && root + pool.front,
+      back: pool.back && root + pool.back,
+      shadow: pool.shadow && root + pool.shadow,
+    };
+  } else {
+    refined = false;
+    const legacy = (url: string) => tier === "sd" ? url : toHdSpriteUrl(url);
+    base = { body: legacy(body), expression: legacy(expression), front: front && legacy(front), back: back && legacy(back) };
+  }
+
+  // Wearables and set pieces: only on a refined base, from the same tier.
+  const piece = (path: string | undefined) => (refined && path && has(path) ? root + path : undefined);
+  const wear = (slot: AvatarSlot, item: AvatarCatalogItem | null | undefined) => {
+    const it = worn(slot, item);
+    const paths = it && refinedWearablePaths(it, bodyType);
+    return { item: it, layer: piece(paths?.layer), mask: piece(paths?.mask) };
+  };
+  const setPiece = (name: string) => (set ? piece(`sets/${set.id}/${bodyType}/${name}.png`) : undefined);
+  const outfit = wear("outfit", input.outfit);
+  const shoes = wear("shoes", input.shoes);
+  const accessory = wear("accessory", input.accessory);
+  const faceAccessory = accessory.item?.accessoryLayer === "face" ? accessory.layer : undefined;
+  const headwear = accessory.item?.accessoryLayer === "face" ? undefined : accessory.layer;
+
+  // Hair under headwear: the style's re-outlined variant for the headwear's hair class, when generated; otherwise the
+  // headwear's hair mask hides what the headwear covers.
+  const hairClass = headwear && accessory.item ? REFINED_HAIR_UNDER[accessory.item.id] : undefined;
+  const under = hairClass && pool.front && {
+    front: `hair-under/${hairClass}/${pool.front.slice("hair/".length)}`,
+    back: pool.back && `hair-under-back/${hairClass}/${pool.back.slice("hair-back/".length)}`,
+  };
+  const useUnder = Boolean(refined && under && has(under.front) && (!pool.back || (under.back && has(under.back))));
+  if (useUnder && under) {
+    base = { ...base, front: root + under.front, back: under.back && root + under.back };
+  }
+
+  const layers: AvatarLayer[] = [];
+  const push = (name: string, href: string | undefined, box: AvatarLayer["box"] = "body", masked = false) => {
+    if (href) layers.push({ name, href, box, masked });
+  };
+  push("set-back", setPiece("back"));
+  push("hair-back", base.back, "hair", !useUnder);
+  push("base-body", base.body);
+  push("face", base.face);
+  push("hair-shadow", base.shadow, "body", true);
+  push("expression", base.expression);
+  push("shoes", shoes.layer ?? setPiece("shoes"));
+  push("outfit", outfit.layer ?? setPiece("outfit"));
+  push("accessory-face", faceAccessory);
+  push("hair-front", base.front, "hair", !useUnder);
+  push("set-front", setPiece("front"));
+  push("headwear", headwear ?? setPiece("headwear"));
+  return { layers, hairMask: (headwear && accessory.mask) || setPiece("mask"), refined };
+}
+
+/**
+ * Hair canvases carry headroom above the body grid so tall styles are not clipped:
+ * SD 48x100 drawn from body row -12 (HD 96x200 from row -24).
+ */
+export const HAIR_HEADROOM = 12;
+
+/** equipped.hair value "<styleId>:<colour>" (bare "<styleId>" = the style's reference colour). */
+export function parseHairValue(value: string | null | undefined): {
+  styleId: string | null;
+  color: AvatarHairColor | null;
+} {
+  if (!value) return { styleId: null, color: null };
+  const [styleId, color] = value.split(":", 2);
+  return { styleId, color: isValidAvatarHairColor(color) ? color : null };
+}
+
+export function formatHairValue(styleId: string, color: AvatarHairColor | null): string {
+  return color ? `${styleId}:${color}` : styleId;
+}
+
+/** Colour a hair value renders in: its own valid colour, else the style's reference colour. */
+export function getHairColor(value: string | null | undefined): AvatarHairColor | null {
+  const { styleId, color } = parseHairValue(value);
+  const item = getAvatarItem(styleId);
+  if (!item?.defaultHairColor) return null;
+  return color ?? item.defaultHairColor;
+}
+
+/** Front/back hair sprite (SD path) of a style in a colour. */
+export function getHairSpriteUrl(
+  item: AvatarCatalogItem,
+  color: AvatarHairColor | null,
+  layer: "front" | "back",
+): string | undefined {
+  const url = layer === "front" ? item.imageUrl : item.backImageUrl;
+  if (!url || !item.defaultHairColor) return url;
+  return url.replace(/\/[a-z-]+\.png$/, `/${color ?? item.defaultHairColor}.png`);
+}
+
+/** Catalog item ID worn in a slot (hair values carry a colour suffix). */
+export function getEquippedItemId(
+  loadout: Partial<AvatarLoadout> | null | undefined,
+  slot: AvatarSlot,
+): string | null {
+  const value = loadout?.[slot] ?? null;
+  return slot === "hair" ? parseHairValue(value).styleId : value;
+}
+
 
 export const AVATAR_CATALOG: AvatarCatalogItem[] = [
-  // ── Hair: 4 Free Starter Styles (price: 0) + 5 Paid Styles ───────────────
+  // ── Hair (Phase 2): styles extracted 1:1 from the GPT reference sheets, in their own colours ─
   {
     id: "hair-free-sidepart",
     slot: "hair",
-    name: "Lateral Clássico",
-    description: "Corte repartido de lado em castanho escuro. Grátis para começar!",
+    name: "Clássico para o lado",
+    description: "Corte clássico repartido de lado.",
     price: 0,
     tier: 1,
     assetType: "image",
-    imageUrl: "/avatars/sprites/hair/hair-free-sidepart.png",
+    imageUrl: "/avatars/sprites/hair/hair-free-sidepart/preto.png",
+    hairHeadroom: true,
+    defaultHairColor: "preto",
   },
+  {
+    id: "hair-free-long",
+    slot: "hair",
+    name: "Longo sem franja",
+    description: "Cabelo longo e liso, sem franja.",
+    price: 0,
+    tier: 1,
+    assetType: "image",
+    imageUrl: "/avatars/sprites/hair/hair-free-long/prateado.png",
+    backImageUrl: "/avatars/sprites/hair-back/hair-free-long/prateado.png",
+    hairHeadroom: true,
+    defaultHairColor: "prateado",
+  },
+  {
+    id: "hair-free-center-part",
+    slot: "hair",
+    name: "Partido no meio",
+    description: "Repartido no meio com cortinas até o maxilar.",
+    price: 0,
+    tier: 1,
+    assetType: "image",
+    imageUrl: "/avatars/sprites/hair/hair-free-center-part/castanho.png",
+    hairHeadroom: true,
+    defaultHairColor: "castanho",
+  },
+  {
+    id: "hair-free-shoulder-bangs",
+    slot: "hair",
+    name: "Ombros com franja",
+    description: "Comprimento nos ombros com franja reta.",
+    price: 0,
+    tier: 1,
+    assetType: "image",
+    imageUrl: "/avatars/sprites/hair/hair-free-shoulder-bangs/rosa.png",
+    backImageUrl: "/avatars/sprites/hair-back/hair-free-shoulder-bangs/rosa.png",
+    hairHeadroom: true,
+    defaultHairColor: "rosa",
+  },
+  {
+    id: "hair-free-tomahawk",
+    slot: "hair",
+    name: "Tomahawk",
+    description: "Crista punk com as laterais raspadas.",
+    price: 0,
+    tier: 1,
+    assetType: "image",
+    imageUrl: "/avatars/sprites/hair/hair-free-tomahawk/prateado.png",
+    hairHeadroom: true,
+    defaultHairColor: "prateado",
+  },
+  {
+    id: "hair-free-spiky",
+    slot: "hair",
+    name: "Espetado",
+    description: "Fios espetados cheios de energia.",
+    price: 0,
+    tier: 1,
+    assetType: "image",
+    imageUrl: "/avatars/sprites/hair/hair-free-spiky/azul-celeste.png",
+    hairHeadroom: true,
+    defaultHairColor: "azul-celeste",
+  },
+  {
+    id: "hair-free-elvis",
+    slot: "hair",
+    name: "Estilo Elvis",
+    description: "Topete clássico com costeletas.",
+    price: 0,
+    tier: 1,
+    assetType: "image",
+    imageUrl: "/avatars/sprites/hair/hair-free-elvis/preto.png",
+    hairHeadroom: true,
+    defaultHairColor: "preto",
+  },
+  {
+    id: "hair-free-afro-short",
+    slot: "hair",
+    name: "Black Power curto",
+    description: "Black power curto e definido.",
+    price: 0,
+    tier: 1,
+    assetType: "image",
+    imageUrl: "/avatars/sprites/hair/hair-free-afro-short/castanho.png",
+    hairHeadroom: true,
+    defaultHairColor: "castanho",
+  },
+  {
+    id: "hair-free-afro-big",
+    slot: "hair",
+    name: "Black Power grande",
+    description: "Black power volumoso.",
+    price: 0,
+    tier: 1,
+    assetType: "image",
+    imageUrl: "/avatars/sprites/hair/hair-free-afro-big/prateado.png",
+    hairHeadroom: true,
+    defaultHairColor: "prateado",
+  },
+  {
+    id: "hair-free-curly-long",
+    slot: "hair",
+    name: "Cacheado longo",
+    description: "Cachos longos sem franja.",
+    price: 0,
+    tier: 1,
+    assetType: "image",
+    imageUrl: "/avatars/sprites/hair/hair-free-curly-long/rosa.png",
+    backImageUrl: "/avatars/sprites/hair-back/hair-free-curly-long/rosa.png",
+    hairHeadroom: true,
+    defaultHairColor: "rosa",
+  },
+
+  // ── Retired hair (pre-reboot art): ownership kept, hidden and not wearable ───────────────────
   {
     id: "hair-free-bangs",
     slot: "hair",
+    retired: true,
     name: "Longo com Franja",
     description: "Cabelo longo com franja suave em castanho quente. Grátis para começar!",
     price: 0,
@@ -265,6 +627,7 @@ export const AVATAR_CATALOG: AvatarCatalogItem[] = [
   {
     id: "hair-free-tousled",
     slot: "hair",
+    retired: true,
     name: "Despojado Preto",
     description: "Fios modernos e leves em preto carvão. Grátis para começar!",
     price: 0,
@@ -275,6 +638,7 @@ export const AVATAR_CATALOG: AvatarCatalogItem[] = [
   {
     id: "hair-free-afro",
     slot: "hair",
+    retired: true,
     name: "Black Power",
     description: "Volume marcante e definido em estilo 16-bit. Grátis para começar!",
     price: 0,
@@ -285,6 +649,7 @@ export const AVATAR_CATALOG: AvatarCatalogItem[] = [
   {
     id: "hair-spiky-gold",
     slot: "hair",
+    retired: true,
     name: "Franja Dourada",
     description: "Corte estiloso com franja lateral em loiro dourado.",
     price: 35,
@@ -295,6 +660,7 @@ export const AVATAR_CATALOG: AvatarCatalogItem[] = [
   {
     id: "hair-pigtails-coral",
     slot: "hair",
+    retired: true,
     name: "Maria-Chiquinha Coral",
     description: "Penteado alto duplo em coral vibrante cheio de energia.",
     price: 40,
@@ -306,6 +672,7 @@ export const AVATAR_CATALOG: AvatarCatalogItem[] = [
   {
     id: "hair-puffs-violet",
     slot: "hair",
+    retired: true,
     name: "Coques Duplos Violeta",
     description: "Tranças com coques duplos em violeta estilo indie.",
     price: 45,
@@ -316,6 +683,7 @@ export const AVATAR_CATALOG: AvatarCatalogItem[] = [
   {
     id: "hair-slicked-silver",
     slot: "hair",
+    retired: true,
     name: "Penteado Prata",
     description: "Cabelo alinhado para trás em tom prateado elegante.",
     price: 45,
@@ -326,6 +694,7 @@ export const AVATAR_CATALOG: AvatarCatalogItem[] = [
   {
     id: "hair-long-sky",
     slot: "hair",
+    retired: true,
     name: "Longo Celeste",
     description: "Fios longos em azul celeste que caem sobre os ombros.",
     price: 50,
@@ -337,6 +706,7 @@ export const AVATAR_CATALOG: AvatarCatalogItem[] = [
   {
     id: "hair-ninja-vento",
     slot: "hair",
+    retired: true,
     name: "Espetado Dourado",
     description: "Cabelo espetado dourado cheio de energia ninja 16-bit.",
     price: 60,
@@ -397,7 +767,7 @@ export const AVATAR_CATALOG: AvatarCatalogItem[] = [
     assetType: "image",
     imageUrl: "/avatars/sprites/outfits/medium-m/outfit-varsity-royal.png",
     isBodyVariant: true,
-    spriteId: "outfit-varsity-royal",
+    spriteId: "outfit-jaqueta-college",
     rarity: "rare",
     thumbUrl: "/ui/pixel/thumbs/outfit-jaqueta-college.png",
   },
@@ -442,21 +812,9 @@ export const AVATAR_CATALOG: AvatarCatalogItem[] = [
     thumbUrl: "/ui/pixel/thumbs/outfit-manto-arcano.png",
   },
   {
-    id: "outfit-armadura-real",
-    slot: "outfit",
-    name: "Armadura Real",
-    description: "Armadura cerimonial desbloqueada por conquistas.",
-    price: 0,
-    tier: 3,
-    assetType: "image",
-    rarity: "legendary",
-    thumbUrl: "/ui/pixel/thumbs/outfit-armadura-real.png",
-    comingSoon: true,
-    lockLabel: "Conquista",
-  },
-  {
     id: "outfit-ninja-vento",
     slot: "outfit",
+    retired: true,
     name: "Traje Ninja do Vento",
     description: "Jaqueta laranja e azul-marinho com bolsa tática de shinobi.",
     price: 140,
@@ -598,6 +956,7 @@ export const AVATAR_CATALOG: AvatarCatalogItem[] = [
   {
     id: "shoes-ninja-vento",
     slot: "shoes",
+    retired: true,
     name: "Sandália Ninja",
     description: "Sandálias ninjas azul-marinho leves para corridas rápidas.",
     price: 70,
@@ -653,32 +1012,9 @@ export const AVATAR_CATALOG: AvatarCatalogItem[] = [
     accessoryLayer: "face",
   },
   {
-    id: "acc-cap-red",
-    slot: "accessory",
-    name: "Boné Vermelho",
-    description: "Boné clássico vermelho com aba frontal estilo arcade.",
-    price: 90,
-    tier: 2,
-    assetType: "image",
-    imageUrl: "/avatars/sprites/accessories/acc-cap-red.png",
-    accessoryLayer: "headwear",
-    hairHideRects: UNDER_HAT_HAIR_HIDE,
-  },
-  {
-    id: "acc-flatcap-navy",
-    slot: "accessory",
-    name: "Boina Marinho",
-    description: "Boina elegante em azul-marinho para looks sofisticados.",
-    price: 100,
-    tier: 2,
-    assetType: "image",
-    imageUrl: "/avatars/sprites/accessories/acc-flatcap-navy.png",
-    accessoryLayer: "headwear",
-    hairHideRects: UNDER_HAT_HAIR_HIDE,
-  },
-  {
     id: "acc-bandana-ninja",
     slot: "accessory",
+    retired: true,
     name: "Bandana Ninja",
     description: "Bandana azul-marinho com placa metálica espiral sobre a testa.",
     price: 80,
@@ -689,10 +1025,11 @@ export const AVATAR_CATALOG: AvatarCatalogItem[] = [
     rarity: "rare",
   },
 
-  // ── Special Sets (Modular Bundles + future teasers) ───────────────────────
+  // ── Special Sets (Modular Bundles) ───────────────────────
   {
     id: "special-ninja-vento",
     slot: "specialSet",
+    retired: true,
     name: "Set Ninja do Vento",
     description:
       "Conjunto completo com cabelo espetado, bandana, traje e sandálias ninjas (20% OFF nas peças que faltam).",
@@ -708,28 +1045,6 @@ export const AVATAR_CATALOG: AvatarCatalogItem[] = [
     ],
     bundleDiscountPercent: 20,
   },
-  {
-    id: "special-wizard",
-    slot: "specialSet",
-    name: "Set Mago",
-    description: "Conjunto completo de mago com chapéu estrelado e manto arcano.",
-    price: 350,
-    tier: 3,
-    assetType: "svg",
-    replacesSlots: ["hair", "outfit", "shoes", "accessory"],
-    comingSoon: true,
-  },
-  {
-    id: "special-astronaut",
-    slot: "specialSet",
-    name: "Set Astronauta",
-    description: "Traje espacial completo com capacete espelhado de exploração.",
-    price: 400,
-    tier: 3,
-    assetType: "svg",
-    replacesSlots: ["hair", "outfit", "shoes", "accessory"],
-    comingSoon: true,
-  },
 ];
 
 const AVATAR_CATALOG_BY_ID = new Map<string, AvatarCatalogItem>(
@@ -743,6 +1058,20 @@ export function getAvatarItem(
   return AVATAR_CATALOG_BY_ID.get(id);
 }
 
+// Historical ownership only: removed items have no catalog entry, price, preview or equip option.
+// Keep these IDs so loading and syncing an older wallet never erases purchases or issues refunds.
+const REMOVED_AVATAR_ITEM_IDS: ReadonlySet<string> = new Set([
+  "acc-cap-red",
+  "acc-flatcap-navy",
+  "special-wizard",
+  "special-astronaut",
+  "outfit-armadura-real",
+]);
+
+export function isRemovedAvatarItemId(id: string): boolean {
+  return REMOVED_AVATAR_ITEM_IDS.has(id);
+}
+
 export function isValidAvatarCatalogId(id: string): boolean {
   return AVATAR_CATALOG_BY_ID.has(id);
 }
@@ -750,7 +1079,7 @@ export function isValidAvatarCatalogId(id: string): boolean {
 export function isFreeStarterCatalogItem(
   item: AvatarCatalogItem | undefined,
 ): boolean {
-  return Boolean(item && item.price === 0 && !item.comingSoon);
+  return Boolean(item && item.price === 0 && !item.comingSoon && !item.retired);
 }
 
 export function isBundleCatalogItem(

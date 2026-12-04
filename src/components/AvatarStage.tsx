@@ -1,6 +1,8 @@
+import { useSyncExternalStore } from "react";
 import {
   AVATAR_RARITY_LABELS,
   getAvatarItemRarity,
+  getHairColor,
   type AvatarCatalogItem,
   type AvatarLoadout,
 } from "../content/avatars/catalog";
@@ -32,6 +34,19 @@ const SPARKLES = [
 /* S4 sprites are 48x88 logical px (the SoT avatar at 1/4); the stage box is 88*4 = 352px, so the
    art renders at an integer 4x with its origin on the SoT avatar position. */
 const AVATAR_STAGE_BOX = 88 * 4;
+/* shop.css compact breakpoint: the stage box shrinks to 176px (HD x1). The avatar gets its real box size so the
+   sprite tier matches the screen pixels (the refined 192px master is only drawn 1:1 on the 352px stage). */
+const COMPACT_STAGE_QUERY = "(max-width: 900px)";
+
+function subscribeCompactStage(onChange: () => void): () => void {
+  const query = window.matchMedia?.(COMPACT_STAGE_QUERY);
+  query?.addEventListener("change", onChange);
+  return () => query?.removeEventListener("change", onChange);
+}
+
+function isCompactStage(): boolean {
+  return window.matchMedia?.(COMPACT_STAGE_QUERY).matches ?? false;
+}
 
 export default function AvatarStage({
   loadout,
@@ -46,6 +61,7 @@ export default function AvatarStage({
   onEmptyAction,
   onClearPreview,
 }: AvatarStageProps) {
+  const compactStage = useSyncExternalStore(subscribeCompactStage, isCompactStage, () => false);
   const displayPrice = effectivePrice ?? selectedItem?.price ?? 0;
   const rarity = selectedItem ? getAvatarItemRarity(selectedItem) : "common";
   const isComingSoon = Boolean(selectedItem?.comingSoon);
@@ -91,6 +107,7 @@ export default function AvatarStage({
               <AvatarItemPreview
                 bodyType={loadout.bodyType}
                 compact
+                hairColor={selectedItem.slot === "hair" ? getHairColor(loadout.hair) : null}
                 itemId={selectedItem.id}
                 size={54}
               />
@@ -146,9 +163,10 @@ export default function AvatarStage({
         <div className="shop-stage__avatar-clip">
           <PixelAvatar
             className="shop-stage__avatar"
+            hairHeadroom
             loadout={loadout}
             showStage={false}
-            size={AVATAR_STAGE_BOX}
+            size={compactStage ? AVATAR_STAGE_BOX / 2 : AVATAR_STAGE_BOX}
           />
         </div>
         {SPARKLES.map((sparkle, index) => (

@@ -1,0 +1,705 @@
+{
+  "_doc": "Mold geometry on the master body grid (192x352; hair canvases add 48 rows of headroom above row 0). HD = master/2, SD = master/4. Every wearable recipe and facial template is positioned from these anchors, never from per-item renderer code. Polylines are [x, y] points, interpolated linearly in y. armNear/armFar: pixels left of armNear / right of armFar are the near (viewer-left) / far arm. neckline: crew-neck cut. ankle/sole: rows where each foot starts and where its sole ends.",
+  "bulky": {
+    "head": {
+      "skull": [
+        70,
+        120
+      ],
+      "crown": 12,
+      "brow": 36,
+      "eye": 44,
+      "mouth": 61,
+      "chin": 70,
+      "headType": "m",
+      "features": [
+        0,
+        0
+      ]
+    },
+    "neckline": [
+      [
+        76,
+        75
+      ],
+      [
+        84,
+        79
+      ],
+      [
+        94,
+        82
+      ],
+      [
+        104,
+        80
+      ],
+      [
+        112,
+        76
+      ],
+      [
+        118,
+        74
+      ]
+    ],
+    "armNear": [
+      [
+        56,
+        76
+      ],
+      [
+        62,
+        90
+      ],
+      [
+        70,
+        104
+      ],
+      [
+        68,
+        118
+      ],
+      [
+        64,
+        130
+      ],
+      [
+        60,
+        170
+      ],
+      [
+        58,
+        205
+      ]
+    ],
+    "armFar": [
+      [
+        128,
+        80
+      ],
+      [
+        132,
+        100
+      ],
+      [
+        129,
+        112
+      ],
+      [
+        126,
+        130
+      ],
+      [
+        127,
+        160
+      ],
+      [
+        130,
+        170
+      ],
+      [
+        134,
+        205
+      ]
+    ],
+    "shoulder": {
+      "near": 84,
+      "far": 88
+    },
+    "elbow": {
+      "near": 146,
+      "far": 140
+    },
+    "waist": 158,
+    "crotch": 203,
+    "legSplit": 99,
+    "knee": {
+      "near": 248,
+      "far": 244
+    },
+    "ankle": {
+      "near": 297,
+      "far": 291
+    },
+    "sole": {
+      "near": 323,
+      "far": 315
+    }
+  },
+  "snatched": {
+    "head": {
+      "skull": [
+        70,
+        120
+      ],
+      "crown": 12,
+      "brow": 36,
+      "eye": 44,
+      "mouth": 61,
+      "chin": 70,
+      "headType": "m",
+      "features": [
+        0,
+        0
+      ]
+    },
+    "neckline": [
+      [
+        76,
+        75
+      ],
+      [
+        84,
+        79
+      ],
+      [
+        94,
+        82
+      ],
+      [
+        104,
+        80
+      ],
+      [
+        112,
+        76
+      ],
+      [
+        118,
+        74
+      ]
+    ],
+    "armNear": [
+      [
+        64,
+        78
+      ],
+      [
+        70,
+        96
+      ],
+      [
+        76,
+        112
+      ],
+      [
+        74,
+        132
+      ],
+      [
+        72,
+        164
+      ],
+      [
+        68,
+        205
+      ]
+    ],
+    "armFar": [
+      [
+        119,
+        80
+      ],
+      [
+        121,
+        105
+      ],
+      [
+        119,
+        126
+      ],
+      [
+        123,
+        160
+      ],
+      [
+        128,
+        205
+      ]
+    ],
+    "shoulder": {
+      "near": 84,
+      "far": 88
+    },
+    "elbow": {
+      "near": 146,
+      "far": 140
+    },
+    "waist": 160,
+    "crotch": 203,
+    "legSplit": 99,
+    "knee": {
+      "near": 248,
+      "far": 244
+    },
+    "ankle": {
+      "near": 297,
+      "far": 291
+    },
+    "sole": {
+      "near": 323,
+      "far": 315
+    }
+  },
+  "heavy-m": {
+    "head": {
+      "skull": [
+        70,
+        120
+      ],
+      "crown": 12,
+      "brow": 36,
+      "eye": 44,
+      "mouth": 61,
+      "chin": 74,
+      "headType": "m",
+      "features": [
+        0,
+        2
+      ]
+    },
+    "neckline": [
+      [
+        76,
+        79
+      ],
+      [
+        84,
+        83
+      ],
+      [
+        94,
+        86
+      ],
+      [
+        104,
+        84
+      ],
+      [
+        112,
+        80
+      ],
+      [
+        118,
+        78
+      ]
+    ],
+    "armNear": [
+      [
+        60,
+        80
+      ],
+      [
+        64,
+        102
+      ],
+      [
+        66,
+        124
+      ],
+      [
+        62,
+        150
+      ],
+      [
+        58,
+        185
+      ],
+      [
+        59,
+        207
+      ]
+    ],
+    "armFar": [
+      [
+        124,
+        82
+      ],
+      [
+        129,
+        102
+      ],
+      [
+        132,
+        124
+      ],
+      [
+        143,
+        174
+      ],
+      [
+        144,
+        207
+      ]
+    ],
+    "shoulder": {
+      "near": 84,
+      "far": 88
+    },
+    "elbow": {
+      "near": 146,
+      "far": 140
+    },
+    "waist": 178,
+    "crotch": 223,
+    "legSplit": 99,
+    "knee": {
+      "near": 252,
+      "far": 250
+    },
+    "ankle": {
+      "near": 297,
+      "far": 293
+    },
+    "sole": {
+      "near": 323,
+      "far": 317
+    }
+  },
+  "slim-f": {
+    "head": {
+      "skull": [
+        70,
+        120
+      ],
+      "crown": 12,
+      "brow": 36,
+      "eye": 44,
+      "mouth": 61,
+      "chin": 70,
+      "headType": "f",
+      "features": [
+        0,
+        0
+      ]
+    },
+    "neckline": [
+      [
+        76,
+        75
+      ],
+      [
+        84,
+        79
+      ],
+      [
+        94,
+        82
+      ],
+      [
+        104,
+        80
+      ],
+      [
+        112,
+        76
+      ],
+      [
+        118,
+        74
+      ]
+    ],
+    "armNear": [
+      [
+        65,
+        78
+      ],
+      [
+        70,
+        99
+      ],
+      [
+        74,
+        118
+      ],
+      [
+        72,
+        140
+      ],
+      [
+        70,
+        170
+      ],
+      [
+        66,
+        205
+      ]
+    ],
+    "armFar": [
+      [
+        118,
+        80
+      ],
+      [
+        121,
+        104
+      ],
+      [
+        119,
+        124
+      ],
+      [
+        123,
+        160
+      ],
+      [
+        129,
+        205
+      ]
+    ],
+    "shoulder": {
+      "near": 84,
+      "far": 88
+    },
+    "elbow": {
+      "near": 146,
+      "far": 140
+    },
+    "waist": 158,
+    "crotch": 205,
+    "legSplit": 99,
+    "knee": {
+      "near": 248,
+      "far": 244
+    },
+    "ankle": {
+      "near": 297,
+      "far": 291
+    },
+    "sole": {
+      "near": 323,
+      "far": 315
+    }
+  },
+  "fit-f": {
+    "head": {
+      "skull": [
+        70,
+        120
+      ],
+      "crown": 12,
+      "brow": 36,
+      "eye": 44,
+      "mouth": 61,
+      "chin": 70,
+      "headType": "f",
+      "features": [
+        0,
+        0
+      ]
+    },
+    "neckline": [
+      [
+        76,
+        75
+      ],
+      [
+        84,
+        79
+      ],
+      [
+        94,
+        82
+      ],
+      [
+        104,
+        80
+      ],
+      [
+        112,
+        76
+      ],
+      [
+        118,
+        74
+      ]
+    ],
+    "armNear": [
+      [
+        59,
+        78
+      ],
+      [
+        65,
+        97
+      ],
+      [
+        70,
+        112
+      ],
+      [
+        68,
+        133
+      ],
+      [
+        64,
+        163
+      ],
+      [
+        60,
+        205
+      ]
+    ],
+    "armFar": [
+      [
+        123,
+        80
+      ],
+      [
+        128,
+        103
+      ],
+      [
+        126,
+        122
+      ],
+      [
+        128,
+        160
+      ],
+      [
+        135,
+        205
+      ]
+    ],
+    "shoulder": {
+      "near": 84,
+      "far": 88
+    },
+    "elbow": {
+      "near": 146,
+      "far": 140
+    },
+    "waist": 158,
+    "crotch": 205,
+    "legSplit": 99,
+    "knee": {
+      "near": 248,
+      "far": 244
+    },
+    "ankle": {
+      "near": 297,
+      "far": 291
+    },
+    "sole": {
+      "near": 323,
+      "far": 315
+    }
+  },
+  "heavy-f": {
+    "head": {
+      "skull": [
+        70,
+        120
+      ],
+      "crown": 12,
+      "brow": 36,
+      "eye": 44,
+      "mouth": 61,
+      "chin": 74,
+      "headType": "f",
+      "features": [
+        0,
+        2
+      ]
+    },
+    "neckline": [
+      [
+        76,
+        79
+      ],
+      [
+        84,
+        83
+      ],
+      [
+        94,
+        86
+      ],
+      [
+        104,
+        84
+      ],
+      [
+        112,
+        80
+      ],
+      [
+        118,
+        78
+      ]
+    ],
+    "armNear": [
+      [
+        61,
+        78
+      ],
+      [
+        65,
+        102
+      ],
+      [
+        68,
+        124
+      ],
+      [
+        64,
+        148
+      ],
+      [
+        60,
+        176
+      ],
+      [
+        58,
+        207
+      ]
+    ],
+    "armFar": [
+      [
+        123,
+        80
+      ],
+      [
+        128,
+        104
+      ],
+      [
+        129,
+        126
+      ],
+      [
+        138,
+        166
+      ],
+      [
+        142,
+        207
+      ]
+    ],
+    "shoulder": {
+      "near": 84,
+      "far": 88
+    },
+    "elbow": {
+      "near": 146,
+      "far": 140
+    },
+    "waist": 174,
+    "crotch": 217,
+    "legSplit": 99,
+    "knee": {
+      "near": 252,
+      "far": 250
+    },
+    "ankle": {
+      "near": 297,
+      "far": 293
+    },
+    "sole": {
+      "near": 323,
+      "far": 317
+    }
+  }
+}

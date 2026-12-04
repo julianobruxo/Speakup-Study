@@ -88,7 +88,7 @@
   justify-content: center;
   font-size: var(--text-sm);
   font-weight: 700;
-  color: var(--text-on-blue);
+  color: var(--border-ink);
   flex-shrink: 0;
   overflow: hidden;
   user-select: none;
@@ -198,11 +198,12 @@
 }
 
 .dash-goal-ring__value {
-  font-family: var(--font-pixel);
+  font-family: var(--font-sans);
   font-size: 1.05rem;
   font-weight: 700;
   line-height: 1.15;
   color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
 }
 
 .dash-goal-ring__label {
@@ -257,12 +258,13 @@
   background: var(--surface-card);
   border: 2px solid var(--border-pixel);
   color: var(--text-secondary);
-  font-family: var(--font-pixel);
-  font-size: 0.7rem;
-  font-weight: 700;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .dash-step__dot--current {
@@ -392,10 +394,11 @@
 }
 
 .dash-path-card__pct {
-  font-family: var(--font-pixel);
-  font-size: 0.6875rem;
-  font-weight: 400;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: 600;
   color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Weekly League Card */
@@ -547,11 +550,12 @@
 }
 
 .dash-metric-card__value {
-  font-family: var(--font-pixel);
+  font-family: var(--font-sans);
   font-size: 1.05rem;
   font-weight: 700;
   line-height: 1.15;
   color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
 }
 
 .dash-metric-card__label {
@@ -701,12 +705,13 @@
   flex-shrink: 0;
   padding: 5px 10px;
   border-radius: var(--radius-xs);
-  font-family: var(--font-pixel);
-  font-size: 0.625rem;
-  font-weight: 400;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: 600;
   background: var(--surface-card);
   color: var(--text-secondary);
   border: 2px solid var(--border-pixel);
+  font-variant-numeric: tabular-nums;
 }
 
 .dash-achievement__status--done {
@@ -799,10 +804,11 @@
 }
 
 .dash-profile-stat strong {
-  font-family: var(--font-pixel);
+  font-family: var(--font-sans);
   font-size: 0.95rem;
   font-weight: 700;
   color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
 }
 
 .dash-profile-stat span {
@@ -1035,6 +1041,30 @@ button.dash-setting-row--danger:hover {
 }
 
 @media (max-width: 640px) {
+  /* Keep full metric labels readable; a horizontal icon/copy pair is too narrow in two columns. */
+  .dash-metric-card {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+    padding: var(--space-3);
+  }
+
+  .dash-metric-card__copy {
+    width: 100%;
+  }
+
+  .dash-achievement {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    align-items: start;
+    row-gap: var(--space-2);
+  }
+
+  .dash-achievement__status {
+    grid-column: 2;
+    justify-self: start;
+  }
+
   .dash-hero {
     flex-direction: column;
     align-items: flex-start;
@@ -1164,12 +1194,13 @@ button.dash-setting-row:not(.dash-setting-row--danger):hover {
 }
 
 .home-coin-pill__value {
-  font-family: "Silkscreen", var(--font-pixel);
+  font-family: var(--font-sans);
   font-size: 1.18rem;
   font-weight: 700;
   line-height: 1;
-  letter-spacing: 0.02em;
+  letter-spacing: 0;
   color: #16143A;
+  font-variant-numeric: tabular-nums;
 }
 
 .home-header-divider {
@@ -1653,7 +1684,7 @@ button.dash-setting-row:not(.dash-setting-row--danger):hover {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-family: "Silkscreen", var(--font-pixel);
+  font-family: var(--font-sans);
   font-size: 0.96rem;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -1745,12 +1776,13 @@ button.dash-setting-row:not(.dash-setting-row--danger):hover {
 }
 
 .home-progress-card__days {
-  font-family: var(--font-pixel);
+  font-family: var(--font-sans);
   font-size: 1rem;
   font-weight: 600;
   letter-spacing: 0.02em;
   color: #16143A;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .home-league-card {
@@ -1878,13 +1910,14 @@ button.dash-setting-row:not(.dash-setting-row--danger):hover {
 }
 
 .home-stats-card__copy strong {
-  font-family: var(--font-pixel);
+  font-family: var(--font-sans);
   font-size: clamp(1.25rem, 1.5vw, 1.56rem);
   font-weight: 500;
   line-height: 1.02;
   letter-spacing: 0.025em;
   color: #16143A;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .home-stats-card__copy span {

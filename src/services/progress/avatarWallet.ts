@@ -1,14 +1,17 @@
 import {
   DEFAULT_AVATAR_LOADOUT,
+  formatHairValue,
   getAvatarItem,
   getBundlePricing,
   isBundleCatalogItem,
   isFreeStarterCatalogItem,
   isValidAvatarBodyType,
   isValidAvatarCatalogId,
+  isRemovedAvatarItemId,
   isValidAvatarEyeStyle,
   isValidAvatarSkinTone,
   normalizeAvatarBodyType,
+  parseHairValue,
   type AvatarBaseField,
   type AvatarBodyType,
   type AvatarEyeStyle,
@@ -173,7 +176,7 @@ export function sanitizeOwnedItemIds(raw: unknown): string[] {
   for (const entry of raw) {
     if (typeof entry !== "string") continue;
     const id = entry.trim();
-    if (!id || seen.has(id) || !isValidAvatarCatalogId(id)) continue;
+    if (!id || seen.has(id) || (!isValidAvatarCatalogId(id) && !isRemovedAvatarItemId(id))) continue;
     const item = getAvatarItem(id);
     if (item && isBundleCatalogItem(item)) continue;
     seen.add(id);
@@ -218,12 +221,20 @@ export function sanitizeAvatarLoadout(
       continue;
     }
     if (typeof candidate !== "string") continue;
-    const id = candidate.trim();
-    if (!id) continue;
+    const raw = candidate.trim();
+    if (!raw) continue;
+    // Hair values carry a colour ("<styleId>:<colour>"); every other slot stores the bare item ID.
+    const { styleId: id, color } =
+      slot === "hair" ? parseHairValue(raw) : { styleId: raw, color: null };
     const item = getAvatarItem(id);
     if (!item || item.comingSoon || item.slot !== slot) continue;
-    if (!isFreeStarterCatalogItem(item) && !ownedSet.has(id)) continue;
-    next[slot] = item.id;
+    // Retired items (pre-reboot hairs, Ninja set) stay owned but are no longer worn.
+    if (item.retired) {
+      next[slot] = DEFAULT_AVATAR_LOADOUT[slot];
+      continue;
+    }
+    if (!isFreeStarterCatalogItem(item) && !ownedSet.has(item.id)) continue;
+    next[slot] = item.defaultHairColor ? formatHairValue(item.id, color) : item.id;
   }
 
   return next;
@@ -508,7 +519,7 @@ export async function purchaseAvatarItem(
       await transactionDone(transaction);
       return { ok: false, reason: "not_found" as const, wallet: current };
     }
-    if (item.comingSoon) {
+    if (item.comingSoon || item.retired) {
       await transactionDone(transaction);
       return { ok: false, reason: "coming_soon" as const, wallet: current };
     }
@@ -574,7 +585,7 @@ export async function purchaseAvatarBundle(
       await transactionDone(transaction);
       return { ok: false, reason: "not_found" as const, wallet: current };
     }
-    if (bundle.comingSoon) {
+    if (bundle.comingSoon || bundle.retired) {
       await transactionDone(transaction);
       return { ok: false, reason: "coming_soon" as const, wallet: current };
     }
@@ -665,7 +676,7 @@ export async function equipAvatarBundle(
 
     const bundle = getAvatarItem(bundleId);
     const pricing = getBundlePricing(bundle, current.ownedItemIds);
-    if (!bundle || !pricing || bundle.comingSoon) {
+    if (!bundle || !pricing || bundle.comingSoon || bundle.retired) {
       await transactionDone(transaction);
       return current;
     }
@@ -826,19 +837,32 @@ export async function equipAvatarItem(
       | undefined;
     const current = normalizeWalletRecord(existing);
 
+    // Stored value: hair styles carry a colour suffix; a style picked without one keeps the colour worn now.
+    let value: string | null = null;
     if (itemId !== null) {
-      const item = getAvatarItem(itemId);
-      if (!item || item.comingSoon || item.slot !== slot || isBundleCatalogItem(item)) {
+      const { styleId, color } =
+        slot === "hair" ? parseHairValue(itemId) : { styleId: itemId, color: null };
+      const item = getAvatarItem(styleId);
+      if (
+        !item ||
+        item.comingSoon ||
+        item.retired ||
+        item.slot !== slot ||
+        isBundleCatalogItem(item)
+      ) {
         await transactionDone(transaction);
         return current;
       }
       if (
         !isFreeStarterCatalogItem(item) &&
-        !current.ownedItemIds.includes(itemId)
+        !current.ownedItemIds.includes(item.id)
       ) {
         await transactionDone(transaction);
         return current;
       }
+      value = item.defaultHairColor
+        ? formatHairValue(item.id, color ?? parseHairValue(current.equipped.hair).color)
+        : item.id;
     }
 
     const firstAvatarEventId = "starter:mission-first-avatar";
@@ -848,7 +872,7 @@ export async function equipAvatarItem(
     const shouldAwardFirstAvatar =
       itemId !== null && !current.processedCoinEvents[firstAvatarEventId];
 
-    if (current.equipped[slot] === itemId && !shouldAwardFirstAvatar) {
+    if (current.equipped[slot] === value && !shouldAwardFirstAvatar) {
       await transactionDone(transaction);
       return current;
     }
@@ -860,7 +884,7 @@ export async function equipAvatarItem(
     const nextCoins = nextEarned - nextSpent;
     const nextEquipped: AvatarLoadout = {
       ...current.equipped,
-      [slot]: itemId,
+      [slot]: value,
     };
     const nextEvents = shouldAwardFirstAvatar
       ? capProcessedCoinEvents([

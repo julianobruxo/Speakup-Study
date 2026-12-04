@@ -1,17 +1,25 @@
-import { useId, type ReactNode } from "react";
+import { useId } from "react";
 import {
   DEFAULT_AVATAR_LOADOUT,
   getAvatarItem,
   getBaseBodySpriteUrl,
-  getBaseHeadSpriteUrl,
-  getEyesSpriteUrl,
+  getExpressionSpriteUrl,
   getOutfitSpriteUrl,
+  HAIR_HEADROOM,
+  isValidAvatarEyeStyle,
   isValidAvatarSkinTone,
   normalizeAvatarBodyType,
-  toHdSpriteUrl,
+  getHairColor,
+  hasRefinedWearable,
+  isWearableItem,
+  parseHairValue,
+  resolveAvatarLayers,
   type AvatarBodyType,
   type AvatarCatalogItem,
+  type AvatarHairColor,
+  type AvatarLayerInput,
   type AvatarLoadout,
+  type ResolvedAvatarLayers,
 } from "../content/avatars/catalog";
 
 const INK = "#142442";
@@ -21,6 +29,8 @@ export interface PixelAvatarProps {
   size?: number;
   showStage?: boolean;
   headshot?: boolean;
+  /** Full-body stage: extend the box upwards by the hair headroom (tall hair is never clipped). */
+  hairHeadroom?: boolean;
   className?: string;
 }
 
@@ -33,6 +43,8 @@ export interface AvatarItemPreviewProps {
   useThumb?: boolean;
   /** Small boxes (~54px): tighter 27-unit crops so the sprite renders at 2x instead of falling back to 1x. */
   compact?: boolean;
+  /** Hair colour to preview (defaults to the style's reference colour). */
+  hairColor?: AvatarHairColor | null;
 }
 
 /* ==========================================================================
@@ -60,49 +72,6 @@ function StagePedestal48() {
       {/* Front 3D rim */}
       <rect x={12} y={42} width={24} height={1} fill="#9DB6D9" />
       <rect x={14} y={43} width={20} height={1} fill="#7E9AC2" />
-    </g>
-  );
-}
-
-/* ==========================================================================
-   Coming-Soon Teaser Icons for Special Sets (Wizard & Astronaut)
-   ========================================================================== */
-function SpecialSetTeaserSvg({ itemId }: { itemId: string }): ReactNode {
-  if (itemId === "special-wizard") {
-    return (
-      <g>
-        <rect x={20} y={7} width={8} height={4} fill={INK} />
-        <rect x={17} y={11} width={14} height={6} fill={INK} />
-        <rect x={14} y={17} width={20} height={6} fill={INK} />
-        <rect x={9} y={23} width={30} height={5} fill={INK} />
-        <rect x={21} y={9} width={6} height={4} fill="#1D63ED" />
-        <rect x={19} y={13} width={10} height={6} fill="#1D63ED" />
-        <rect x={16} y={19} width={16} height={4} fill="#2F74FF" />
-        <rect x={11} y={24} width={26} height={3} fill="#1D63ED" />
-        <rect x={16} y={21} width={16} height={2} fill="#FFD43B" />
-        <rect x={23} y={14} width={2} height={2} fill="#FFD43B" />
-        <rect x={19} y={18} width={2} height={2} fill="#FFF5B8" />
-        {/* Cloak */}
-        <rect x={13} y={29} width={22} height={13} fill={INK} />
-        <rect x={15} y={30} width={18} height={11} fill="#123F9E" />
-        <rect x={18} y={31} width={12} height={9} fill="#1D63ED" />
-        <rect x={22} y={31} width={4} height={2} fill="#FFD43B" />
-      </g>
-    );
-  }
-  return (
-    <g>
-      {/* Astronaut helmet + suit teaser */}
-      <rect x={13} y={8} width={22} height={19} fill={INK} />
-      <rect x={15} y={10} width={18} height={15} fill="#FFFFFF" />
-      <rect x={17} y={13} width={14} height={9} fill={INK} />
-      <rect x={18} y={14} width={12} height={7} fill="#14B8E6" />
-      <rect x={19} y={15} width={4} height={2} fill="#E6F3FF" />
-      <rect x={14} y={28} width={20} height={14} fill={INK} />
-      <rect x={16} y={29} width={16} height={12} fill="#FFFFFF" />
-      <rect x={20} y={32} width={8} height={5} fill="#1D63ED" />
-      <rect x={21} y={33} width={2} height={2} fill="#FFD43B" />
-      <rect x={25} y={33} width={2} height={2} fill="#16B97A" />
     </g>
   );
 }
@@ -143,11 +112,6 @@ const COMPACT_PREVIEW_CROPS: Record<"hair" | "outfit" | "shoes" | "accessory", C
   accessory: [13, 1, 27, 27], // hat incl. brim tip, glasses, band
 };
 
-/** Hair sprite pre-cut and re-contoured for wear under a crown-covering hat (hair/<id>--under-hat.png). */
-function underHatHref(href: string) {
-  return href.replace(/\.png$/, "--under-hat.png");
-}
-
 type HairHideRects = NonNullable<AvatarCatalogItem["hairHideRects"]>;
 
 /** Element id that is valid inside url(#...) — useId() may contain characters such as ":" or "«»". */
@@ -185,11 +149,13 @@ function HairHideClip({
 function SpriteLayer({
   href,
   layerName,
+  y = 0,
   width = AVATAR_CANVAS_W,
   height = AVATAR_CANVAS_H,
 }: {
   href: string;
   layerName: string;
+  y?: number;
   width?: number;
   height?: number;
 }) {
@@ -198,7 +164,7 @@ function SpriteLayer({
       data-layer={layerName}
       href={href}
       x={0}
-      y={0}
+      y={y}
       width={width}
       height={height}
       preserveAspectRatio="xMidYMid meet"
@@ -207,18 +173,100 @@ function SpriteLayer({
   );
 }
 
+/**
+ * The resolved layers in draw order. Body-canvas layers fill `canvas`; hair-canvas layers (and the headwear hair mask)
+ * fill the taller hair box. Masked layers (hair, hairline shadow) are hidden where the headwear mask is opaque.
+ */
+function LayerStack({
+  resolved,
+  scale,
+  prefix = "",
+}: {
+  resolved: ResolvedAvatarLayers;
+  scale: number;
+  prefix?: string;
+}) {
+  const maskId = useSvgId("hair-mask");
+  const body = { y: 0, width: AVATAR_CANVAS_W * scale, height: AVATAR_CANVAS_H * scale };
+  const hair = {
+    y: -HAIR_HEADROOM * scale,
+    width: AVATAR_CANVAS_W * scale,
+    height: (AVATAR_CANVAS_H + HAIR_HEADROOM) * scale,
+  };
+  const mask = resolved.hairMask;
+  return (
+    <>
+      {mask && (
+        <defs>
+          <mask id={maskId} maskUnits="userSpaceOnUse" x={0} {...hair}>
+            <rect fill="white" x={0} {...hair} />
+            <image
+              data-layer={`${prefix}hair-mask`}
+              href={mask}
+              preserveAspectRatio="none"
+              style={{ imageRendering: "pixelated" }}
+              x={0}
+              {...hair}
+            />
+          </mask>
+        </defs>
+      )}
+      {resolved.layers.map((layer) => {
+        const image = (
+          <SpriteLayer
+            href={layer.href}
+            key={layer.name}
+            layerName={prefix + layer.name}
+            {...(layer.box === "hair" ? hair : body)}
+          />
+        );
+        return mask && layer.masked ? (
+          <g key={layer.name} mask={`url(#${maskId})`}>
+            {image}
+          </g>
+        ) : (
+          image
+        );
+      })}
+    </>
+  );
+}
+
+/** Catalog items a loadout wears (hair colour separately), for resolveAvatarLayers. */
+function loadoutLayerInput(
+  loadout: Partial<AvatarLoadout> | null | undefined,
+  bodyType: AvatarBodyType,
+  skinTone: AvatarLayerInput["skinTone"],
+  eyes: AvatarLayerInput["eyes"],
+): AvatarLayerInput {
+  return {
+    bodyType,
+    skinTone,
+    eyes,
+    hair: getAvatarItem(parseHairValue(loadout?.hair).styleId),
+    hairColor: getHairColor(loadout?.hair),
+    outfit: getAvatarItem(loadout?.outfit),
+    shoes: getAvatarItem(loadout?.shoes),
+    accessory: getAvatarItem(loadout?.accessory),
+    specialSet: getAvatarItem(loadout?.specialSet),
+  };
+}
+
 export default function PixelAvatar({
   loadout,
   size = 64,
   showStage = false,
   headshot = false,
+  hairHeadroom = false,
   className,
 }: PixelAvatarProps) {
   const bodyType = normalizeAvatarBodyType(loadout?.bodyType);
   const skinTone = isValidAvatarSkinTone(loadout?.skinTone)
     ? loadout.skinTone
     : DEFAULT_AVATAR_LOADOUT.skinTone;
-
+  const eyes = isValidAvatarEyeStyle(loadout?.eyes)
+    ? loadout.eyes
+    : DEFAULT_AVATAR_LOADOUT.eyes;
   // Full-body renders at size >= 176 (e.g. /loja 352px desktop @ 2x, 176px mobile @ 1x)
   // run on a 96x176 canvas loading each build's dedicated native HD base-body asset.
   // Slots < 176px and headshots stay strictly on 48x88 SD companions.
@@ -226,9 +274,8 @@ export default function PixelAvatar({
   const canvasScale = useHd ? AVATAR_HD_SCALE : 1;
   const canvasW = AVATAR_CANVAS_W * canvasScale;
   const canvasH = AVATAR_CANVAS_H * canvasScale;
-  const baseBodyHref = useHd
-    ? toHdSpriteUrl(getBaseBodySpriteUrl(bodyType, skinTone))
-    : getBaseBodySpriteUrl(bodyType, skinTone);
+  const tier = !useHd ? "sd" : size >= AVATAR_HD_CANVAS_H * 2 ? "master" : "hd";
+  const resolved = resolveAvatarLayers(loadoutLayerInput(loadout, bodyType, skinTone, eyes), tier);
 
   // Headshot: head + shoulders like the SoT profile pill — 1x for boxes up to 87px (44 units at 44px),
   // centred on the heroic 5-head bust; full body: whole canvas (96x176 for size >= 176, 48x88 for smaller boxes).
@@ -236,17 +283,27 @@ export default function PixelAvatar({
   if (headshot) {
     const scale = Math.max(1, Math.floor(size / 44));
     const units = size / scale;
-    const top = Math.min(FACE_CY + 5 - units / 2, 0);
+    // Top row -1 at least: hair crowns reach one row above the body grid.
+    const top = Math.min(FACE_CY + 5 - units / 2, -1);
     viewBox = `${FACE_CX - units / 2} ${top} ${units} ${units}`;
   } else {
     viewBox = fitViewBox([0, 0, canvasW, canvasH], size);
+  }
+  // Stage: same integer scale and width, box grown upwards by the hair headroom.
+  let boxHeight = size;
+  if (hairHeadroom && !headshot) {
+    const scale = Math.max(1, Math.floor(size / canvasH));
+    const units = size / scale;
+    const extra = HAIR_HEADROOM * canvasScale;
+    viewBox = `${(canvasW - units) / 2} ${-extra} ${units} ${units + extra}`;
+    boxHeight = size + extra * scale;
   }
 
   return (
     <svg
       aria-hidden="true"
       className={className}
-      height={size}
+      height={boxHeight}
       shapeRendering="crispEdges"
       style={{
         display: "block",
@@ -264,16 +321,94 @@ export default function PixelAvatar({
         </g>
       )}
 
-      {/* Dedicated independent base-body sprite for Magro / Forte / Gordo (M & F).
-          Incompatible legacy chibi head/eyes/hair/outfit/shoe overlays are suppressed
-          until subsequent reboot slices author assets for the 5-head heroic grid. */}
-      <SpriteLayer
-        height={canvasH}
-        href={baseBodyHref}
-        layerName="base-body"
-        width={canvasW}
-      />
+      {/* Layer order, masks and art family come from resolveAvatarLayers (generated manifests). */}
+      <LayerStack resolved={resolved} scale={canvasScale} />
     </svg>
+  );
+}
+
+/**
+ * Catalog "worn" preview: the build's default base (skin + expression) wearing `wear`, cropped to an SD window and
+ * drawn through the same resolver and layer stack as the stage, so previews share the stage's geometry and art.
+ * When the crop would render at 2x or more, the HD tier is shown at the next integer scale down instead.
+ */
+function AvatarWornPreview({
+  wear,
+  sdCrop,
+  bodyType,
+  size,
+  className,
+}: {
+  wear: Partial<AvatarLayerInput>;
+  sdCrop: Crop;
+  bodyType: AvatarBodyType;
+  size: number;
+  className?: string;
+}) {
+  // Densest tier whose crop still fits the box at 1x or more: master (4 px per SD unit), HD (2) or SD (1).
+  const fit = Math.floor(size / Math.max(sdCrop[2], sdCrop[3]));
+  const tier = fit >= 4 ? "master" : fit >= 2 ? "hd" : "sd";
+  const k = tier === "master" ? 2 * AVATAR_HD_SCALE : tier === "hd" ? AVATAR_HD_SCALE : 1;
+  const crop = sdCrop.map((v) => v * k) as Crop;
+  const scale = Math.max(1, Math.floor(size / Math.max(crop[2], crop[3])));
+  const resolved = resolveAvatarLayers(
+    { bodyType, skinTone: DEFAULT_AVATAR_LOADOUT.skinTone, eyes: DEFAULT_AVATAR_LOADOUT.eyes, ...wear },
+    tier,
+  );
+  return (
+    <svg
+      aria-hidden="true"
+      className={className}
+      height={crop[3] * scale}
+      shapeRendering="crispEdges"
+      style={{ display: "block", flexShrink: 0, imageRendering: "pixelated" }}
+      viewBox={crop.join(" ")}
+      width={crop[2] * scale}
+    >
+      <LayerStack prefix="preview-" resolved={resolved} scale={k} />
+    </svg>
+  );
+}
+
+/* Worn-preview windows (SD units). Head windows start 7 rows above the body grid so the tallest crests/afros
+   (HD row -14) are not cut. */
+const HEAD_PREVIEW_CROP: Crop = [8, -7, 32, 32];
+const HEAD_PREVIEW_CROP_COMPACT: Crop = [10, -7, 27, 27];
+/* Headwear cards: cap, brim tip and face in 21 units, so an 84 px card shows the master art 1:1. */
+const HEADWEAR_PREVIEW_CROP: Crop = [16, 0, 21, 21];
+const WORN_PREVIEW_CROPS: Record<"outfit" | "shoes", Crop> = {
+  outfit: [4, 17, 40, 42],
+  shoes: [9, 68, 31, 16],
+};
+const WORN_PREVIEW_CROPS_COMPACT: Record<"outfit" | "shoes", Crop> = {
+  outfit: [10, 18, 27, 27],
+  shoes: [11, 66, 27, 17],
+};
+
+/** A build's bare head (default skin + expression) wearing a hair style, or none (bald). */
+export function AvatarHeadPreview({
+  item,
+  bodyType = "snatched",
+  size = 56,
+  className,
+  compact = false,
+  hairColor = null,
+}: {
+  item: AvatarCatalogItem | null;
+  bodyType?: AvatarBodyType;
+  size?: number;
+  className?: string;
+  compact?: boolean;
+  hairColor?: AvatarHairColor | null;
+}) {
+  return (
+    <AvatarWornPreview
+      bodyType={bodyType}
+      className={className}
+      sdCrop={compact ? HEAD_PREVIEW_CROP_COMPACT : HEAD_PREVIEW_CROP}
+      size={size}
+      wear={{ hair: item, hairColor }}
+    />
   );
 }
 
@@ -284,10 +419,41 @@ export function AvatarItemPreview({
   className,
   useThumb = false,
   compact = false,
+  hairColor = null,
 }: AvatarItemPreviewProps) {
   const hairClipId = useSvgId("preview-hair-hide");
   const item = getAvatarItem(itemId);
   if (!item) return null;
+
+  if (item.hairHeadroom) {
+    return (
+      <AvatarHeadPreview
+        bodyType={bodyType}
+        className={className}
+        compact={compact}
+        hairColor={hairColor}
+        item={item}
+        size={size}
+      />
+    );
+  }
+
+  // Wearables with refined art for this build are previewed worn, through the stage's resolver.
+  if (isWearableItem(item) && hasRefinedWearable(item, bodyType) && !(useThumb && item.thumbUrl)) {
+    const crop =
+      item.slot === "accessory"
+        ? compact ? HEAD_PREVIEW_CROP_COMPACT : HEADWEAR_PREVIEW_CROP
+        : (compact ? WORN_PREVIEW_CROPS_COMPACT : WORN_PREVIEW_CROPS)[item.slot as "outfit" | "shoes"];
+    return (
+      <AvatarWornPreview
+        bodyType={bodyType}
+        className={className}
+        sdCrop={crop}
+        size={size}
+        wear={{ [item.slot]: item }}
+      />
+    );
+  }
 
   // Dedicated card art is authored at its display size: render 1:1 (natural size).
   if (useThumb && item.thumbUrl) {
@@ -322,24 +488,6 @@ export function AvatarItemPreview({
         showStage={false}
         size={compact ? 54 : Math.max(88, size)}
       />
-    );
-  }
-
-  if (item.assetType === "svg") {
-    // 48-unit pixel teaser: snap to a whole multiple of 48.
-    const svgSize = 48 * Math.max(1, Math.floor(size / 48));
-    return (
-      <svg
-        aria-hidden="true"
-        className={className}
-        height={svgSize}
-        shapeRendering="crispEdges"
-        style={{ display: "block", flexShrink: 0, imageRendering: "pixelated" }}
-        viewBox="0 0 48 48"
-        width={svgSize}
-      >
-        <SpecialSetTeaserSvg itemId={item.id} />
-      </svg>
     );
   }
 
@@ -388,16 +536,20 @@ export function AvatarItemPreview({
       {item.backImageUrl && (
         <SpriteLayer href={item.backImageUrl} layerName="preview-back" />
       )}
-      {/* Hair and accessories read better on a head: match active body sex + default skin/eyes underneath. */}
+      {/* Hair and accessories read better on a head: the active build's bare base + default skin/expression. */}
       {(item.slot === "hair" || item.slot === "accessory") && (
         <>
           <SpriteLayer
-            href={getBaseHeadSpriteUrl(DEFAULT_AVATAR_LOADOUT.skinTone, bodyType)}
+            href={getBaseBodySpriteUrl(bodyType, DEFAULT_AVATAR_LOADOUT.skinTone)}
             layerName="preview-head"
           />
           <SpriteLayer
-            href={getEyesSpriteUrl(DEFAULT_AVATAR_LOADOUT.eyes, bodyType)}
-            layerName="preview-eyes"
+            href={getExpressionSpriteUrl(
+              DEFAULT_AVATAR_LOADOUT.eyes,
+              bodyType,
+              DEFAULT_AVATAR_LOADOUT.skinTone,
+            )}
+            layerName="preview-expression"
           />
         </>
       )}
@@ -408,7 +560,7 @@ export function AvatarItemPreview({
       {isAccessory && (
         <g clipPath={hairHideRects?.length ? `url(#${hairClipId})` : undefined}>
           <SpriteLayer
-            href={hairHideRects?.length ? underHatHref(DEFAULT_HAIR_HREF) : DEFAULT_HAIR_HREF}
+            href={DEFAULT_HAIR_HREF}
             layerName="preview-hair"
           />
         </g>

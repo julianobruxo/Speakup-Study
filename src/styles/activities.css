@@ -138,7 +138,7 @@
   background: #fffdf9;
   box-shadow: 2px 2px 0 #16143a;
   color: #16143a;
-  font-size: 0.78rem;
+  font-size: var(--text-base);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -164,8 +164,8 @@
 }
 
 .fc-counter-pill {
-  font-family: var(--font-pixel);
-  font-size: 0.78rem;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: #16143a;
@@ -346,11 +346,12 @@
   position: absolute;
   top: 14px;
   left: 16px;
-  font-family: var(--font-pixel);
-  font-size: 0.72rem;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
   font-weight: 700;
   color: #5b688a;
   letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
 }
 
 .fc-front-cue {
@@ -597,8 +598,8 @@
   box-shadow: 2px 2px 0 var(--border-pixel);
   background: var(--semantic-success-bg);
   color: var(--semantic-success-ink);
-  font-family: var(--font-pixel);
-  font-size: 0.6875rem;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
@@ -688,9 +689,10 @@ html[data-animations="off"] .fc-audio-btn.is-playing::after {
   border: 2px solid var(--border-pixel);
   background: var(--semantic-info-bg);
   color: var(--brand-blue-deep);
-  font-family: var(--font-pixel);
-  font-size: 0.65rem;
-  font-weight: 400;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .activity-completion h2,
@@ -981,8 +983,8 @@ html[data-animations="off"] .fc-audio-btn.is-playing::after {
   border: 2px solid var(--border-pixel);
   background: var(--semantic-info-bg);
   color: var(--brand-blue-deep);
-  font-family: var(--font-pixel);
-  font-size: 0.6875rem;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   transition: background-color var(--ease-fast), color var(--ease-fast);
@@ -1142,9 +1144,10 @@ html[data-animations="off"] .fc-audio-btn.is-playing::after {
   box-shadow: 2px 2px 0 var(--border-pixel);
   background: var(--semantic-warning-bg);
   color: var(--semantic-warning);
-  font-family: var(--font-pixel);
-  font-size: 0.6875rem;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ==========================================================================
@@ -1710,11 +1713,12 @@ html[data-animations="off"] .fc-audio-btn.is-playing::after {
 
 .course-goal-pill small {
   display: block;
-  font-family: var(--font-pixel);
-  font-size: 0.65rem;
-  font-weight: 400;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
 }
 
 .study-section-grid {
@@ -1747,12 +1751,13 @@ html[data-animations="off"] .fc-audio-btn.is-playing::after {
   border: 2px solid var(--border-pixel);
   background: var(--semantic-info-bg);
   color: var(--brand-blue-deep);
-  font-family: var(--font-pixel);
-  font-size: 0.72rem;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
   font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .study-section-card h3 {
@@ -1834,10 +1839,11 @@ html[data-animations="off"] .fc-audio-btn.is-playing::after {
 }
 
 .level-pill-btn b {
-  font-family: var(--font-pixel);
+  font-family: var(--font-sans);
   font-size: 0.9rem;
   font-weight: 700;
   color: var(--brand-blue);
+  font-variant-numeric: tabular-nums;
 }
 
 .level-pill-btn span {
@@ -1980,7 +1986,7 @@ html[data-animations="off"] .fc-audio-btn.is-playing::after {
   color: var(--text-primary);
 }
 
-.segmented-option span {
+.segmented-option span:not(.xp-yield-pill) {
   font-size: var(--text-xs);
   color: var(--text-secondary);
 }
@@ -2299,7 +2305,7 @@ html[data-animations="off"] .fc-audio-btn.is-playing::after {
 }
 
 .score-ring-visual__inner strong {
-  font-family: var(--font-pixel);
+  font-family: var(--font-sans);
   font-size: 1.25rem;
   font-weight: 700;
   color: var(--text-primary);
@@ -2329,7 +2335,7 @@ html[data-animations="off"] .fc-audio-btn.is-playing::after {
 }
 
 .score-stat-cell strong {
-  font-family: var(--font-pixel);
+  font-family: var(--font-sans);
   font-size: 0.9rem;
   font-weight: 700;
   color: var(--text-primary);
@@ -2461,13 +2467,14 @@ html[data-animations="off"] .fc-audio-btn.is-playing::after {
   background: var(--surface-subtle);
   color: var(--text-primary);
   font-style: normal;
-  font-family: var(--font-pixel);
-  font-size: 0.65rem;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
   font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 .route-step.done i {
@@ -2788,13 +2795,14 @@ html[data-animations="off"] .fc-audio-btn.is-playing::after {
   gap: 6px;
   padding: 5px 11px;
   border-radius: var(--radius-xs);
-  font-family: var(--font-pixel);
-  font-size: 0.65rem;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
   font-weight: 400;
   border: 2px solid var(--border-pixel);
   box-shadow: 2px 2px 0 var(--border-pixel);
   background: var(--surface-card);
   color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
 }
 
 .srs-sync-pill--cloud {
@@ -2843,9 +2851,10 @@ html[data-animations="off"] .fc-audio-btn.is-playing::after {
   border: 2px solid var(--semantic-error);
   background: var(--semantic-error-bg);
   color: var(--semantic-error);
-  font-family: var(--font-pixel);
-  font-size: 0.625rem;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
   font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 
 .srs-vocab-prompt {

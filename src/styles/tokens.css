@@ -614,8 +614,8 @@ html[data-animations="off"] *::after {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--font-pixel);
-  font-size: 0.7rem;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--text-primary);
@@ -628,9 +628,10 @@ html[data-animations="off"] *::after {
   background: transparent;
   border-color: transparent;
   font-family: var(--font-sans);
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
   font-weight: 600;
   color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 .pill-tag {
@@ -643,10 +644,11 @@ html[data-animations="off"] *::after {
   box-shadow: 2px 2px 0 var(--border-pixel);
   background: var(--surface-subtle);
   color: var(--text-primary);
-  font-family: var(--font-pixel);
-  font-size: 0.6875rem;
-  font-weight: 400;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: 600;
   line-height: 1.25;
+  font-variant-numeric: tabular-nums;
 }
 
 .pill-tag--blue {
