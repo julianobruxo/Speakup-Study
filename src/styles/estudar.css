@@ -255,13 +255,13 @@
 
 /* Grammar number pill inside badge */
 .category-badge__order {
-  font-family: var(--font-pixel);
+  font-family: var(--font-sans);
   font-size: 1rem;
   font-weight: 700;
   letter-spacing: 0;
-  color: #FFFFFF;
+  color: var(--border-ink);
   font-variant-numeric: tabular-nums;
-  text-shadow: 1px 1px 0 var(--border-pixel);
+  text-shadow: none;
 }
 
 /* ---- Right-Rail Leaderboard Card ---- */
@@ -305,9 +305,9 @@
   border: 2px solid var(--border-pixel);
   background: var(--surface-subtle);
   color: var(--text-primary);
-  font-family: var(--font-pixel);
-  font-size: 0.65rem;
-  font-weight: 400;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -357,7 +357,7 @@
   font-size: var(--text-sm);
   font-weight: 700;
   letter-spacing: -0.01em;
-  color: var(--text-on-blue);
+  color: var(--border-ink);
   background: var(--badge-sky);
   flex-shrink: 0;
   overflow: hidden;
@@ -844,6 +844,16 @@
 }
 
 @media (max-width: 640px) {
+  /* Larger informational badges get their own row instead of squeezing the catalog copy. */
+  .catalog-card {
+    flex-wrap: wrap;
+  }
+
+  .catalog-card__trailing {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+
   .category-grid,
   .catalog-grid {
     grid-template-columns: minmax(0, 1fr);

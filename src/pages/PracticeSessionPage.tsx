@@ -219,6 +219,13 @@ export default function PracticeSessionPage() {
           sessionIdRef.current,
           Math.round((correctCount / questions.length) * 100),
           bestStreak,
+          new Date(),
+          {
+            kind: "grammar_practice",
+            topicId: "present_tobe",
+            mode: difficulty,
+            activityKey: `practice:present_tobe:${difficulty}`,
+          },
         );
         setSavedQuestionCount(progressSummary.uniqueQuestions);
       } catch {
@@ -260,6 +267,8 @@ export default function PracticeSessionPage() {
           recordGrammarAnswerEngagement(
             `grammar-answer:${sessionIdRef.current}:${currentQuestion.id}`,
             correct,
+            new Date(),
+            `practice:present_tobe:${difficulty}`,
           ),
         )
         .then(() => undefined)

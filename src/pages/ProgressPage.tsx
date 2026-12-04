@@ -1,6 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { AppShell } from "../components/AppShell";
-import { getWeekKey, type AchievementId } from "../services/progress/engagement";
+import {
+  getSaoPauloDateParts,
+  type AchievementId,
+} from "../services/progress/engagement";
 import { useEngagement } from "../services/progress/useEngagement";
 import { useProgressSummary } from "../services/progress/useProgressSummary";
 import {
@@ -218,14 +221,14 @@ export default function ProgressPage() {
   const { summary, loading: progressLoading } = useProgressSummary();
   const { snapshot, loading: engagementLoading } = useEngagement();
   const loading = progressLoading || engagementLoading;
-  const weekKey = getWeekKey();
-  const monday = new Date(`${weekKey}T12:00:00`);
-  const today = dateKey(new Date());
+  const spNow = getSaoPauloDateParts();
+  const weekKey = spNow.weekKey;
+  const today = spNow.dateKey;
+  const [wy, wm, wd] = weekKey.split("-").map(Number);
 
   const days = Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(monday);
-    date.setDate(date.getDate() + index);
-    const key = dateKey(date);
+    const utcDate = new Date(Date.UTC(wy, wm - 1, wd + index));
+    const key = `${utcDate.getUTCFullYear()}-${String(utcDate.getUTCMonth() + 1).padStart(2, "0")}-${String(utcDate.getUTCDate()).padStart(2, "0")}`;
     return {
       key,
       label:
@@ -471,8 +474,4 @@ function Metric({
       </div>
     </article>
   );
-}
-
-function dateKey(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }

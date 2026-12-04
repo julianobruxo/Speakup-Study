@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import AppIcon from "../components/AppIcon";
 import { AppShell } from "../components/AppShell";
 import { AnimatedScoreValue, ConfettiBurst } from "../components/ConfettiBurst";
+import XpYieldBadge from "../components/XpYieldBadge";
 import { getVocabularyEntriesByCategory } from "../content/data/vocabulary";
 import { VisualAsset } from "../content/assets/visualResolver";
 import {
@@ -18,12 +19,16 @@ import {
   SOUND_PREFERENCE_EVENT,
 } from "../services/audio/sound";
 import {
+  applyMonthlyXpDecay,
+  getActivityXpYield,
   recordFlashcardCompletion,
   recordFlashcardReveal,
 } from "../services/progress/engagement";
+import { useEngagement } from "../services/progress/useEngagement";
 import "../styles/activities.css";
 
 const BODY_PARTS = getVocabularyEntriesByCategory("body");
+const BODY_FLASHCARDS_ACTIVITY_KEY = "vocab:body:flashcards";
 const SWIPE_THRESHOLD = 70;
 
 function SpeakerFilledIcon() {
@@ -50,27 +55,35 @@ function HeartMasteryBadge({ count }: { count: number }) {
       title={`${count} palavras reveladas nesta sessão`}
       aria-label={`${count} palavras reveladas`}
     >
-      <svg aria-hidden="true" width="28" height="28" viewBox="0 0 28 28" fill="none">
-        <path
-          d="M14 23.2c-.4 0-.8-.14-1.12-.4C8.4 19.1 4 15.4 4 10.6 4 7.45 6.48 5 9.6 5c1.78 0 3.45.84 4.4 2.18C14.95 5.84 16.62 5 18.4 5 21.52 5 24 7.45 24 10.6c0 4.8-4.4 8.5-8.88 12.2-.32.26-.72.4-1.12.4Z"
-          fill="#FF6E54"
-        />
-        <path
-          d="M8.5 8.2c-1.1.3-2 1.25-2.1 2.4"
-          stroke="#FFFFFF"
-          strokeOpacity="0.45"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-        />
-        <circle cx="21.5" cy="20.5" r="4.5" fill="#F78F1C" stroke="#F6F7FC" strokeWidth="1.4" />
-        <circle cx="21.5" cy="20.5" r="1.9" fill="#FFE45E" />
-      </svg>
+      <span
+        className={count > 0 ? "fc-heart-badge__icon fc-heart-pop" : "fc-heart-badge__icon"}
+        key={count}
+      >
+        <svg aria-hidden="true" width="26" height="26" viewBox="0 0 28 28" fill="none">
+          <path
+            d="M14 23.2c-.4 0-.8-.14-1.12-.4C8.4 19.1 4 15.4 4 10.6 4 7.45 6.48 5 9.6 5c1.78 0 3.45.84 4.4 2.18C14.95 5.84 16.62 5 18.4 5 21.52 5 24 7.45 24 10.6c0 4.8-4.4 8.5-8.88 12.2-.32.26-.72.4-1.12.4Z"
+            fill="#FF6E54"
+          />
+          <path
+            d="M8.5 8.2c-1.1.3-2 1.25-2.1 2.4"
+            stroke="#FFFFFF"
+            strokeOpacity="0.45"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
+          <circle cx="21.5" cy="20.5" r="4.5" fill="#F78F1C" stroke="#F6F7FC" strokeWidth="1.4" />
+          <circle cx="21.5" cy="20.5" r="1.9" fill="#FFE45E" />
+        </svg>
+      </span>
+      <span className="fc-heart-badge__count tabular-nums">{count}</span>
     </span>
   );
 }
 
 export default function VocabularyFlashcardPage() {
   const navigate = useNavigate();
+  const { snapshot } = useEngagement();
+  const xpYield = getActivityXpYield(snapshot, BODY_FLASHCARDS_ACTIVITY_KEY);
   const reduceMotion = useReducedMotion();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
@@ -84,7 +97,9 @@ export default function VocabularyFlashcardPage() {
   const completionIdRef = useRef(crypto.randomUUID());
   const revealedRunRef = useRef(new Set<string>());
   const speakTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [completionXp, setCompletionXp] = useState(false);
+  const [completionAwardedXp, setCompletionAwardedXp] = useState<number | null>(
+    null,
+  );
   const entry = BODY_PARTS[currentIndex];
 
   const clearSpeakTimer = useCallback(() => {
@@ -118,13 +133,17 @@ export default function VocabularyFlashcardPage() {
     setCompleted(true);
     playSfx("complete");
     const validCompletion = revealedRunRef.current.size === BODY_PARTS.length;
-    setCompletionXp(validCompletion);
+    setCompletionAwardedXp(
+      validCompletion ? applyMonthlyXpDecay(25, xpYield.multiplier) : null,
+    );
     void recordFlashcardCompletion(
       completionIdRef.current,
       revealedRunRef.current.size,
+      new Date(),
+      BODY_FLASHCARDS_ACTIVITY_KEY,
     );
     setAnnouncement("Sessão de flashcards concluída.");
-  }, [clearSpeakTimer]);
+  }, [clearSpeakTimer, xpYield.multiplier]);
 
   const goNext = useCallback(() => {
     if (currentIndex === BODY_PARTS.length - 1) {
@@ -194,7 +213,11 @@ export default function VocabularyFlashcardPage() {
     setFlipped(true);
     revealedRunRef.current.add(entry.id);
     setRevealedCount(revealedRunRef.current.size);
-    void recordFlashcardReveal(entry.id);
+    void recordFlashcardReveal(
+      entry.id,
+      new Date(),
+      BODY_FLASHCARDS_ACTIVITY_KEY,
+    );
     const spoken = triggerSpeak(entry.term);
     if (spoken) {
       setAnnouncement(`${entry.term}: ${entry.translation}. Pronúncia reproduzida.`);
@@ -249,7 +272,7 @@ export default function VocabularyFlashcardPage() {
     setRevealedCount(0);
     completionIdRef.current = crypto.randomUUID();
     revealedRunRef.current = new Set();
-    setCompletionXp(false);
+    setCompletionAwardedXp(null);
     setAnnouncement("Revisão iniciada. Flashcard 1 de 24.");
   }
 
@@ -276,21 +299,31 @@ export default function VocabularyFlashcardPage() {
             >
               <span className="fc-topbar__fill progress-shimmer" style={{ width: "100%" }} />
             </div>
-            <HeartMasteryBadge count={revealedCount} />
+            <div className="fc-topbar__meta">
+              <XpYieldBadge percent={xpYield.percent} />
+              <HeartMasteryBadge count={revealedCount} />
+            </div>
           </header>
 
-          <section className="activity-completion" role="status">
+          <section className="activity-completion activity-completion--fc" role="status">
             <ConfettiBurst tier="high" />
             <span className="activity-completion__icon completion-hero-bounce" aria-hidden="true">
               <AppIcon name="check" size={30} />
             </span>
             <span className="activity-completion__kicker">Sessão concluída</span>
             <h2>Você concluiu Partes do corpo</h2>
+            <div className="fc-completion-stats">
+              <span className="fc-counter-pill tabular-nums">
+                {revealedCount} / {BODY_PARTS.length} reveladas
+              </span>
+            </div>
             <p>
               <AnimatedScoreValue value={BODY_PARTS.length} /> palavras estudadas ·{" "}
-              {completionXp
-                ? "+25 XP de conclusão"
-                : "Revele os 24 cards para ganhar o bônus de conclusão."}
+              {completionAwardedXp === null
+                ? "Revele os 24 cards para ganhar o bônus de conclusão."
+                : completionAwardedXp > 0
+                  ? `+${completionAwardedXp} XP de conclusão`
+                  : "0 XP de conclusão (limite mensal)"}
             </p>
             <div className="activity-completion__actions">
               <button
@@ -354,6 +387,7 @@ export default function VocabularyFlashcardPage() {
           </div>
 
           <div className="fc-topbar__right">
+            <XpYieldBadge percent={xpYield.percent} />
             <button
               aria-label={soundEnabled ? "Desativar som" : "Ativar som"}
               aria-pressed={soundEnabled}
@@ -371,6 +405,13 @@ export default function VocabularyFlashcardPage() {
             <HeartMasteryBadge count={revealedCount} />
           </div>
         </header>
+
+        <div className="fc-deck-header">
+          <span className="fc-deck-title">Partes do corpo</span>
+          <span className="fc-counter-pill tabular-nums">
+            {currentIndex + 1} / {BODY_PARTS.length}
+          </span>
+        </div>
 
         <div className="fc-main">
           <div className="fc-stage">
@@ -417,6 +458,9 @@ export default function VocabularyFlashcardPage() {
             >
               <div className={`fc-card-inner${flipped ? " is-flipped" : ""}`}>
                 <div className="fc-card-face fc-card-face--front" aria-hidden={flipped}>
+                  <span aria-hidden="true" className="fc-card-index tabular-nums">
+                    #{String(currentIndex + 1).padStart(2, "0")}
+                  </span>
                   <div className="fc-visual">
                     <VisualAsset
                       className="flashcard-visual"
@@ -425,10 +469,22 @@ export default function VocabularyFlashcardPage() {
                     />
                   </div>
                   <h2 className="fc-word">{entry.term}</h2>
-                  <span className="fc-pos">Substantivo</span>
+                  <span aria-hidden="true" className="fc-front-cue">
+                    Toque para virar ↻
+                  </span>
                 </div>
 
                 <div className="fc-card-face fc-card-face--back" aria-hidden={!flipped}>
+                  <span aria-hidden="true" className="fc-card-index tabular-nums">
+                    #{String(currentIndex + 1).padStart(2, "0")}
+                  </span>
+                  <div aria-hidden="true" className="fc-back-thumb">
+                    <VisualAsset
+                      className="fc-back-thumb__img"
+                      label=""
+                      visualKey={entry.visualKey ?? entry.id}
+                    />
+                  </div>
                   <span className="fc-back-label">Português</span>
                   <strong className="fc-back-translation">{entry.translation}</strong>
                   <span className="fc-back-en">{entry.term}</span>
@@ -481,7 +537,8 @@ export default function VocabularyFlashcardPage() {
               onClick={revealCard}
               type="button"
             >
-              Virar
+              <span>{flipped ? "Ver inglês" : "Virar"}</span>
+              <span aria-hidden="true" className="fc-flip-btn__icon">↻</span>
             </button>
 
             <button

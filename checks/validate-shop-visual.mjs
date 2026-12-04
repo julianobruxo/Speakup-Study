@@ -40,25 +40,27 @@ const BOX = {
   ".shop-filter-pill": [695, 226, 795, 258],
   ".shop-missions-btn": [1200, 226, 1328, 258],
   // Pedestal = SoT crop placed 1:1; edge-scan extent, ratified as contract A2 (Emenda 2).
-  ".shop-stage__pedestal": [283, 432, 628, 611],
-  ".shop-stage__ribbon": [326, 621, 585, 669],
-  ".shop-stage__cta-btn": [367, 683, 544, 739],
+  // Phase 2 hair reboot: the stage column moves down 44px so 24-row hair headroom clears the preview card,
+  // and the "SEU AVATAR" plate / CTA are compact CSS controls (user decision, 2026-12-03).
+  ".shop-stage__pedestal": [283, 476, 628, 655],
+  ".shop-stage__ribbon": [381, 664, 530, 694],
+  ".shop-stage__cta-btn": [392, 704, 520, 740],
 };
 const TAB = { count: 6, top: 133, bottom: 210, width: 98, firstLeft: 697 };
 const CARD = { cols: [697, 858, 1018, 1178], width: 146, rows: [[274, 485], [498, 701]] };
-const AVATAR_FIGURE = [380, 172, 525, 490, 4]; // visible (opaque) pixels of the stage avatar
+const AVATAR_FIGURE = [400, 203, 510, 529, 4]; // visible pixels of the default HD stage avatar (Masculino · Magro + Clássico para o lado)
 const TOL = 4;
 // Sizes derived from SoT text widths (measured run widths / rendered widths, 2026-11-30).
 const FONTS = {
   ".app-topbar__wordmark": { family: "Pixelify Sans", weight: 700, size: [36, 40] },
-  ".coin-pill__count": { family: "Pixelify Sans", weight: 700, size: [30, 34] },
-  ".shop-stage__ribbon-label": { family: "Pixelify Sans", weight: 700, size: [25, 29] },
+  ".coin-pill__count": { family: "Inter", weight: 700, size: [30, 34] },
+  ".shop-stage__ribbon-label": { family: "Pixelify Sans", weight: 700, size: [15, 17] },
   ".sidebar-nav__label": { family: "Roboto Condensed", weight: 700, size: [26, 29] },
   ".shop-tab__label": { family: "Roboto Condensed", weight: 700, size: [18, 20] },
   ".shop-filter-pill": { family: "Roboto Condensed", weight: 700, size: [17, 20] },
   ".shop-card__name": { family: "Roboto Condensed", weight: 700, size: [18, 20] },
   ".shop-card__status": { family: "Roboto Condensed", weight: 700, size: [18, 20] },
-  ".shop-stage__cta-btn": { family: "Roboto Condensed", weight: 700, size: [25, 29] },
+  ".shop-stage__cta-btn": { family: "Roboto Condensed", weight: 700, size: [17, 19] },
   ".shop-tip-bar__text": { family: "Roboto Condensed", weight: 700, size: [19, 21] },
 };
 const CARDS = [
@@ -69,8 +71,9 @@ const CARDS = [
   ["Raro", "Jaqueta Jeans", "150 Moedas"],
   ["Épico", "Casaco Noturno", "220 Moedas"],
   ["Lendário", "Manto Arcano", "350 Moedas"],
-  ["Lendário", "Armadura Real", "Conquista"],
 ];
+// The Ninja set and Royal Armor are retired; the Roupas grid retains the seven available SoT cards.
+const EXTRA_CARDS = [];
 
 // ---- infrastructure ----
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -255,14 +258,23 @@ try {
   check("tabs: 6 tabs, SoT row/width", m.tabs.length === TAB.count && within(m.tabs[0][0], TAB.firstLeft, TOL) &&
     m.tabs.every((t) => within(t[3], TAB.bottom, TOL) && within(t[2] - t[0], TAB.width, TOL)) &&
     m.tabs.filter((_, i) => i !== 2).every((t) => within(t[1], TAB.top, TOL)), m.tabs);
-  check("cards: 4x2 grid", m.cards.length === 8, m.cards.length);
-  m.cards.forEach((c, i) => {
+  check(`cards: 4x2 grid (${CARDS.length} SoT + ${EXTRA_CARDS.length} expansion)`, m.cards.length === CARDS.length + EXTRA_CARDS.length, m.cards.length);
+  m.cards.slice(0, CARDS.length).forEach((c, i) => {
     const col = CARD.cols[i % 4]; const [top, bottom] = CARD.rows[Math.floor(i / 4)];
     check(`card ${i + 1} geometry`, within(c.box[0], col, TOL) && within(c.box[2] - c.box[0], CARD.width, TOL) &&
       within(c.box[1], top, TOL) && within(c.box[3], bottom, TOL), { expected: [col, top, col + CARD.width, bottom], actual: c.box });
     const [rarity, name, status] = CARDS[i] ?? [];
     check(`card ${i + 1} content`, c.rarity === rarity && c.name === name && c.status === status,
       { expected: CARDS[i], actual: [c.rarity, c.name, c.status] });
+  });
+  m.cards.slice(CARDS.length).forEach((c, offset) => {
+    const idx = CARDS.length + offset;
+    const col = CARD.cols[idx % 4];
+    check(`card ${idx + 1} geometry`, within(c.box[0], col, TOL) && within(c.box[2] - c.box[0], CARD.width, TOL),
+      { expectedCol: col, expectedWidth: CARD.width, actual: c.box });
+    const [rarity, name, status] = EXTRA_CARDS[offset] ?? [];
+    check(`card ${idx + 1} content`, c.rarity === rarity && c.name === name && c.status === status,
+      { expected: EXTRA_CARDS[offset], actual: [c.rarity, c.name, c.status] });
   });
   for (const [sel, spec] of Object.entries(FONTS)) {
     const f = m.fonts[sel];

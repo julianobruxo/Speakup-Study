@@ -3,7 +3,10 @@ import { motion } from "framer-motion";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import AppIcon from "../components/AppIcon";
 import { AppShell, PageHeader } from "../components/AppShell";
+import XpYieldBadge from "../components/XpYieldBadge";
 import type { MvpGrammarDifficulty } from "../content/model/content";
+import { getActivityXpYield } from "../services/progress/engagement";
+import { useEngagement } from "../services/progress/useEngagement";
 import {
   getPracticePreferences,
   savePracticePreferences,
@@ -15,6 +18,7 @@ const counts = [10, 20, 30] as const;
 export default function PracticeSetupPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const { snapshot } = useEngagement();
   const preferences = getPracticePreferences();
   const requestedDifficulty = searchParams.get("difficulty");
   const requestedCount = Number(searchParams.get("count"));
@@ -107,6 +111,14 @@ export default function PracticeSetupPage() {
                         ? "Reconhecimento direto"
                         : "Mais contexto e contraste"}
                     </span>
+                    <XpYieldBadge
+                      percent={
+                        getActivityXpYield(
+                          snapshot,
+                          `practice:present_tobe:${level}`,
+                        ).percent
+                      }
+                    />
                   </motion.button>
                 ))}
               </div>

@@ -3,6 +3,7 @@ import AudioNotice from "./components/AudioNotice";
 import GrammarTopicsPage from "./pages/GrammarTopicsPage";
 import GrammarCoursePage from "./pages/GrammarCoursePage";
 import HomePage from "./pages/HomePage";
+import LeaguePage from "./pages/LeaguePage";
 import PracticeSessionPage from "./pages/PracticeSessionPage";
 import PracticeSetupPage from "./pages/PracticeSetupPage";
 import ProfilePage from "./pages/ProfilePage";
@@ -62,8 +63,13 @@ export default function App() {
         path="/livro/intro/vocabulario/:setId/quiz"
         element={<BookVocabularyQuizPage />}
       />
+      <Route
+        path="/especial/:packId/flashcards"
+        element={<BookVocabularyFlashcardsPage />}
+      />
       <Route path="/loja" element={<ShopPage />} />
       <Route path="/progresso" element={<ProgressPage />} />
+      <Route path="/liga" element={<LeaguePage />} />
       <Route path="/perfil" element={<ProfilePage />} />
 
       <Route path="/bem-vindo" element={<Navigate to="/" replace />} />

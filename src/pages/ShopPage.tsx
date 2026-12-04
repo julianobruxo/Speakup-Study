@@ -8,8 +8,13 @@ import ShopInventoryPanel, {
 } from "../components/ShopInventoryPanel";
 import Toast from "../components/Toast";
 import {
+  formatHairValue,
   getAvatarItem,
+  getBundlePricing,
+  getEquippedItemId,
+  isBundleCatalogItem,
   isFreeStarterCatalogItem,
+  parseHairValue,
   type AvatarBaseField,
   type AvatarBodyType,
   type AvatarCatalogItem,
@@ -19,7 +24,9 @@ import {
 } from "../content/avatars/catalog";
 import { playSfx } from "../services/audio/sfx";
 import {
+  equipAvatarBundle,
   equipAvatarItem,
+  purchaseAvatarBundle,
   purchaseAvatarItem,
   STARTER_MISSIONS,
   updateAvatarBase,
@@ -60,21 +67,55 @@ export default function ShopPage() {
   }
 
   const selectedItem = getAvatarItem(selectedItemId) ?? null;
-  // Locked (comingSoon) items have no wearable sprite: keep the equipped look on stage.
-  const previewLoadout: AvatarLoadout =
-    selectedItem && !selectedItem.comingSoon
-      ? { ...wallet.equipped, [selectedItem.slot]: selectedItem.id }
-      : wallet.equipped;
+  const selectedBundlePricing = getBundlePricing(
+    selectedItem,
+    wallet.ownedItemIds,
+  );
 
-  const isSelectedFree = isFreeStarterCatalogItem(selectedItem ?? undefined);
+  // Locked (comingSoon) items have no wearable sprite: keep the equipped look on stage.
+  const previewLoadout: AvatarLoadout = (() => {
+    if (!selectedItem || selectedItem.comingSoon) return wallet.equipped;
+    if (selectedBundlePricing) {
+      const next: AvatarLoadout = { ...wallet.equipped };
+      for (const pieceId of selectedBundlePricing.itemIds) {
+        const piece = getAvatarItem(pieceId);
+        if (piece && !piece.comingSoon) {
+          next[piece.slot] = piece.id;
+        }
+      }
+      return next;
+    }
+    // Hair styles are previewed in the colour currently worn.
+    const value = selectedItem.defaultHairColor
+      ? formatHairValue(selectedItem.id, parseHairValue(wallet.equipped.hair).color)
+      : selectedItem.id;
+    return { ...wallet.equipped, [selectedItem.slot]: value };
+  })();
+
+  const selectedEffectivePrice = selectedBundlePricing
+    ? selectedBundlePricing.effectivePrice
+    : (selectedItem?.price ?? 0);
+  const isSelectedFree =
+    !selectedBundlePricing &&
+    isFreeStarterCatalogItem(selectedItem ?? undefined);
   const isSelectedOwned = selectedItem
-    ? isSelectedFree || wallet.ownedItemIds.includes(selectedItem.id)
+    ? selectedBundlePricing
+      ? selectedBundlePricing.isFullyOwned
+      : isSelectedFree || wallet.ownedItemIds.includes(selectedItem.id)
     : false;
   const isSelectedEquipped = selectedItem
-    ? wallet.equipped[selectedItem.slot] === selectedItem.id
+    ? selectedBundlePricing
+      ? selectedBundlePricing.itemIds.length > 0 &&
+        selectedBundlePricing.itemIds.every((pieceId) => {
+          const piece = getAvatarItem(pieceId);
+          return Boolean(piece && getEquippedItemId(wallet.equipped, piece.slot) === piece.id);
+        })
+      : getEquippedItemId(wallet.equipped, selectedItem.slot) === selectedItem.id
     : false;
   const canAffordSelected = selectedItem
-    ? isSelectedFree || isSelectedOwned || wallet.coins >= selectedItem.price
+    ? isSelectedFree ||
+      isSelectedOwned ||
+      wallet.coins >= selectedEffectivePrice
     : false;
 
   const remainingMissionCoins = STARTER_MISSIONS.reduce(
@@ -112,9 +153,74 @@ export default function ShopPage() {
     if (busy || item.comingSoon) return;
     setBusy(true);
     try {
+      if (isBundleCatalogItem(item)) {
+        const pricing = getBundlePricing(item, wallet.ownedItemIds);
+        if (!pricing) return;
+        const allEquipped =
+          pricing.itemIds.length > 0 &&
+          pricing.itemIds.every((pieceId) => {
+            const piece = getAvatarItem(pieceId);
+            return Boolean(piece && getEquippedItemId(wallet.equipped, piece.slot) === piece.id);
+          });
+
+        if (allEquipped) {
+          await equipAvatarBundle(item.id, false);
+          playSfx("flip");
+          showToast("Conjunto removido do avatar.");
+          return;
+        }
+
+        if (pricing.isFullyOwned) {
+          const hadFirstMission = Boolean(
+            wallet.processedCoinEvents["starter:mission-first-avatar"],
+          );
+          const nextWallet = await equipAvatarBundle(item.id, true);
+          playSfx("flip");
+          if (
+            !hadFirstMission &&
+            nextWallet.processedCoinEvents["starter:mission-first-avatar"]
+          ) {
+            showToast("Conjunto equipado! +25 moedas pela missão!");
+          } else {
+            showToast("Conjunto equipado!");
+          }
+          return;
+        }
+
+        const hadFirstMission = Boolean(
+          wallet.processedCoinEvents["starter:mission-first-avatar"],
+        );
+        const res = await purchaseAvatarBundle(item.id);
+        if (res.ok) {
+          playSfx("correct");
+          if (
+            !hadFirstMission &&
+            res.wallet.processedCoinEvents["starter:mission-first-avatar"]
+          ) {
+            showToast("Conjunto comprado e equipado! +25 moedas pela missão!");
+          } else {
+            showToast("Conjunto comprado e equipado!");
+          }
+          return;
+        }
+
+        if (res.reason === "insufficient_coins") {
+          playSfx("wrong");
+          showToast("Moedas insuficientes! Pratique ou conclua missões.");
+          return;
+        }
+
+        if (res.reason === "already_owned") {
+          await equipAvatarBundle(item.id, true);
+          playSfx("flip");
+          showToast("Conjunto equipado!");
+        }
+        return;
+      }
+
       const isFree = isFreeStarterCatalogItem(item);
       const owned = isFree || wallet.ownedItemIds.includes(item.id);
-      const equipped = wallet.equipped[item.slot] === item.id;
+      const equipped = getEquippedItemId(wallet.equipped, item.slot) === item.id;
 
       if (equipped) {
         await equipAvatarItem(item.slot, null);
@@ -174,6 +280,19 @@ export default function ShopPage() {
     }
   }
 
+  /** Hair colour swatches and the bald card: a hair value ("<styleId>:<colour>") or null. */
+  async function handleHairChange(value: string | null) {
+    if (busy || wallet.equipped.hair === value) return;
+    setBusy(true);
+    try {
+      setSelectedItemId(null);
+      await equipAvatarItem("hair", value);
+      playSfx("flip");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function handleTabChange(nextTab: ShopTab) {
     setActiveTab(nextTab);
     setSelectedItemId(null);
@@ -201,6 +320,7 @@ export default function ShopPage() {
         <AvatarStage
           busy={busy}
           canAfford={canAffordSelected}
+          effectivePrice={selectedEffectivePrice}
           isEquipped={isSelectedEquipped}
           isFree={isSelectedFree}
           isOwned={isSelectedOwned}
@@ -221,6 +341,7 @@ export default function ShopPage() {
           onBaseUpdate={(field, value) => void handleBaseUpdate(field, value)}
           onCloseMissions={() => setMissionsOpen(false)}
           onFilterChange={handleFilterChange}
+          onHairChange={(value) => void handleHairChange(value)}
           onNavigateProfile={() => navigate("/perfil")}
           onOpenMissions={() => setMissionsOpen(true)}
           onQuickEquipStarter={handleQuickEquipStarter}

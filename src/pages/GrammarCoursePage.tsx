@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import AppIcon from "../components/AppIcon";
 import { AppShell, PageHeader } from "../components/AppShell";
+import XpYieldBadge from "../components/XpYieldBadge";
 import {
   getGrammarCourse,
   type CourseLevel,
@@ -14,9 +15,11 @@ import {
   recordCourseCompletion,
 } from "../services/progress/grammarCourseProgress";
 import {
+  getActivityXpYield,
   recordGrammarAnswerEngagement,
   recordGrammarSessionEngagement,
 } from "../services/progress/engagement";
+import { useEngagement } from "../services/progress/useEngagement";
 import "../styles/activities.css";
 
 type CourseView = "learn" | "practice" | "review";
@@ -215,6 +218,7 @@ function PracticeStage({
   onReview: () => void;
   questions: GrammarCourseQuestion[];
 }) {
+  const { snapshot } = useEngagement();
   const [questionIndex, setQuestionIndex] = useState(0);
   const [selected, setSelected] = useState("");
   const [submitted, setSubmitted] = useState(false);
@@ -253,6 +257,8 @@ function PracticeStage({
         recordGrammarAnswerEngagement(
           `course-answer:${sessionId}:${question.id}`,
           correct,
+          new Date(),
+          `course:${courseId}:level-${level}`,
         ),
       )
       .then(() => undefined)
@@ -265,7 +271,18 @@ function PracticeStage({
       recordCourseCompletion(courseId, `level-${level}`, percentage);
       setComplete(true);
       void engagementWriteRef.current.then(async () => {
-        await recordGrammarSessionEngagement(sessionId, percentage, bestStreak);
+        await recordGrammarSessionEngagement(
+          sessionId,
+          percentage,
+          bestStreak,
+          new Date(),
+          {
+            kind: "grammar_practice",
+            topicId: courseId,
+            mode: `level-${level}`,
+            activityKey: `course:${courseId}:level-${level}`,
+          },
+        );
       }).catch(() => undefined);
       return;
     }
@@ -298,6 +315,14 @@ function PracticeStage({
           >
             <b>{item.level}</b>
             <span>{item.title}</span>
+            <XpYieldBadge
+              percent={
+                getActivityXpYield(
+                  snapshot,
+                  `course:${courseId}:level-${item.level}`,
+                ).percent
+              }
+            />
           </button>
         ))}
       </div>
@@ -477,6 +502,8 @@ function ReviewStage({
         recordGrammarAnswerEngagement(
           `course-review-answer:${sessionId}:${question.id}`,
           correct,
+          new Date(),
+          `course:${courseId}:review`,
         ),
       )
       .then(() => undefined)
@@ -489,7 +516,18 @@ function ReviewStage({
       recordCourseCompletion(courseId, "review", percentage);
       setFinished(true);
       void engagementWriteRef.current.then(async () => {
-        await recordGrammarSessionEngagement(sessionId, percentage, bestStreak);
+        await recordGrammarSessionEngagement(
+          sessionId,
+          percentage,
+          bestStreak,
+          new Date(),
+          {
+            kind: "grammar_practice",
+            topicId: courseId,
+            mode: "review",
+            activityKey: `course:${courseId}:review`,
+          },
+        );
       }).catch(() => undefined);
       return;
     }

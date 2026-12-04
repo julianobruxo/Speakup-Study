@@ -53,6 +53,19 @@ rules_version = '2';
 //   - weekKey: string (required, matches path {weekKey} and ^[0-9]{4}-[0-9]{2}-[0-9]{2}$, immutable on update)
 //   - updatedAt: timestamp | string (required, string max 64 chars) - last sync timestamp
 //
+// Collection: leaderboard_monthly/{monthKey}/entries
+// Document ID: {uid} (Firebase Auth UID)
+// Visibility: Readable by any authenticated user; creatable/updatable only by owner {uid} during active America/Sao_Paulo (UTC-3) month; deletes denied (allow delete: if false)
+// Fields (all required; NO PII such as email, photoURL, fullName, or classCode):
+//   - displayName: string (required, length 1..28) - player display nickname
+//   - avatarId: string (required, enum of 12 allowed avatar IDs) - chosen avatar icon
+//   - avatarTone: string (required, enum of 5 allowed tones) - avatar accent color
+//   - monthlyXp: int (required, 0..500000; <= 15000 on create; monthlyXp <= totalXp; bounded +0..500 per update) - month XP
+//   - totalXp: int (required, 0..10000000; <= 50000 on create; bounded +0..500 per update) - cumulative XP
+//   - monthKey: string (required, matches path {monthKey} and ^[0-9]{4}-[0-9]{2}$, immutable on update, restricted to active America/Sao_Paulo (UTC-3) month via request.time)
+//   - xpUpdatedAt: timestamp (required; must equal request.time on create and on monthlyXp increase; immutable otherwise) - server-enforced tiebreaker timestamp for last XP gain
+//   - updatedAt: timestamp | string (required, string max 64 chars) - last sync timestamp
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -107,6 +120,22 @@ service cloud.firestore {
       return weekKey is string && weekKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
     }
 
+    // Validate monthKey format (YYYY-MM)
+    function isValidMonthKey(monthKey) {
+      return monthKey is string && monthKey.matches('^[0-9]{4}-[0-9]{2}$');
+    }
+
+    // Format integer year and 1..12 month into YYYY-MM string
+    function formatMonthKey(year, month) {
+      return string(year) + '-' + (month < 10 ? '0' + string(month) : string(month));
+    }
+
+    // Allow writes strictly to the active America/Sao_Paulo (UTC-3) calendar month
+    function isActiveSaoPauloMonth(monthKey) {
+      let spTime = request.time - duration.value(3, 'h');
+      return monthKey == formatMonthKey(spTime.year(), spTime.month());
+    }
+
     // Validate cumulative XP integer range
     function isValidTotalXp(xp) {
       return xp is int && xp >= 0 && xp <= 10000000;
@@ -115,6 +144,11 @@ service cloud.firestore {
     // Validate weekly XP integer range
     function isValidWeeklyXp(xp) {
       return xp is int && xp >= 0 && xp <= 100000;
+    }
+
+    // Validate monthly XP integer range
+    function isValidMonthlyXp(xp) {
+      return xp is int && xp >= 0 && xp <= 500000;
     }
 
     // Validate processedEventIds list size and boundary element sanity
@@ -269,6 +303,42 @@ service cloud.firestore {
              isValidXpDelta(resource.data.totalXp, request.resource.data.totalXp, 500);
     }
 
+    // Strict schema validator for leaderboard_monthly/{monthKey}/entries/{uid}
+    function isValidMonthlyLeaderboardEntry(data, monthKey) {
+      let allowedFields = [
+        'displayName',
+        'avatarId',
+        'avatarTone',
+        'monthlyXp',
+        'totalXp',
+        'monthKey',
+        'xpUpdatedAt',
+        'updatedAt'
+      ];
+      return isValidMonthKey(monthKey) &&
+             hasOnlyAllowedFields(data, allowedFields) &&
+             hasRequiredFields(data, allowedFields) &&
+             data.monthKey == monthKey &&
+             isValidDisplayName(data.displayName) &&
+             isValidAvatarId(data.avatarId) &&
+             isValidAvatarTone(data.avatarTone) &&
+             isValidMonthlyXp(data.monthlyXp) &&
+             isValidTotalXp(data.totalXp) &&
+             data.monthlyXp <= data.totalXp &&
+             data.xpUpdatedAt is timestamp &&
+             isValidUpdatedAt(data.updatedAt);
+    }
+
+    // Enforce bounded XP growth, immutable monthKey, and server-timestamp xpUpdatedAt on XP gain (immutable otherwise)
+    function isValidMonthlyLeaderboardXpTransition() {
+      return request.resource.data.monthKey == resource.data.monthKey &&
+             isValidXpDelta(resource.data.monthlyXp, request.resource.data.monthlyXp, 500) &&
+             isValidXpDelta(resource.data.totalXp, request.resource.data.totalXp, 500) &&
+             (request.resource.data.monthlyXp > resource.data.monthlyXp
+               ? request.resource.data.xpUpdatedAt == request.time
+               : request.resource.data.xpUpdatedAt == resource.data.xpUpdatedAt);
+    }
+
     // Strict schema validator for private users/{uid}/srs/{bookId} spaced repetition state
     function isValidSrsBookState(data) {
       let allowedFields = [
@@ -370,6 +440,22 @@ service cloud.firestore {
       allow update: if isOwner(uid) &&
                        isValidLeaderboardEntry(request.resource.data, weekKey) &&
                        isValidLeaderboardXpTransition();
+    }
+
+    // Authenticated global monthly leaderboard entries (strictly non-PII, human-only, closed months locked)
+    match /leaderboard_monthly/{monthKey}/entries/{uid} {
+      allow read: if isAuthenticated();
+      allow delete: if false;
+      allow create: if isOwner(uid) &&
+                       isActiveSaoPauloMonth(monthKey) &&
+                       isValidMonthlyLeaderboardEntry(request.resource.data, monthKey) &&
+                       request.resource.data.xpUpdatedAt == request.time &&
+                       request.resource.data.totalXp <= 50000 &&
+                       request.resource.data.monthlyXp <= 15000;
+      allow update: if isOwner(uid) &&
+                       isActiveSaoPauloMonth(monthKey) &&
+                       isValidMonthlyLeaderboardEntry(request.resource.data, monthKey) &&
+                       isValidMonthlyLeaderboardXpTransition();
     }
 
     // ===============================================================

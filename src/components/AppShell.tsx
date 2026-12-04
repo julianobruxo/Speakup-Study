@@ -120,6 +120,8 @@ export function AppShell({
   }, [snapshot]);
 
   const shopChrome = showGlobalNavigation && activeNav === "shop";
+  const homeChrome =
+    showGlobalNavigation && activeNav === "home" && location.pathname === "/";
 
   return (
     <div className="app-viewport">
@@ -128,11 +130,12 @@ export function AppShell({
           showGlobalNavigation ? "main-shell" : "focus-shell"
         } ${shouldRenderMobileTabs ? "has-mobile-tabs" : ""} ${
           shopChrome ? "app-shell--shop" : ""
-        }`}
+        } ${homeChrome ? "app-shell--home" : ""}`}
       >
         {showGlobalNavigation && (
           <AppTopbar
             hidden={dialogOpen}
+            homeChrome={homeChrome}
             shopChrome={shopChrome}
             snapshot={snapshot}
             wallet={wallet}
@@ -147,14 +150,18 @@ export function AppShell({
             <DesktopSidebar
               active={activeNav}
               hidden={dialogOpen}
+              homeChrome={homeChrome}
               shopChrome={shopChrome}
               snapshot={snapshot}
             />
           )}
           <div className="shell-main">
-            {showGlobalNavigation && activeNav !== "shop" && !isStudyRoute && (
-              <SubpageHeader active={activeNav} snapshot={snapshot} />
-            )}
+            {showGlobalNavigation &&
+              activeNav !== "shop" &&
+              activeNav !== "home" &&
+              !isStudyRoute && (
+                <SubpageHeader active={activeNav} snapshot={snapshot} />
+              )}
             <main className={`app-content ${className}`}>{children}</main>
           </div>
         </div>
@@ -162,6 +169,7 @@ export function AppShell({
           <BottomNavigation
             active={activeNav ?? (isFlashcardRoute ? "study" : undefined)}
             hidden={dialogOpen}
+            homeChrome={homeChrome}
           />
         )}
         <OnboardingWizard snapshot={snapshot} />
@@ -235,13 +243,36 @@ function isItemActive(
   );
 }
 
+const HOME_NAV_ICONS: Record<"home" | "study" | "shop" | "progress", string> = {
+  home: "/ui/home/nav-home.png",
+  study: "/ui/home/nav-study.png",
+  shop: "/ui/home/nav-shop.png",
+  progress: "/ui/home/nav-progress.png",
+};
+
+function HomeBrandChatMark({ size = 48 }: { size?: number }) {
+  return (
+    <img
+      alt=""
+      aria-hidden="true"
+      className="pixel-ui-icon"
+      draggable={false}
+      height={Math.round((size * 43) / 49)}
+      src="/ui/home/brand-chat.png"
+      width={size}
+    />
+  );
+}
+
 function AppTopbar({
   hidden = false,
+  homeChrome = false,
   shopChrome = false,
   snapshot,
   wallet,
 }: {
   hidden?: boolean;
+  homeChrome?: boolean;
   shopChrome?: boolean;
   snapshot: EngagementSnapshot | null;
   wallet: AvatarWalletRecord;
@@ -260,7 +291,9 @@ function AppTopbar({
   return (
     <header
       aria-hidden={hidden || undefined}
-      className={`app-topbar ${hidden ? "nav-hidden" : ""}`}
+      className={`app-topbar ${hidden ? "nav-hidden" : ""} ${
+        homeChrome ? "app-topbar--home-mobile-only" : ""
+      }`}
     >
       <button
         aria-label="Início · Speak UP Study"
@@ -269,14 +302,26 @@ function AppTopbar({
         type="button"
       >
         <span className="app-topbar__brand-icon" aria-hidden="true">
-          {shopChrome && (
-            <img alt="" className="pixel-ui-icon shop-chrome-only" draggable={false} src="/ui/shop/megaphone.png" />
+          {homeChrome ? (
+            <HomeBrandChatMark size={30} />
+          ) : (
+            <>
+              {shopChrome && (
+                <img alt="" className="pixel-ui-icon shop-chrome-only" draggable={false} src="/ui/shop/megaphone.png" />
+              )}
+              <span className={shopChrome ? "shop-chrome-legacy" : undefined}>
+                <BrandMegaphoneIcon size={32} />
+              </span>
+            </>
           )}
-          <span className={shopChrome ? "shop-chrome-legacy" : undefined}>
-            <BrandMegaphoneIcon size={32} />
-          </span>
         </span>
-        <span className="app-topbar__wordmark">SPEAK UP STUDY</span>
+        {homeChrome ? (
+          <span className="app-topbar__wordmark app-topbar__wordmark--home">
+            Speak UP <span className="app-topbar__wordmark-gold">Study</span>
+          </span>
+        ) : (
+          <span className="app-topbar__wordmark">SPEAK UP STUDY</span>
+        )}
       </button>
 
       <div className="app-topbar__actions">
@@ -296,11 +341,24 @@ function AppTopbar({
                 src="/ui/shop/coin-lg.png"
               />
             )}
-            <span className={shopChrome ? "shop-chrome-legacy" : undefined}>
-              <SpinningCoin animated={false} size={20} />
-            </span>
+            {homeChrome ? (
+              <img
+                alt=""
+                aria-hidden="true"
+                className="pixel-ui-icon"
+                draggable={false}
+                height={18}
+                src="/ui/home/coin.png"
+                width={18}
+              />
+            ) : (
+              <span className={shopChrome ? "shop-chrome-legacy" : undefined}>
+                <SpinningCoin animated={false} size={20} />
+              </span>
+            )}
             <span className="coin-pill__count tabular-nums">
-              {coins} MOEDAS
+              {coins}
+              {!homeChrome && <span className="coin-pill__label" aria-hidden="true"> MOEDAS</span>}
             </span>
           </span>
         </button>
@@ -364,14 +422,36 @@ function greeting() {
   return "Boa noite";
 }
 
+function HomeNavPixelIcon({
+  id,
+  size = 30,
+}: {
+  id: "home" | "study" | "shop" | "progress";
+  size?: number;
+}) {
+  return (
+    <img
+      alt=""
+      aria-hidden="true"
+      className="pixel-ui-icon"
+      draggable={false}
+      height={size}
+      src={HOME_NAV_ICONS[id]}
+      width={size}
+    />
+  );
+}
+
 function DesktopSidebar({
   active,
   hidden = false,
+  homeChrome = false,
   shopChrome = false,
   snapshot,
 }: {
   active?: NavId;
   hidden?: boolean;
+  homeChrome?: boolean;
   shopChrome?: boolean;
   snapshot: EngagementSnapshot | null;
 }) {
@@ -385,6 +465,19 @@ function DesktopSidebar({
       aria-label="Navegação principal"
       className={`desktop-sidebar ${hidden ? "nav-hidden" : ""}`}
     >
+      {homeChrome && (
+        <button
+          aria-label="Início · Speak UP Study"
+          className="home-sidebar-brand"
+          onClick={() => navigate("/")}
+          type="button"
+        >
+          <HomeBrandChatMark size={50} />
+          <span className="home-sidebar-brand__top">Speak UP</span>
+          <span className="home-sidebar-brand__bottom">Study</span>
+        </button>
+      )}
+
       <nav className="sidebar-nav" aria-label="Navegação principal">
         {DESKTOP_NAV_ITEMS.map((item) => {
           const isActive = isItemActive(
@@ -406,9 +499,17 @@ function DesktopSidebar({
                 {shopChrome && SHOP_NAV_ICONS[item.id] && (
                   <img alt="" className="pixel-ui-icon shop-chrome-only" draggable={false} src={SHOP_NAV_ICONS[item.id]} />
                 )}
-                <span className={shopChrome ? "shop-chrome-legacy" : undefined}>
-                  <SidebarNavIcon active={isActive} id={item.id} size={24} />
-                </span>
+                {homeChrome &&
+                (item.id === "home" ||
+                  item.id === "study" ||
+                  item.id === "shop" ||
+                  item.id === "progress") ? (
+                  <HomeNavPixelIcon id={item.id} />
+                ) : (
+                  <span className={shopChrome ? "shop-chrome-legacy" : undefined}>
+                    <SidebarNavIcon active={isActive} id={item.id} size={24} />
+                  </span>
+                )}
               </span>
               {shopChrome ? (
                 <span className="sidebar-nav__text">
@@ -423,29 +524,40 @@ function DesktopSidebar({
         })}
       </nav>
 
-      <div className="sidebar-footer">
-        <div
-          aria-label={`Sequência atual: ${streak} ${streak === 1 ? "dia seguido" : "dias seguidos"}`}
-          className="sidebar-streak"
-        >
-          <div className="sidebar-streak__copy">
-            <strong className="sidebar-streak__value">
-              {streak} {streak === 1 ? "DIA" : "DIAS"}
-            </strong>
-            <span className="sidebar-streak__label">
-              {streak === 1 ? "seguido" : "seguidos"}
+      {!homeChrome ? (
+        <div className="sidebar-footer">
+          <div
+            aria-label={`Sequência atual: ${streak} ${streak === 1 ? "dia seguido" : "dias seguidos"}`}
+            className="sidebar-streak"
+          >
+            <div className="sidebar-streak__copy">
+              <strong className="sidebar-streak__value">
+                {streak} {streak === 1 ? "DIA" : "DIAS"}
+              </strong>
+              <span className="sidebar-streak__label">
+                {streak === 1 ? "seguido" : "seguidos"}
+              </span>
+            </div>
+            <span className="sidebar-streak__flame" aria-hidden="true">
+              {shopChrome && (
+                <img alt="" className="pixel-ui-icon shop-chrome-only" draggable={false} src="/ui/shop/streak-flame.png" />
+              )}
+              <span className={shopChrome ? "shop-chrome-legacy" : undefined}>
+                <StreakFlameIcon size={32} />
+              </span>
             </span>
           </div>
-          <span className="sidebar-streak__flame" aria-hidden="true">
-            {shopChrome && (
-              <img alt="" className="pixel-ui-icon shop-chrome-only" draggable={false} src="/ui/shop/streak-flame.png" />
-            )}
-            <span className={shopChrome ? "shop-chrome-legacy" : undefined}>
-              <StreakFlameIcon size={32} />
-            </span>
-          </span>
         </div>
-      </div>
+      ) : (
+        <div aria-hidden="true" className="home-sidebar-nightsky">
+          <img
+            alt=""
+            className="home-sidebar-nightsky__img"
+            draggable={false}
+            src="/ui/home/sidebar-night-sky.png"
+          />
+        </div>
+      )}
     </aside>
   );
 }
@@ -571,9 +683,11 @@ export function LockedCard({
 function BottomNavigation({
   active,
   hidden = false,
+  homeChrome = false,
 }: {
   active?: NavId;
   hidden?: boolean;
+  homeChrome?: boolean;
 }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -600,7 +714,11 @@ function BottomNavigation({
             type="button"
           >
             <span className="mobile-bottom-nav__icon" aria-hidden="true">
-              <MobileTabIcon active={isActive} id={item.id} size={24} />
+              {homeChrome ? (
+                <HomeNavPixelIcon id={item.id} size={24} />
+              ) : (
+                <MobileTabIcon active={isActive} id={item.id} size={24} />
+              )}
             </span>
             <span>{item.label}</span>
           </button>

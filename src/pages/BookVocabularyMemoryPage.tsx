@@ -344,6 +344,8 @@ export default function BookVocabularyMemoryPage() {
             "vocabulary",
             ROUND_XP,
             totalPairs,
+            new Date(),
+            `vocab:${setId ?? "unknown"}:memory`,
           );
         }
       } else {

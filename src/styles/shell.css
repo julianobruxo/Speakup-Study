@@ -589,10 +589,11 @@
   border: 2px solid var(--border-pixel);
   background: var(--surface-subtle);
   color: var(--text-primary);
-  font-family: var(--font-pixel);
-  font-size: 0.65rem;
-  font-weight: 400;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: 600;
   flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---- Right-Rail Leaderboard Card ---- */
@@ -680,27 +681,30 @@
   background: var(--medal-gold);
   border: 2px solid var(--border-pixel);
   color: var(--text-primary);
-  font-family: var(--font-pixel);
-  font-size: 0.6875rem;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .estudar-leaderboard-rail .rail-rank-badge.top-2 {
   background: var(--medal-silver);
   border: 2px solid var(--border-pixel);
   color: var(--text-primary);
-  font-family: var(--font-pixel);
-  font-size: 0.6875rem;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .estudar-leaderboard-rail .rail-rank-badge.top-3 {
   background: var(--medal-bronze);
   border: 2px solid var(--border-pixel);
   color: var(--text-primary);
-  font-family: var(--font-pixel);
-  font-size: 0.6875rem;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .estudar-leaderboard-rail .rail-rank-avatar {
@@ -888,9 +892,16 @@
 }
 
 .coin-pill__count {
-  font-family: var(--font-pixel);
+  font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
   color: var(--coin-gold);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.coin-pill__label {
+  font-family: var(--font-pixel);
+  letter-spacing: 0.02em;
 }
 
 /* 4-Frame Spinning Pixel Coin Sprite (Super Mario steps(4) loop) */
@@ -1086,6 +1097,8 @@ html[data-animations="off"] .coin-sprite-anim {
   .app-topbar__brand {
     gap: 7px;
     padding: 2px 4px 2px 0;
+    flex: 1 1 auto;
+    min-width: 0;
   }
 
   .app-topbar__brand-icon img {
@@ -1096,6 +1109,9 @@ html[data-animations="off"] .coin-sprite-anim {
   .app-topbar__wordmark {
     font-size: 0.92rem;
     letter-spacing: 0.02em;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .app-topbar__actions {
@@ -1125,7 +1141,7 @@ html[data-animations="off"] .coin-sprite-anim {
   .coin-pill__inner {
     min-height: 28px;
     padding: 3px 8px 3px 6px;
-    font-size: 0.82rem;
+    font-size: var(--text-lg);
     gap: 5px;
   }
 
@@ -1133,9 +1149,26 @@ html[data-animations="off"] .coin-sprite-anim {
     width: 16px;
     height: 16px;
   }
+
+  .coin-pill__label {
+    display: none;
+  }
 }
 
 @media (max-width: 374px) {
+  .app-topbar {
+    padding-inline: var(--space-2);
+    gap: 6px;
+  }
+
+  .app-topbar__brand {
+    padding-right: 0;
+  }
+
+  .app-topbar__actions {
+    gap: 6px;
+  }
+
   .app-topbar__wordmark {
     font-size: 0.8rem;
     letter-spacing: 0;
@@ -1266,4 +1299,300 @@ html[data-animations="off"] .coin-sprite-anim {
 
 .onboarding-skip-btn:hover {
   color: var(--text-primary);
+}
+
+/* ==========================================================================
+   SLICE 1 — HOME-SCOPED 16-BIT DARK-INDIGO SHELL CHROME (.app-shell--home)
+   Strictly scoped to Home; .app-shell--shop & all other pages untouched.
+   ========================================================================== */
+
+.app-shell--home {
+  --sidebar-width: 204px;
+  background: #FAF8F7;
+}
+
+@media (min-width: 1320px) {
+  .app-shell--home {
+    --sidebar-width: 214px;
+  }
+}
+
+.app-shell--home .shell-main,
+.app-shell--home .app-content {
+  background: #FAF8F7;
+}
+
+@media (min-width: 1024px) {
+  .app-shell--home .app-topbar--home-mobile-only {
+    display: none;
+  }
+
+  .app-shell--home .shell-body {
+    min-height: 100dvh;
+  }
+
+  .app-shell--home .shell-main {
+    min-height: 100dvh;
+  }
+
+  .app-shell--home .desktop-sidebar {
+    top: 0;
+    height: 100dvh;
+    padding: 20px 14px 0;
+    border-right: none;
+    background: linear-gradient(
+      180deg,
+      #251F5D 0%,
+      #221C58 48%,
+      #272067 62%,
+      #302B84 74%,
+      #3A3398 84%,
+      #221E5C 100%
+    );
+    overflow: hidden;
+  }
+
+  .app-shell--home .home-sidebar-brand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 4px 6px 12px;
+    border-radius: 10px;
+    text-align: center;
+    transition: filter var(--ease-fast);
+  }
+
+  .app-shell--home .home-sidebar-brand:hover {
+    filter: brightness(1.06);
+  }
+
+  .app-shell--home .home-sidebar-brand .pixel-ui-icon {
+    width: 62px;
+    height: auto;
+  }
+
+  .app-shell--home .home-sidebar-brand__top {
+    margin-top: 6px;
+    font-family: var(--font-pixel);
+    font-size: 1.55rem;
+    font-weight: 700;
+    line-height: 0.98;
+    letter-spacing: 0.01em;
+    color: #FFFFFF;
+    text-shadow: 0 2px 0 #12103A;
+  }
+
+  .app-shell--home .home-sidebar-brand__bottom {
+    font-family: var(--font-pixel);
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 0.94;
+    letter-spacing: 0.01em;
+    color: #FFD039;
+    text-shadow: 0 2px 0 #12103A;
+  }
+
+  .app-shell--home .sidebar-nav {
+    margin-top: 18px;
+    gap: 10px;
+  }
+
+  .app-shell--home .sidebar-nav__item {
+    height: 48px;
+    padding: 0 12px;
+    gap: 10px;
+    border-radius: 10px;
+    border: 2.5px solid transparent;
+    color: #FFFFFF;
+    font-family: var(--font-pixel);
+    font-size: 1.06rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+
+  .app-shell--home .sidebar-nav__item:hover:not(.is-active) {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.28);
+  }
+
+  .app-shell--home .sidebar-nav__item.is-active {
+    background: linear-gradient(180deg, #FFE46B 0%, #FFC928 65%, #E6A008 100%);
+    color: #16143A;
+    border: 2.5px solid #12103A;
+    box-shadow: inset 0 2px 0 #FFF6B8, inset 0 -2px 0 #CC8400, 0 3px 0 #12103A;
+    font-weight: 700;
+  }
+
+  .app-shell--home .sidebar-nav__icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .app-shell--home .sidebar-nav__icon > img {
+    width: 28px;
+    height: 28px;
+    object-fit: contain;
+  }
+
+  .app-shell--home .home-sidebar-nightsky {
+    margin: auto -14px 0;
+    width: calc(100% + 28px);
+    pointer-events: none;
+    line-height: 0;
+    user-select: none;
+  }
+
+  .app-shell--home .home-sidebar-nightsky__img {
+    display: block;
+    width: 100%;
+    height: clamp(220px, 34vh, 368px);
+    object-fit: cover;
+    object-position: bottom center;
+    image-rendering: pixelated;
+    -webkit-mask-image: linear-gradient(
+      180deg,
+      transparent 0%,
+      rgba(0, 0, 0, 0.25) 14%,
+      rgba(0, 0, 0, 0.78) 28%,
+      #000000 42%,
+      #000000 100%
+    );
+    mask-image: linear-gradient(
+      180deg,
+      transparent 0%,
+      rgba(0, 0, 0, 0.25) 14%,
+      rgba(0, 0, 0, 0.78) 28%,
+      #000000 42%,
+      #000000 100%
+    );
+  }
+}
+
+@media (max-width: 1023px) {
+  .app-shell--home .app-topbar--home-mobile-only {
+    background: #22226A;
+    border-bottom: 3px solid #12103A;
+    box-shadow: none;
+  }
+
+  .app-shell--home .app-topbar__wordmark--home {
+    font-family: var(--font-pixel);
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #FFFFFF;
+    text-shadow: 0 2px 0 #12103A;
+    text-transform: none;
+  }
+
+  .app-shell--home .app-topbar__wordmark-gold {
+    color: #FFD039;
+  }
+
+  .app-shell--home .coin-pill {
+    background: #12103A;
+    border-color: #12103A;
+    border-radius: 9px;
+    padding: 1.5px;
+    box-shadow: 0 2px 0 rgba(18, 16, 58, 0.42);
+  }
+
+  .app-shell--home .coin-pill__inner {
+    background: #FFF2D8;
+    border: 1.5px solid #E2B86B;
+    border-radius: 7px;
+    color: #16143A;
+    min-height: 28px;
+    padding: 3px 10px 3px 7px;
+  }
+
+  .app-shell--home .coin-pill__count {
+    color: #16143A;
+    font-family: var(--font-sans);
+    font-size: var(--text-lg);
+    font-weight: 700;
+  }
+
+  .app-shell--home .topbar-profile {
+    background: #FFFFFF;
+    border-color: #12103A;
+  }
+
+  .app-shell--home .mobile-bottom-nav {
+    background: #22226A;
+    border-top: 3px solid #12103A;
+  }
+
+  .app-shell--home .mobile-bottom-nav__tab {
+    color: #E8EAFF;
+    font-family: var(--font-pixel);
+    font-weight: 700;
+  }
+
+  .app-shell--home .mobile-bottom-nav__tab.is-active {
+    background: linear-gradient(180deg, #FFE46B 0%, #FFC928 65%, #E6A008 100%);
+    color: #16143A;
+    border-color: #12103A;
+    box-shadow: inset 0 2px 0 #FFF6B8, 0 2px 0 #12103A;
+  }
+}
+
+/* ---- Slice 2A: Monthly Anti-Farm XP Yield Pills ---- */
+
+.xp-yield-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: var(--text-base);
+  font-weight: 800;
+  line-height: 1.35;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  font-family: var(--font-sans);
+}
+
+.xp-yield-pill--full {
+  background: #e6f6ec;
+  color: #146c3a;
+  border-color: #b7e4c7;
+}
+
+.xp-yield-pill--half {
+  background: #fff4d6;
+  color: #8a5600;
+  border-color: #f3d27a;
+}
+
+.xp-yield-pill--low {
+  background: #ffece2;
+  color: #a33b0c;
+  border-color: #f7bfa2;
+}
+
+.xp-yield-pill--zero {
+  background: #eef0f5;
+  color: #5b6275;
+  border-color: #d4d9e5;
+}
+
+/* ---- Slice 2B: Dedicated Seasonal Flashcard Artwork ---- */
+
+.fc-seasonal-art {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 14px;
+  display: block;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.fc-topbar__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }

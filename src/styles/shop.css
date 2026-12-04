@@ -37,7 +37,8 @@
   align-items: center;
   width: 100%;
   min-width: 0;
-  padding-top: 70px;
+  /* 70px SoT offset + 44px: the arena moves down so 24-row-tall hair (headroom) clears the preview card. */
+  padding-top: 114px;
 }
 
 .shop-stage__header,
@@ -68,15 +69,15 @@
   pointer-events: none;
 }
 
-/* 352px avatar box (48x88 logical at 4x, content centred): logical origin lands on SoT (358,161),
-   i.e. box at arena (-5,-5) since the arena sits at SoT (283,166). */
+/* 352px avatar box (48x88 logical at 4x, content centred) plus 48px of hair headroom above it
+   (12 logical rows at 4x): the body grid origin stays at arena (-5,-5). */
 .shop-stage__avatar-clip {
   position: absolute;
   z-index: 2;
   left: 0;
-  top: -5px;
+  top: -53px;
   width: 345px;
-  height: 352px;
+  height: 400px;
   overflow: hidden;
   pointer-events: none;
 }
@@ -111,28 +112,50 @@
   display: none;
 }
 
+/* Compact "SEU AVATAR" plate drawn in CSS (crisp at any size; no scaled bitmap). */
 .shop-stage__ribbon {
-  width: 259px;
-  height: 51px;
+  position: relative;
+  height: 30px;
   margin-top: 9px;
+  padding: 0 24px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: url("/ui/shop/ribbon.png") no-repeat 0 0;
-  image-rendering: pixelated;
+  border: 3px solid #14213d;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #ffffff 0, #ffffff 50%, #e3edfb 50%, #e3edfb 100%);
+  box-shadow: 0 3px 0 #14213d;
+}
+
+.shop-stage__ribbon::before,
+.shop-stage__ribbon::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  background: #14213d;
+}
+
+.shop-stage__ribbon::before {
+  left: 8px;
+}
+
+.shop-stage__ribbon::after {
+  right: 8px;
 }
 
 .shop-stage__ribbon-label {
   font-family: var(--font-pixel);
-  font-size: 27px;
+  font-size: 16px;
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0.04em;
   color: #14213d;
   text-transform: uppercase;
   white-space: nowrap;
-  transform: translateY(-1px);
 }
 
 /* Preview card: only while a not-equipped item is being tried on. */
@@ -276,7 +299,7 @@
 }
 
 .shop-stage__actions {
-  margin-top: 12px;
+  margin-top: 10px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -284,9 +307,9 @@
 }
 
 .shop-stage__cta-btn {
-  min-width: 177px;
-  height: 56px;
-  padding: 0 18px;
+  min-width: 128px;
+  height: 36px;
+  padding: 0 14px;
   border: 3px solid #000d3d;
   border-radius: 4px;
   background: linear-gradient(
@@ -299,10 +322,10 @@
   );
   color: #ffffff;
   font-family: var(--font-condensed);
-  font-size: 27px;
+  font-size: 18px;
   font-weight: 700;
   line-height: 1;
-  text-shadow: 0 2px 0 #0b2a6b;
+  text-shadow: 0 1px 0 #0b2a6b;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -640,7 +663,7 @@
   height: 61%;
   min-height: 124px;
   flex: 0 0 auto;
-  padding: 1px 4px 4px;
+  padding: 4px;
   border: 3px solid var(--panel-border);
   background: var(--panel);
   display: flex;
@@ -648,10 +671,11 @@
   align-items: center;
 }
 
+/* Rarity sits under the item name (card body), leaving the whole thumbnail to the art. */
 .shop-card__rarity {
-  font-size: 19px;
+  font-size: 16px;
   font-weight: 700;
-  line-height: 20px;
+  line-height: 17px;
   color: var(--label);
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
   white-space: nowrap;
@@ -667,12 +691,12 @@
 
 .shop-card__body {
   flex: 1 1 auto;
-  padding: 6px 0;
+  padding: 4px 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 3px;
 }
 
 .shop-card__name {
@@ -990,13 +1014,13 @@
 
 .shop-card--compact .shop-card__stage {
   min-height: 0;
-  /* 20px rarity line + 2x preview (up to 54px) + borders/padding */
-  height: 87px;
-  padding: 3px 4px 4px;
+  /* 64px preview + borders/padding (rarity lives in the body) */
+  height: 76px;
+  padding: 3px 4px;
 }
 
 .shop-card--compact .shop-card__body {
-  min-height: 44px;
+  min-height: 60px;
   padding: 5px 4px;
 }
 
@@ -1393,6 +1417,7 @@
   .shop-stage__arena {
     width: 240px;
     height: 226px;
+    margin-top: 24px;
   }
 
   .shop-stage__pedestal--sot,
@@ -1408,15 +1433,15 @@
   }
 
   .shop-stage__avatar-clip {
-    top: 0;
+    top: -24px;
     width: 240px;
-    height: 176px;
+    height: 200px;
   }
 
   .shop-stage__avatar {
     left: 32px;
     width: 176px;
-    height: 176px;
+    height: 200px;
   }
 
   .shop-stage__ribbon {

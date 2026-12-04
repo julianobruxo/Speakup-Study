@@ -1,0 +1,736 @@
+{
+  "_doc": "Master-density (192x352 body grid) facial feature templates. One character = one master pixel, placed at [x, y] for the template head (bulky) and moved by each mold's head.features offset. Absolute roles are tone independent; relative roles darken or tint the skin underneath, so one template serves every skin tone. Expressions remain universal across sexes, as in the approved reboot; head families select skin modelling only.",
+  "roles": {
+    "absolute": {
+      "K": [
+        [
+          22,
+          16,
+          20
+        ],
+        255
+      ],
+      "k": [
+        [
+          22,
+          16,
+          20
+        ],
+        150
+      ],
+      "B": [
+        [
+          40,
+          26,
+          24
+        ],
+        255
+      ],
+      "b": [
+        [
+          40,
+          26,
+          24
+        ],
+        130
+      ],
+      "r": [
+        [
+          76,
+          50,
+          42
+        ],
+        255
+      ],
+      "W": [
+        [
+          246,
+          242,
+          240
+        ],
+        255
+      ],
+      "w": [
+        [
+          206,
+          192,
+          192
+        ],
+        255
+      ],
+      "I": [
+        [
+          88,
+          50,
+          36
+        ],
+        255
+      ],
+      "i": [
+        [
+          136,
+          86,
+          58
+        ],
+        255
+      ],
+      "P": [
+        [
+          26,
+          16,
+          16
+        ],
+        255
+      ],
+      "H": [
+        [
+          255,
+          255,
+          255
+        ],
+        255
+      ],
+      "M": [
+        [
+          62,
+          24,
+          28
+        ],
+        255
+      ],
+      "T": [
+        [
+          242,
+          236,
+          230
+        ],
+        255
+      ],
+      "m": [
+        [
+          190,
+          92,
+          98
+        ],
+        255
+      ]
+    },
+    "relative": {
+      "S": [
+        0.8,
+        0.8,
+        0.8
+      ],
+      "s": [
+        0.9,
+        0.9,
+        0.9
+      ],
+      "D": [
+        0.66,
+        0.66,
+        0.66
+      ],
+      "h": [
+        1.07,
+        1.07,
+        1.07
+      ],
+      "L": [
+        0.54,
+        0.47,
+        0.47
+      ],
+      "l": [
+        0.98,
+        0.88,
+        0.88
+      ],
+      "u": [
+        0.86,
+        0.76,
+        0.76
+      ]
+    }
+  },
+  "heads": {
+    "m": {
+      "source": {
+        "_doc": "Face modelling source for face_detail: GPT sheet cell with a clean face (tomahawk, male sheet row 0 col 4), registered by its skull anchors (k = 51/50, translation only). inpaint/region are template-head (bulky) master coordinates.",
+        "sheet": "gpt-hair/sheet-male.png",
+        "skull_x0": 1435,
+        "crown": 32,
+        "inpaint": [
+          [
+            86,
+            33,
+            120,
+            47
+          ],
+          [
+            96,
+            55,
+            112,
+            61
+          ]
+        ],
+        "region": [
+          72,
+          30,
+          121,
+          74
+        ],
+        "radius": 5.0,
+        "clamp": [
+          0.72,
+          1.28
+        ],
+        "fade": [
+          6,
+          8
+        ],
+        "gain": 3.0,
+        "bandSoften": true
+      },
+      "expressions": {
+        "hero": [
+          {
+            "at": [
+              89,
+              36
+            ],
+            "rows": [
+              "....bbbbbb....",
+              "..bBBBBBBBBBb.",
+              ".bBBrrrrBBBBBB",
+              "bBb.......bBBB"
+            ]
+          },
+          {
+            "at": [
+              89,
+              40
+            ],
+            "rows": [
+              "...sSSSSSSs...",
+              "..kKKKKKKKKKk.",
+              ".KKKKKKKKKKKKk",
+              "KKwwIIIIIwWWK.",
+              ".kWWIPPHIWWWk.",
+              "..sWIPPIIWWs..",
+              "...ssIIiss....",
+              "....sssss....."
+            ]
+          },
+          {
+            "at": [
+              106,
+              36
+            ],
+            "rows": [
+              "...bbbb...",
+              "..bBBBBBb.",
+              ".BBBrrBBB.",
+              ".Bb....bB.",
+              "..sSSSSs..",
+              "..kKKKKKk.",
+              ".kKKKKKKKK",
+              ".KWIIIwWK.",
+              ".kWPPHIWk.",
+              "..sIIIWs..",
+              "...ssss..."
+            ]
+          },
+          {
+            "at": [
+              97,
+              58
+            ],
+            "rows": [
+              "............ks",
+              ".sLLLLLLLLLLk.",
+              "...ssssssss...",
+              "....llllll....",
+              ".....ssss....."
+            ]
+          }
+        ],
+        "curious": [
+          {
+            "at": [
+              89,
+              34
+            ],
+            "rows": [
+              "....bbbb......",
+              "..bBBBBBBb....",
+              ".bBBrrrBBBBb..",
+              "bBb.....bBBBb.",
+              "Bb.........bBB",
+              "............bB"
+            ]
+          },
+          {
+            "at": [
+              89,
+              39
+            ],
+            "rows": [
+              "...sssssss....",
+              "..kKKKKKKKKk..",
+              ".KKKKKKKKKKKk.",
+              "KkWWWWIIIIWWK.",
+              ".kWWWIPPHIWWK.",
+              "..wWWIPPIIWWk.",
+              "...WWIIIIWWk..",
+              "...sWWWWWkk...",
+              "....ssssss...."
+            ]
+          },
+          {
+            "at": [
+              106,
+              34
+            ],
+            "rows": [
+              "....bbb...",
+              "..bBBBBBb.",
+              ".bBBrBBBBb",
+              ".Bb....bB.",
+              "bB........",
+              "..ssssss..",
+              "..kKKKKKk.",
+              ".kKKKKKKKK",
+              ".KWWIIIWK.",
+              ".KWIPPHWk.",
+              ".kWIPIIW..",
+              "..WWIIWk..",
+              "...sWWk...",
+              "....ss...."
+            ]
+          },
+          {
+            "at": [
+              100,
+              61
+            ],
+            "rows": [
+              ".sLLLs.",
+              "sLMMMLs",
+              "LMMMMML",
+              "sLMMMLs",
+              ".slllS.",
+              "..sss.."
+            ]
+          }
+        ],
+        "laughing": [
+          {
+            "at": [
+              89,
+              33
+            ],
+            "rows": [
+              "......bbbb....",
+              "...bBBBBBBBb..",
+              ".bBBBrrrBBBBb.",
+              "bBb......bBBB.",
+              "Bb..........b."
+            ]
+          },
+          {
+            "at": [
+              89,
+              40
+            ],
+            "rows": [
+              "....kKKKKKk...",
+              "...KKKKKKKKKk.",
+              "..KKk.....kKKk",
+              ".KKk.......kK.",
+              "Kk..........k.",
+              "....ssssss...."
+            ]
+          },
+          {
+            "at": [
+              106,
+              33
+            ],
+            "rows": [
+              "....bbb...",
+              "..bBBBBBb.",
+              ".bBBrrBBBb",
+              ".Bb....bBb",
+              "..........",
+              "..........",
+              "..........",
+              "...kKKKk..",
+              "..KKKKKKKk",
+              ".KKk...kKK",
+              "Kk.......k",
+              "...ssss..."
+            ]
+          },
+          {
+            "at": [
+              97,
+              56
+            ],
+            "rows": [
+              "............k..",
+              ".sk........kK..",
+              "..KKLLLLLLLLKk.",
+              "..kMTTTTTTTTM..",
+              "...MMTTTTTTMk..",
+              "...kMMmmmmMM...",
+              "....LmmmmmL....",
+              ".....lllll.....",
+              ".....ssss......"
+            ]
+          }
+        ],
+        "cautious": [
+          {
+            "at": [
+              88,
+              39
+            ],
+            "rows": [
+              ".bbbbb.........",
+              "BBBBBBBBb......",
+              "bBBrrBBBBBb....",
+              ".....bBBBBBBb..",
+              ".......bBBBBBb.",
+              "..ssSSSSsbBBBB.",
+              ".kKKKKKKKKKKKKk",
+              "KKKWWIIPIIWWKk.",
+              "..kWWIPHIWWk...",
+              "...sssIIsss....",
+              "....sssss......"
+            ]
+          },
+          {
+            "at": [
+              104,
+              39
+            ],
+            "rows": [
+              "......bbbb..",
+              ".....bBBBBBb",
+              "....bBBrBBBb",
+              "...bBBb.....",
+              "..bBBb......",
+              "..BBssSSSs..",
+              ".kKKKKKKKKKk",
+              "..KWIPPIWWKK",
+              "..kWIPHIWk..",
+              "...ssIsss...",
+              "....sss....."
+            ]
+          },
+          {
+            "at": [
+              99,
+              62
+            ],
+            "rows": [
+              "sLLLLLLLLs",
+              ".sllllllS.",
+              "..ssssss.."
+            ]
+          }
+        ]
+      }
+    },
+    "f": {
+      "source": {
+        "_doc": "Face modelling source for face_detail: GPT sheet cell with a clean face (tomahawk, male sheet row 0 col 4), registered by its skull anchors (k = 51/50, translation only). inpaint/region are template-head (bulky) master coordinates.",
+        "sheet": "gpt-hair/sheet-female.png",
+        "skull_x0": 1445,
+        "crown": 41,
+        "inpaint": [
+          [
+            86,
+            33,
+            120,
+            47
+          ],
+          [
+            96,
+            55,
+            112,
+            61
+          ]
+        ],
+        "region": [
+          72,
+          30,
+          121,
+          74
+        ],
+        "radius": 5.0,
+        "clamp": [
+          0.72,
+          1.28
+        ],
+        "fade": [
+          6,
+          8
+        ],
+        "gain": 3.0,
+        "bandSoften": true
+      },
+      "expressions": {
+        "hero": [
+          {
+            "at": [
+              89,
+              36
+            ],
+            "rows": [
+              "....bbbbbb....",
+              "..bBBBBBBBBBb.",
+              ".bBBrrrrBBBBBB",
+              "bBb.......bBBB"
+            ]
+          },
+          {
+            "at": [
+              89,
+              40
+            ],
+            "rows": [
+              "...sSSSSSSs...",
+              "..kKKKKKKKKKk.",
+              ".KKKKKKKKKKKKk",
+              "KKwwIIIIIwWWK.",
+              ".kWWIPPHIWWWk.",
+              "..sWIPPIIWWs..",
+              "...ssIIiss....",
+              "....sssss....."
+            ]
+          },
+          {
+            "at": [
+              106,
+              36
+            ],
+            "rows": [
+              "...bbbb...",
+              "..bBBBBBb.",
+              ".BBBrrBBB.",
+              ".Bb....bB.",
+              "..sSSSSs..",
+              "..kKKKKKk.",
+              ".kKKKKKKKK",
+              ".KWIIIwWK.",
+              ".kWPPHIWk.",
+              "..sIIIWs..",
+              "...ssss..."
+            ]
+          },
+          {
+            "at": [
+              97,
+              58
+            ],
+            "rows": [
+              "............ks",
+              ".sLLLLLLLLLLk.",
+              "...ssssssss...",
+              "....llllll....",
+              ".....ssss....."
+            ]
+          }
+        ],
+        "curious": [
+          {
+            "at": [
+              89,
+              34
+            ],
+            "rows": [
+              "....bbbb......",
+              "..bBBBBBBb....",
+              ".bBBrrrBBBBb..",
+              "bBb.....bBBBb.",
+              "Bb.........bBB",
+              "............bB"
+            ]
+          },
+          {
+            "at": [
+              89,
+              39
+            ],
+            "rows": [
+              "...sssssss....",
+              "..kKKKKKKKKk..",
+              ".KKKKKKKKKKKk.",
+              "KkWWWWIIIIWWK.",
+              ".kWWWIPPHIWWK.",
+              "..wWWIPPIIWWk.",
+              "...WWIIIIWWk..",
+              "...sWWWWWkk...",
+              "....ssssss...."
+            ]
+          },
+          {
+            "at": [
+              106,
+              34
+            ],
+            "rows": [
+              "....bbb...",
+              "..bBBBBBb.",
+              ".bBBrBBBBb",
+              ".Bb....bB.",
+              "bB........",
+              "..ssssss..",
+              "..kKKKKKk.",
+              ".kKKKKKKKK",
+              ".KWWIIIWK.",
+              ".KWIPPHWk.",
+              ".kWIPIIW..",
+              "..WWIIWk..",
+              "...sWWk...",
+              "....ss...."
+            ]
+          },
+          {
+            "at": [
+              100,
+              61
+            ],
+            "rows": [
+              ".sLLLs.",
+              "sLMMMLs",
+              "LMMMMML",
+              "sLMMMLs",
+              ".slllS.",
+              "..sss.."
+            ]
+          }
+        ],
+        "laughing": [
+          {
+            "at": [
+              89,
+              33
+            ],
+            "rows": [
+              "......bbbb....",
+              "...bBBBBBBBb..",
+              ".bBBBrrrBBBBb.",
+              "bBb......bBBB.",
+              "Bb..........b."
+            ]
+          },
+          {
+            "at": [
+              89,
+              40
+            ],
+            "rows": [
+              "....kKKKKKk...",
+              "...KKKKKKKKKk.",
+              "..KKk.....kKKk",
+              ".KKk.......kK.",
+              "Kk..........k.",
+              "....ssssss...."
+            ]
+          },
+          {
+            "at": [
+              106,
+              33
+            ],
+            "rows": [
+              "....bbb...",
+              "..bBBBBBb.",
+              ".bBBrrBBBb",
+              ".Bb....bBb",
+              "..........",
+              "..........",
+              "..........",
+              "...kKKKk..",
+              "..KKKKKKKk",
+              ".KKk...kKK",
+              "Kk.......k",
+              "...ssss..."
+            ]
+          },
+          {
+            "at": [
+              97,
+              56
+            ],
+            "rows": [
+              "............k..",
+              ".sk........kK..",
+              "..KKLLLLLLLLKk.",
+              "..kMTTTTTTTTM..",
+              "...MMTTTTTTMk..",
+              "...kMMmmmmMM...",
+              "....LmmmmmL....",
+              ".....lllll.....",
+              ".....ssss......"
+            ]
+          }
+        ],
+        "cautious": [
+          {
+            "at": [
+              88,
+              39
+            ],
+            "rows": [
+              ".bbbbb.........",
+              "BBBBBBBBb......",
+              "bBBrrBBBBBb....",
+              ".....bBBBBBBb..",
+              ".......bBBBBBb.",
+              "..ssSSSSsbBBBB.",
+              ".kKKKKKKKKKKKKk",
+              "KKKWWIIPIIWWKk.",
+              "..kWWIPHIWWk...",
+              "...sssIIsss....",
+              "....sssss......"
+            ]
+          },
+          {
+            "at": [
+              104,
+              39
+            ],
+            "rows": [
+              "......bbbb..",
+              ".....bBBBBBb",
+              "....bBBrBBBb",
+              "...bBBb.....",
+              "..bBBb......",
+              "..BBssSSSs..",
+              ".kKKKKKKKKKk",
+              "..KWIPPIWWKK",
+              "..kWIPHIWk..",
+              "...ssIsss...",
+              "....sss....."
+            ]
+          },
+          {
+            "at": [
+              99,
+              62
+            ],
+            "rows": [
+              "sLLLLLLLLs",
+              ".sllllllS.",
+              "..ssssss.."
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

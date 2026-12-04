@@ -9,6 +9,7 @@ export interface PracticePickerOption {
   icon: ReactNode;
   title: string;
   description: string;
+  badge?: ReactNode;
   onSelect: () => void;
 }
 
@@ -104,6 +105,7 @@ export default function PracticePickerModal({
                   <strong>{option.title}</strong>
                   <span>{option.description}</span>
                 </span>
+                {option.badge}
                 <span className="practice-picker-arrow" aria-hidden="true">
                   <AppIcon name="chevron-right" size={18} />
                 </span>

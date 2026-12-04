@@ -1,11 +1,17 @@
 import {
   DEFAULT_AVATAR_LOADOUT,
+  formatHairValue,
   getAvatarItem,
+  getBundlePricing,
+  isBundleCatalogItem,
   isFreeStarterCatalogItem,
   isValidAvatarBodyType,
   isValidAvatarCatalogId,
+  isRemovedAvatarItemId,
   isValidAvatarEyeStyle,
   isValidAvatarSkinTone,
+  normalizeAvatarBodyType,
+  parseHairValue,
   type AvatarBaseField,
   type AvatarBodyType,
   type AvatarEyeStyle,
@@ -170,7 +176,9 @@ export function sanitizeOwnedItemIds(raw: unknown): string[] {
   for (const entry of raw) {
     if (typeof entry !== "string") continue;
     const id = entry.trim();
-    if (!id || seen.has(id) || !isValidAvatarCatalogId(id)) continue;
+    if (!id || seen.has(id) || (!isValidAvatarCatalogId(id) && !isRemovedAvatarItemId(id))) continue;
+    const item = getAvatarItem(id);
+    if (item && isBundleCatalogItem(item)) continue;
     seen.add(id);
     valid.push(id);
     if (valid.length >= MAX_OWNED_ITEMS) break;
@@ -188,9 +196,7 @@ export function sanitizeAvatarLoadout(
   const obj = raw as Record<string, unknown>;
 
   const next: AvatarLoadout = {
-    bodyType: isValidAvatarBodyType(obj.bodyType)
-      ? obj.bodyType
-      : DEFAULT_AVATAR_LOADOUT.bodyType,
+    bodyType: normalizeAvatarBodyType(obj.bodyType),
     skinTone: isValidAvatarSkinTone(obj.skinTone)
       ? obj.skinTone
       : DEFAULT_AVATAR_LOADOUT.skinTone,
@@ -215,12 +221,20 @@ export function sanitizeAvatarLoadout(
       continue;
     }
     if (typeof candidate !== "string") continue;
-    const id = candidate.trim();
-    if (!id) continue;
+    const raw = candidate.trim();
+    if (!raw) continue;
+    // Hair values carry a colour ("<styleId>:<colour>"); every other slot stores the bare item ID.
+    const { styleId: id, color } =
+      slot === "hair" ? parseHairValue(raw) : { styleId: raw, color: null };
     const item = getAvatarItem(id);
     if (!item || item.comingSoon || item.slot !== slot) continue;
-    if (!isFreeStarterCatalogItem(item) && !ownedSet.has(id)) continue;
-    next[slot] = item.id;
+    // Retired items (pre-reboot hairs, Ninja set) stay owned but are no longer worn.
+    if (item.retired) {
+      next[slot] = DEFAULT_AVATAR_LOADOUT[slot];
+      continue;
+    }
+    if (!isFreeStarterCatalogItem(item) && !ownedSet.has(item.id)) continue;
+    next[slot] = item.defaultHairColor ? formatHairValue(item.id, color) : item.id;
   }
 
   return next;
@@ -487,6 +501,10 @@ export async function completeStarterMission(
 export async function purchaseAvatarItem(
   itemId: string,
 ): Promise<PurchaseAvatarResult> {
+  const maybeBundle = getAvatarItem(itemId);
+  if (maybeBundle && isBundleCatalogItem(maybeBundle)) {
+    return purchaseAvatarBundle(maybeBundle.id);
+  }
   const op = walletMutationQueue.then(async () => {
     const database = await getProgressDatabase();
     const transaction = database.transaction(WALLET_STORE, "readwrite");
@@ -501,7 +519,7 @@ export async function purchaseAvatarItem(
       await transactionDone(transaction);
       return { ok: false, reason: "not_found" as const, wallet: current };
     }
-    if (item.comingSoon) {
+    if (item.comingSoon || item.retired) {
       await transactionDone(transaction);
       return { ok: false, reason: "coming_soon" as const, wallet: current };
     }
@@ -535,6 +553,194 @@ export async function purchaseAvatarItem(
     await transactionDone(transaction);
     announceWalletUpdated(true);
     return { ok: true, wallet: next };
+  });
+
+  walletMutationQueue = op.then(
+    () => undefined,
+    () => undefined,
+  );
+  return op;
+}
+
+/**
+ * Atomically purchases all unowned pieces of a modular bundle at the discounted
+ * missing-items price, appends only missing piece IDs to `ownedItemIds`, and
+ * equips all bundle pieces into their real slots (zero Firestore schema changes).
+ */
+export async function purchaseAvatarBundle(
+  bundleId: string,
+): Promise<PurchaseAvatarResult> {
+  const op = walletMutationQueue.then(async () => {
+    const database = await getProgressDatabase();
+    const transaction = database.transaction(WALLET_STORE, "readwrite");
+    const store = transaction.objectStore(WALLET_STORE);
+    const existing = (await requestResult(store.get(WALLET_KEY))) as
+      | Partial<AvatarWalletRecord>
+      | undefined;
+    const current = normalizeWalletRecord(existing);
+
+    const bundle = getAvatarItem(bundleId);
+    const pricing = getBundlePricing(bundle, current.ownedItemIds);
+    if (!bundle || !pricing) {
+      await transactionDone(transaction);
+      return { ok: false, reason: "not_found" as const, wallet: current };
+    }
+    if (bundle.comingSoon || bundle.retired) {
+      await transactionDone(transaction);
+      return { ok: false, reason: "coming_soon" as const, wallet: current };
+    }
+    if (pricing.isFullyOwned) {
+      await transactionDone(transaction);
+      return { ok: false, reason: "already_owned" as const, wallet: current };
+    }
+    if (current.coins < pricing.effectivePrice) {
+      await transactionDone(transaction);
+      return {
+        ok: false,
+        reason: "insufficient_coins" as const,
+        wallet: current,
+      };
+    }
+
+    const firstAvatarEventId = "starter:mission-first-avatar";
+    const firstAvatarReward =
+      STARTER_MISSIONS.find((m) => m.id === "mission-first-avatar")
+        ?.rewardCoins ?? 25;
+    const shouldAwardFirstAvatar =
+      !current.processedCoinEvents[firstAvatarEventId];
+
+    const nextEarned =
+      current.lifetimeCoinsEarned +
+      (shouldAwardFirstAvatar ? firstAvatarReward : 0);
+    const nextSpent = current.lifetimeCoinsSpent + pricing.effectivePrice;
+    const nextCoins = Math.max(0, nextEarned - nextSpent);
+    const nextOwned = sanitizeOwnedItemIds([
+      ...current.ownedItemIds,
+      ...pricing.missingIds,
+    ]);
+    const nextEquipped: AvatarLoadout = { ...current.equipped };
+    for (const pieceId of pricing.itemIds) {
+      const piece = getAvatarItem(pieceId);
+      if (piece && !piece.comingSoon) {
+        nextEquipped[piece.slot] = piece.id;
+      }
+    }
+    const nextEvents = shouldAwardFirstAvatar
+      ? capProcessedCoinEvents([
+          ...Object.keys(current.processedCoinEvents),
+          firstAvatarEventId,
+        ])
+      : current.processedCoinEvents;
+
+    const next: AvatarWalletRecord = {
+      ...current,
+      schemaVersion: WALLET_SCHEMA_VERSION,
+      coins: nextCoins,
+      lifetimeCoinsEarned: nextEarned,
+      lifetimeCoinsSpent: nextSpent,
+      ownedItemIds: nextOwned,
+      equipped: sanitizeAvatarLoadout(nextEquipped, new Set(nextOwned)),
+      processedCoinEvents: nextEvents,
+      updatedAt: Math.max(Date.now(), current.updatedAt + 1),
+    };
+
+    store.put(next);
+    await transactionDone(transaction);
+    announceWalletUpdated(true);
+    return { ok: true, wallet: next };
+  });
+
+  walletMutationQueue = op.then(
+    () => undefined,
+    () => undefined,
+  );
+  return op;
+}
+
+/**
+ * Equips or unequips all component pieces of an owned modular bundle into their
+ * real slots (`hair`, `accessory`, `outfit`, `shoes`).
+ */
+export async function equipAvatarBundle(
+  bundleId: string,
+  equip: boolean,
+): Promise<AvatarWalletRecord> {
+  const op = walletMutationQueue.then(async () => {
+    const database = await getProgressDatabase();
+    const transaction = database.transaction(WALLET_STORE, "readwrite");
+    const store = transaction.objectStore(WALLET_STORE);
+    const existing = (await requestResult(store.get(WALLET_KEY))) as
+      | Partial<AvatarWalletRecord>
+      | undefined;
+    const current = normalizeWalletRecord(existing);
+
+    const bundle = getAvatarItem(bundleId);
+    const pricing = getBundlePricing(bundle, current.ownedItemIds);
+    if (!bundle || !pricing || bundle.comingSoon || bundle.retired) {
+      await transactionDone(transaction);
+      return current;
+    }
+    if (equip && !pricing.isFullyOwned) {
+      await transactionDone(transaction);
+      return current;
+    }
+
+    const nextEquipped: AvatarLoadout = { ...current.equipped };
+    for (const pieceId of pricing.itemIds) {
+      const piece = getAvatarItem(pieceId);
+      if (!piece || piece.comingSoon) continue;
+      if (equip) {
+        nextEquipped[piece.slot] = piece.id;
+      } else if (nextEquipped[piece.slot] === piece.id) {
+        nextEquipped[piece.slot] = null;
+      }
+    }
+
+    const firstAvatarEventId = "starter:mission-first-avatar";
+    const firstAvatarReward =
+      STARTER_MISSIONS.find((m) => m.id === "mission-first-avatar")
+        ?.rewardCoins ?? 25;
+    const shouldAwardFirstAvatar =
+      equip && !current.processedCoinEvents[firstAvatarEventId];
+
+    if (
+      loadoutsEqual(current.equipped, nextEquipped) &&
+      !shouldAwardFirstAvatar
+    ) {
+      await transactionDone(transaction);
+      return current;
+    }
+
+    const nextEarned =
+      current.lifetimeCoinsEarned +
+      (shouldAwardFirstAvatar ? firstAvatarReward : 0);
+    const nextSpent = Math.min(current.lifetimeCoinsSpent, nextEarned);
+    const nextCoins = nextEarned - nextSpent;
+    const nextEvents = shouldAwardFirstAvatar
+      ? capProcessedCoinEvents([
+          ...Object.keys(current.processedCoinEvents),
+          firstAvatarEventId,
+        ])
+      : current.processedCoinEvents;
+
+    const next: AvatarWalletRecord = {
+      ...current,
+      schemaVersion: WALLET_SCHEMA_VERSION,
+      coins: nextCoins,
+      lifetimeCoinsEarned: nextEarned,
+      lifetimeCoinsSpent: nextSpent,
+      equipped: sanitizeAvatarLoadout(
+        nextEquipped,
+        new Set(current.ownedItemIds),
+      ),
+      processedCoinEvents: nextEvents,
+      updatedAt: Math.max(Date.now(), current.updatedAt + 1),
+    };
+
+    store.put(next);
+    await transactionDone(transaction);
+    announceWalletUpdated(true);
+    return next;
   });
 
   walletMutationQueue = op.then(
@@ -631,19 +837,32 @@ export async function equipAvatarItem(
       | undefined;
     const current = normalizeWalletRecord(existing);
 
+    // Stored value: hair styles carry a colour suffix; a style picked without one keeps the colour worn now.
+    let value: string | null = null;
     if (itemId !== null) {
-      const item = getAvatarItem(itemId);
-      if (!item || item.comingSoon || item.slot !== slot) {
+      const { styleId, color } =
+        slot === "hair" ? parseHairValue(itemId) : { styleId: itemId, color: null };
+      const item = getAvatarItem(styleId);
+      if (
+        !item ||
+        item.comingSoon ||
+        item.retired ||
+        item.slot !== slot ||
+        isBundleCatalogItem(item)
+      ) {
         await transactionDone(transaction);
         return current;
       }
       if (
         !isFreeStarterCatalogItem(item) &&
-        !current.ownedItemIds.includes(itemId)
+        !current.ownedItemIds.includes(item.id)
       ) {
         await transactionDone(transaction);
         return current;
       }
+      value = item.defaultHairColor
+        ? formatHairValue(item.id, color ?? parseHairValue(current.equipped.hair).color)
+        : item.id;
     }
 
     const firstAvatarEventId = "starter:mission-first-avatar";
@@ -653,7 +872,7 @@ export async function equipAvatarItem(
     const shouldAwardFirstAvatar =
       itemId !== null && !current.processedCoinEvents[firstAvatarEventId];
 
-    if (current.equipped[slot] === itemId && !shouldAwardFirstAvatar) {
+    if (current.equipped[slot] === value && !shouldAwardFirstAvatar) {
       await transactionDone(transaction);
       return current;
     }
@@ -665,7 +884,7 @@ export async function equipAvatarItem(
     const nextCoins = nextEarned - nextSpent;
     const nextEquipped: AvatarLoadout = {
       ...current.equipped,
-      [slot]: itemId,
+      [slot]: value,
     };
     const nextEvents = shouldAwardFirstAvatar
       ? capProcessedCoinEvents([
