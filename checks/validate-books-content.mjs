@@ -48,7 +48,7 @@ const EXPECTED_GRAMMAR_ORDER = [
 
 const CURATED_MODE_COUNTS = {
   "possessives-simple": 10,
-  articles: 5,
+  articles: 10,
   demonstratives: 10,
   "to-be-intro": 10,
   "to-be-yes-no": 10,
@@ -57,6 +57,8 @@ const CURATED_MODE_COUNTS = {
   "there-is-there-are": 10,
   "simple-present": 10,
 };
+
+const MIN_EXERCISES_PER_MODE = 10;
 
 // 1. Validate Livro Intro metadata & 19 grammar topics in exact order 1..19
 assert.equal(LIVRO_INTRO.id, "intro", "Expected book id 'intro'");
@@ -125,7 +127,10 @@ for (let idx = 0; idx < INTRO_GRAMMAR_TOPICS.length; idx += 1) {
     );
   }
 
-  assert(topic.fill_in_gaps.length >= 3, `Expected >= 3 fill_in_gaps in ${topic.id}`);
+  assert(
+    topic.fill_in_gaps.length >= MIN_EXERCISES_PER_MODE,
+    `Expected >= ${MIN_EXERCISES_PER_MODE} fill_in_gaps in ${topic.id}, got ${topic.fill_in_gaps.length}`,
+  );
   for (const item of topic.fill_in_gaps) {
     assert(item.id && item.sentence.includes("___") && item.explanation, `Invalid gap item ${item.id}`);
     assert(!exerciseIds.has(item.id), `Duplicate exercise id: ${item.id}`);
@@ -135,7 +140,10 @@ for (let idx = 0; idx < INTRO_GRAMMAR_TOPICS.length; idx += 1) {
     totalFillGaps += 1;
   }
 
-  assert(topic.multiple_choice.length >= 3, `Expected >= 3 multiple_choice in ${topic.id}`);
+  assert(
+    topic.multiple_choice.length >= MIN_EXERCISES_PER_MODE,
+    `Expected >= ${MIN_EXERCISES_PER_MODE} multiple_choice in ${topic.id}, got ${topic.multiple_choice.length}`,
+  );
   for (const item of topic.multiple_choice) {
     assert(item.id && item.prompt && item.explanation, `Invalid MC item ${item.id}`);
     assert(!exerciseIds.has(item.id), `Duplicate exercise id: ${item.id}`);
@@ -150,7 +158,10 @@ for (let idx = 0; idx < INTRO_GRAMMAR_TOPICS.length; idx += 1) {
     totalMultipleChoice += 1;
   }
 
-  assert(topic.word_scramble.length >= 3, `Expected >= 3 word_scramble in ${topic.id}`);
+  assert(
+    topic.word_scramble.length >= MIN_EXERCISES_PER_MODE,
+    `Expected >= ${MIN_EXERCISES_PER_MODE} word_scramble in ${topic.id}, got ${topic.word_scramble.length}`,
+  );
   for (const item of topic.word_scramble) {
     assert(item.id && item.target && item.ptCue && item.explanation, `Invalid scramble item ${item.id}`);
     assert(!exerciseIds.has(item.id), `Duplicate exercise id: ${item.id}`);
