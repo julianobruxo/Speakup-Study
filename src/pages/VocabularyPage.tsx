@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import AppIcon from "../components/AppIcon";
 import { AppShell, PageHeader } from "../components/AppShell";
-import { CategoryBadgeIcon, OpenBookBadgeIcon } from "../components/BookVisual";
+import { CategoryBadgeIcon } from "../components/BookVisual";
 import { ACTIVE_VOCABULARY_CATEGORIES } from "../content/taxonomy";
 import { getVocabularyEntriesByCategory } from "../content/data/vocabulary";
 import "../styles/estudar.css";
@@ -62,7 +62,15 @@ export default function VocabularyPage() {
             type="button"
           >
             <span className="category-badge category-badge--cyan">
-              <OpenBookBadgeIcon size={32} />
+              <img
+                alt=""
+                aria-hidden="true"
+                className="pixel-ui-icon"
+                draggable={false}
+                height={32}
+                src="/ui/home/icon-book.png"
+                width={32}
+              />
             </span>
             <span className="catalog-card__body">
               <strong className="catalog-card__title">

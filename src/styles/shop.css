@@ -1054,261 +1054,49 @@
 }
 
 /* ==========================================================================
-   Loja chrome (D1: SoT header/sidebar only on /loja, desktop >= 1280px)
+   Loja Outer Chrome Harmonization (Batch 5 — D1 Option A)
+   Inherits unified midnight-indigo sidebar, warm #FAF8F7 canvas, integrated
+   desktop canvas header, and #22226A mobile bars while keeping the internal
+   dark-navy GBA console, rarity cards, pedestal, and PixelAvatar stage 100%
+   intact at their SoT geometry on desktop >= 1280px.
    ========================================================================== */
-
-/* Below the SoT desktop target the Loja keeps the shared chrome: SoT-only art and
-   nav subtitles are rendered but hidden; the legacy art stays visible. */
-.app-shell--shop .shop-chrome-only,
-.app-shell--shop .sidebar-nav__sub {
-  display: none;
-}
-
-.app-shell--shop .shop-chrome-legacy,
-.app-shell--shop .sidebar-nav__text {
-  display: contents;
-}
 
 @media (min-width: 1280px) and (min-height: 600px) {
   .app-shell--shop {
-    --topbar-height: 96px;
-    --sidebar-width: 236px;
+    --shop-header-height: 96px;
   }
 
-  .app-shell--shop .shop-chrome-only,
-  .app-shell--shop .sidebar-nav__sub {
-    display: block;
+  .app-shell--shop .canvas-header {
+    height: var(--shop-header-height);
+    max-width: none;
+    margin: 0;
+    padding: 12px 26px 8px 26px;
+    align-items: center;
   }
 
-  .app-shell--shop .shop-chrome-legacy {
-    display: none;
-  }
-
-  .app-shell--shop .shell-main,
-  .app-shell--shop .app-content {
-    background: #e2f2ff;
-  }
-
-  .app-shell--shop .app-topbar {
-    padding: 0 23px 0 24px;
-    background: #e3f3ff;
-    border-bottom: 4px solid #031134;
-    box-shadow: inset 0 0 0 3px #e3f3ff, inset 0 0 0 5px #a0cbf5;
-  }
-
-  .app-shell--shop .app-topbar__brand {
-    gap: 15px;
-    padding: 0;
-    border: 0;
-  }
-
-  .app-shell--shop .app-topbar__brand:hover {
-    background: transparent;
-    filter: brightness(1.05);
-  }
-
-  .app-shell--shop .app-topbar__wordmark {
-    font-size: 38px;
-    letter-spacing: 0.04em;
-    color: #1f5bd6;
-    text-shadow: 0 2px 0 #ffffff;
-  }
-
-  .app-shell--shop .app-topbar__actions {
-    gap: 16px;
-  }
-
-  .app-shell--shop .coin-pill {
-    position: relative;
-    /* SoT width; 3+ digit balances grow the pill (leftwards) instead of spilling into the profile pill */
-    min-width: 255px;
-    height: 53px;
-    padding: 0;
-    border: 3px solid #00061f;
-    border-radius: 10px;
-    background: #112750;
-    box-shadow: inset 0 0 0 2px #23407a;
-  }
-
-  .app-shell--shop .coin-pill__inner {
-    width: 100%;
-    min-height: 0;
-    padding: 0 13px 0 61px; /* 13px keeps the 2-digit SoT state at exactly 255px wide */
-    justify-content: flex-start;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-  }
-
-  .app-shell--shop .coin-pill__coin-lg {
-    position: absolute;
-    left: -2px;
-    top: -4px;
-    display: block;
-  }
-
-  .app-shell--shop .coin-pill__count {
-    font-size: 32px;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    color: #f1d66b;
-    text-shadow: 0 2px 0 #3a2a05;
-  }
-
-  .app-shell--shop .topbar-profile {
-    width: 260px;
-    height: 61px;
-    gap: 8px;
-    padding: 0 6px 0 5px;
-    border: 3px solid #000a34;
-    border-radius: 31px;
-    background: #1964e3;
-    box-shadow: inset 0 2px 0 #4f8ff0;
-  }
-
-  .app-shell--shop .topbar-profile__avatar {
-    width: 48px;
-    height: 48px;
-    border: 2px solid #000a34;
-    background: #0f2b66;
-  }
-
-  .app-shell--shop .topbar-profile__avatar > svg {
-    width: 44px;
-    height: 44px;
-  }
-
-  .app-shell--shop .topbar-profile__copy {
-    line-height: 1.12;
-  }
-
-  .app-shell--shop .topbar-profile__copy strong {
-    font-family: var(--font-condensed);
-    font-size: 17.5px;
-    font-weight: 700;
-    color: #ecfdff;
-    max-width: 190px;
-  }
-
-  .app-shell--shop .topbar-profile__copy span {
-    font-family: var(--font-condensed);
-    font-size: 17px;
-    font-weight: 500;
-    color: #cfe3ff;
-    max-width: 190px;
-  }
-
-  .app-shell--shop .desktop-sidebar {
-    padding: 14px 0 23px;
-    background: #c1e3ff;
-    border-right: 3px solid #001031;
-  }
-
-  .app-shell--shop .sidebar-nav {
-    gap: 0;
-  }
-
-  .app-shell--shop .sidebar-nav__item {
-    height: 88px;
-    padding: 0 10px 0 24px;
-    gap: 14px;
-    border: 0;
-    border-bottom: 3px solid #001031;
-    border-radius: 0;
-    color: #00102b;
-    font-family: var(--font-condensed);
-  }
-
-  .app-shell--shop .sidebar-nav__item:hover:not(.is-active) {
-    background: #d4ecff;
-    border-color: #001031;
-  }
-
-  .app-shell--shop .sidebar-nav__item.is-active {
-    background: #1962e3;
-    color: #ffffff;
-    border: 0;
-    border-top: 3px solid #00133e;
-    border-bottom: 3px solid #00133e;
-    box-shadow: none;
-  }
-
-  .app-shell--shop .sidebar-nav__icon {
-    width: 46px;
-    height: auto;
-  }
-
-  .app-shell--shop .sidebar-nav__text {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-    min-width: 0;
-    max-width: 132px;
-  }
-
-  .app-shell--shop .sidebar-nav__label {
-    font-size: 27px;
-    font-weight: 700;
-    line-height: 1.05;
-  }
-
-  .app-shell--shop .sidebar-nav__sub {
-    font-size: 17px;
-    font-weight: 500;
-    line-height: 1.12;
-    white-space: normal;
-  }
-
-  .app-shell--shop .sidebar-footer {
-    padding: 0 26px 0 28px;
-  }
-
-  .app-shell--shop .sidebar-streak {
-    height: 75px;
-    padding: 8px 20px 8px 22px;
-    border: 0;
-    border-radius: 6px;
-    background: #ffffff;
-    box-shadow: 0 2px 0 rgba(0, 16, 49, 0.18);
-  }
-
-  .app-shell--shop .sidebar-streak__value {
-    font-family: var(--font-condensed);
-    font-size: 31px;
-    font-weight: 700;
-    color: #0b1b3a;
-  }
-
-  .app-shell--shop .sidebar-streak__label {
-    font-family: var(--font-condensed);
-    font-size: 22px;
-    font-weight: 700;
-    color: #0b1b3a;
-    line-height: 1;
-  }
-
-  /* ---- SoT 1376x768 layout: stage column + full-height console ---- */
+  /* ---- 1376x768 layout: stage column + full-height dark-navy GBA console ---- */
 
   .shop-page {
     max-width: none;
     margin: 0;
     padding: 0;
-    /* Fills the viewport at the 768px SoT; below ~746px of viewport the page scrolls instead of
+    /* Fills the viewport at 768px; below ~746px the page scrolls instead of
        squeezing the 1:1 stage. The console height stays definite so it scrolls internally. */
-    height: calc(100dvh - var(--topbar-height));
+    height: calc(100dvh - var(--shop-header-height));
     min-height: 650px;
   }
 
   .shop-workspace {
-    /* 435px at the 1376 SoT; below it the stage gives way first so the console keeps ~SoT width. */
-    grid-template-columns: clamp(360px, calc(100vw - 941px), 435px) minmax(0, 1fr);
+    /* 457px left stage column with 214px unified sidebar keeps the 679px GBA console
+       at x=671..1350 and the avatar/pedestal at their exact SoT coordinates. */
+    grid-template-columns: clamp(360px, calc(100vw - 919px), 457px) minmax(0, 1fr);
     gap: 0;
     height: 100%;
     align-items: stretch;
   }
 
   .shop-stage {
-    padding-left: 4px;
+    padding-left: 26px;
   }
 
   .shop-console {

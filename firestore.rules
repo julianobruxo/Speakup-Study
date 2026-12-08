@@ -44,7 +44,7 @@ rules_version = '2';
 // Collection: leaderboard_weekly/{weekKey}/entries
 // Document ID: {uid} (Firebase Auth UID)
 // Visibility: Readable by any authenticated user; creatable/updatable only by owner {uid}; deletes denied (allow delete: if false)
-// Fields (all required; NO PII such as email, photoURL, fullName, or classCode):
+// Fields (required unless marked optional; NO PII):
 //   - displayName: string (required, length 1..28) - player display nickname
 //   - avatarId: string (required, enum of 12 allowed avatar IDs) - chosen avatar icon
 //   - avatarTone: string (required, enum of 5 allowed tones) - avatar accent color
@@ -52,11 +52,12 @@ rules_version = '2';
 //   - totalXp: int (required, 0..10000000; <= 50000 on create; bounded +0..500 per update) - cumulative XP
 //   - weekKey: string (required, matches path {weekKey} and ^[0-9]{4}-[0-9]{2}-[0-9]{2}$, immutable on update)
 //   - updatedAt: timestamp | string (required, string max 64 chars) - last sync timestamp
+//   - avatarLoadout: map | null (optional; when non-null, exact 8 equipped avatar slots validated via isValidEquippedMap; NO PII) - equipped avatar customization snapshot
 //
 // Collection: leaderboard_monthly/{monthKey}/entries
 // Document ID: {uid} (Firebase Auth UID)
 // Visibility: Readable by any authenticated user; creatable/updatable only by owner {uid} during active America/Sao_Paulo (UTC-3) month; deletes denied (allow delete: if false)
-// Fields (all required; NO PII such as email, photoURL, fullName, or classCode):
+// Fields (required unless marked optional; NO PII):
 //   - displayName: string (required, length 1..28) - player display nickname
 //   - avatarId: string (required, enum of 12 allowed avatar IDs) - chosen avatar icon
 //   - avatarTone: string (required, enum of 5 allowed tones) - avatar accent color
@@ -65,6 +66,7 @@ rules_version = '2';
 //   - monthKey: string (required, matches path {monthKey} and ^[0-9]{4}-[0-9]{2}$, immutable on update, restricted to active America/Sao_Paulo (UTC-3) month via request.time)
 //   - xpUpdatedAt: timestamp (required; must equal request.time on create and on monthlyXp increase; immutable otherwise) - server-enforced tiebreaker timestamp for last XP gain
 //   - updatedAt: timestamp | string (required, string max 64 chars) - last sync timestamp
+//   - avatarLoadout: map | null (optional; when non-null, exact 8 equipped avatar slots validated via isValidEquippedMap; NO PII) - equipped avatar customization snapshot
 //
 // ===============================================================
 
@@ -274,7 +276,7 @@ service cloud.firestore {
 
     // Strict schema validator for leaderboard_weekly/{weekKey}/entries/{uid}
     function isValidLeaderboardEntry(data, weekKey) {
-      let allowedFields = [
+      let requiredFields = [
         'displayName',
         'avatarId',
         'avatarTone',
@@ -283,9 +285,19 @@ service cloud.firestore {
         'weekKey',
         'updatedAt'
       ];
+      let allowedFields = [
+        'displayName',
+        'avatarId',
+        'avatarTone',
+        'weeklyXp',
+        'totalXp',
+        'weekKey',
+        'updatedAt',
+        'avatarLoadout'
+      ];
       return isValidWeekKey(weekKey) &&
              hasOnlyAllowedFields(data, allowedFields) &&
-             hasRequiredFields(data, allowedFields) &&
+             hasRequiredFields(data, requiredFields) &&
              data.weekKey == weekKey &&
              isValidDisplayName(data.displayName) &&
              isValidAvatarId(data.avatarId) &&
@@ -293,7 +305,10 @@ service cloud.firestore {
              isValidWeeklyXp(data.weeklyXp) &&
              isValidTotalXp(data.totalXp) &&
              data.weeklyXp <= data.totalXp &&
-             isValidUpdatedAt(data.updatedAt);
+             isValidUpdatedAt(data.updatedAt) &&
+             (!('avatarLoadout' in data) ||
+              data.avatarLoadout == null ||
+              isValidEquippedMap(data.avatarLoadout));
     }
 
     // Enforce bounded XP growth and immutable weekKey on leaderboard entry updates
@@ -305,7 +320,7 @@ service cloud.firestore {
 
     // Strict schema validator for leaderboard_monthly/{monthKey}/entries/{uid}
     function isValidMonthlyLeaderboardEntry(data, monthKey) {
-      let allowedFields = [
+      let requiredFields = [
         'displayName',
         'avatarId',
         'avatarTone',
@@ -315,9 +330,20 @@ service cloud.firestore {
         'xpUpdatedAt',
         'updatedAt'
       ];
+      let allowedFields = [
+        'displayName',
+        'avatarId',
+        'avatarTone',
+        'monthlyXp',
+        'totalXp',
+        'monthKey',
+        'xpUpdatedAt',
+        'updatedAt',
+        'avatarLoadout'
+      ];
       return isValidMonthKey(monthKey) &&
              hasOnlyAllowedFields(data, allowedFields) &&
-             hasRequiredFields(data, allowedFields) &&
+             hasRequiredFields(data, requiredFields) &&
              data.monthKey == monthKey &&
              isValidDisplayName(data.displayName) &&
              isValidAvatarId(data.avatarId) &&
@@ -326,7 +352,10 @@ service cloud.firestore {
              isValidTotalXp(data.totalXp) &&
              data.monthlyXp <= data.totalXp &&
              data.xpUpdatedAt is timestamp &&
-             isValidUpdatedAt(data.updatedAt);
+             isValidUpdatedAt(data.updatedAt) &&
+             (!('avatarLoadout' in data) ||
+              data.avatarLoadout == null ||
+              isValidEquippedMap(data.avatarLoadout));
     }
 
     // Enforce bounded XP growth, immutable monthKey, and server-timestamp xpUpdatedAt on XP gain (immutable otherwise)

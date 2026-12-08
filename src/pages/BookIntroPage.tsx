@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppIcon from "../components/AppIcon";
 import { AppShell } from "../components/AppShell";
-import { CategoryBadgeIcon, OpenBookBadgeIcon } from "../components/BookVisual";
+import { CategoryBadgeIcon } from "../components/BookVisual";
 import PracticePickerModal, {
   type PracticePickerOption,
 } from "../components/PracticePickerModal";
@@ -18,6 +18,7 @@ import {
 import { useEngagement } from "../services/progress/useEngagement";
 import { getCollectionMasteryRatio } from "../services/progress/spacedRepetition";
 import { useSpacedRepetition } from "../services/progress/useSpacedRepetition";
+import { getLeagueTierProgress } from "../services/progress/leagues";
 import { fetchGlobalWeeklyStandings } from "../services/firebase/leaderboardSync";
 import { subscribeAuthStatus, type AuthStatus } from "../services/firebase/auth";
 import "../styles/estudar.css";
@@ -40,33 +41,23 @@ type PickerTarget = {
   subtitle: string;
 } | null;
 
-function ProgressDots({ ratio }: { ratio: number }) {
+function ProgressBar({ ratio }: { ratio: number }) {
   const clamped = Math.max(0, Math.min(1, ratio));
-  const activeIndex = Math.min(4, Math.floor(clamped * 5));
-  const isComplete = clamped >= 1;
+  const pct = Math.round(clamped * 100);
 
   return (
     <div
-      aria-label={`Progresso: ${Math.round(clamped * 100)}%`}
-      className="progress-dots"
+      aria-label={`Progresso: ${pct}%`}
+      aria-valuemax={100}
+      aria-valuemin={0}
+      aria-valuenow={pct}
+      className="progress-track category-card__progress"
+      role="progressbar"
     >
-      {[0, 1, 2, 3, 4].map((segment) => {
-        if (isComplete) {
-          return (
-            <span
-              className={`progress-dot ${segment === 4 ? "progress-dot--active" : "progress-dot--done"}`}
-              key={segment}
-            />
-          );
-        }
-        const cls =
-          segment < activeIndex
-            ? "progress-dot progress-dot--done"
-            : segment === activeIndex
-              ? "progress-dot progress-dot--active"
-              : "progress-dot";
-        return <span className={cls} key={segment} />;
-      })}
+      <div
+        className="progress-fill"
+        style={{ width: pct > 0 ? `${Math.max(8, pct)}%` : "0%" }}
+      />
     </div>
   );
 }
@@ -129,7 +120,17 @@ export default function BookIntroPage({
     ? [
         {
           id: "flashcards",
-          icon: <AppIcon name="book" size={20} />,
+          icon: (
+            <img
+              alt=""
+              aria-hidden="true"
+              className="pixel-ui-icon"
+              draggable={false}
+              height={34}
+              src="/ui/home/icon-flashcards.png"
+              width={34}
+            />
+          ),
           title: "Flashcards",
           description: "Veja a imagem, ouça em inglês e vire para conferir.",
           badge: (
@@ -150,7 +151,17 @@ export default function BookIntroPage({
         },
         {
           id: "memory",
-          icon: <AppIcon name="grid" size={20} />,
+          icon: (
+            <img
+              alt=""
+              aria-hidden="true"
+              className="pixel-ui-icon"
+              draggable={false}
+              height={34}
+              src="/ui/home/icon-gamepad.png"
+              width={34}
+            />
+          ),
           title: "Jogo da Memória",
           description: "Encontre os pares entre inglês, imagem e português.",
           badge: (
@@ -171,7 +182,17 @@ export default function BookIntroPage({
         },
         {
           id: "quiz",
-          icon: <AppIcon name="sparkles" size={20} />,
+          icon: (
+            <img
+              alt=""
+              aria-hidden="true"
+              className="pixel-ui-icon"
+              draggable={false}
+              height={34}
+              src="/ui/home/icon-target.png"
+              width={34}
+            />
+          ),
           title: "Quiz Rápido",
           description: "Veja a imagem e escolha a palavra em inglês antes do tempo acabar.",
           badge: (
@@ -200,99 +221,108 @@ export default function BookIntroPage({
       dialogOpen={pickerTarget !== null}
     >
       <div className="estudar-page">
-        {/* Top Bar: Clean Book Selector Dropdown (VSoT 1:1) */}
-        <div
-          className="book-selector-wrap"
-          ref={selectorRef}
-          role="navigation"
-          aria-label="Seletor de livro"
-        >
-          <button
-            aria-expanded={bookMenuOpen}
-            aria-haspopup="listbox"
-            className="book-selector"
-            onClick={() => setBookMenuOpen((open) => !open)}
-            type="button"
+        {/* Top Controls Row: Book Selector + 16-Bit Golden Segmented Tabs */}
+        <div className="estudar-controls-row">
+          <div
+            className="book-selector-wrap"
+            ref={selectorRef}
+            role="navigation"
+            aria-label="Seletor de livro"
           >
-            <span className="book-selector__left">
-              <OpenBookBadgeIcon size={24} />
-              <span className="book-selector__label">{LIVRO_INTRO.title}</span>
-            </span>
-            <span className="book-selector__chevron" aria-hidden="true">
-              <svg
-                fill="none"
-                height="18"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                viewBox="0 0 24 24"
-                width="18"
-              >
-                <path d="M6 9l6 6 6-6" />
-              </svg>
-            </span>
-          </button>
+            <button
+              aria-expanded={bookMenuOpen}
+              aria-haspopup="listbox"
+              className="book-selector"
+              onClick={() => setBookMenuOpen((open) => !open)}
+              type="button"
+            >
+              <span className="book-selector__left">
+                <img
+                  alt=""
+                  aria-hidden="true"
+                  className="pixel-ui-icon"
+                  draggable={false}
+                  height={26}
+                  src="/ui/home/icon-book.png"
+                  width={26}
+                />
+                <span className="book-selector__label">{LIVRO_INTRO.title}</span>
+              </span>
+              <span className="book-selector__chevron" aria-hidden="true">
+                <svg
+                  fill="none"
+                  height="18"
+                  stroke="currentColor"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2.2"
+                  viewBox="0 0 24 24"
+                  width="18"
+                >
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </span>
+            </button>
 
-          {bookMenuOpen && (
-            <div className="book-selector-menu" role="listbox">
-              {BOOKS.map((book) => (
+            {bookMenuOpen && (
+              <div className="book-selector-menu" role="listbox">
+                {BOOKS.map((book) => (
+                  <button
+                    aria-selected={book.active}
+                    className={`book-selector-option ${book.active ? "is-active" : ""}`}
+                    key={book.id}
+                    onClick={() => {
+                      setBookMenuOpen(false);
+                      navigate(
+                        section === "gramatica"
+                          ? "/livro/intro/gramatica"
+                          : "/livro/intro/vocabulario",
+                      );
+                    }}
+                    role="option"
+                    type="button"
+                  >
+                    <span>{book.label}</span>
+                    <span className="pill-tag pill-tag--blue">Ativo</span>
+                  </button>
+                ))}
                 <button
-                  aria-selected={book.active}
-                  className={`book-selector-option ${book.active ? "is-active" : ""}`}
-                  key={book.id}
-                  onClick={() => {
-                    setBookMenuOpen(false);
-                    navigate(
-                      section === "gramatica"
-                        ? "/livro/intro/gramatica"
-                        : "/livro/intro/vocabulario",
-                    );
-                  }}
+                  className="book-selector-option"
+                  disabled
                   role="option"
                   type="button"
                 >
-                  <span>{book.label}</span>
-                  <span className="pill-tag pill-tag--blue">Ativo</span>
+                  <span>Livro 1</span>
+                  <span className="pill-tag">Em breve</span>
                 </button>
-              ))}
-              <button
-                className="book-selector-option"
-                disabled
-                role="option"
-                type="button"
-              >
-                <span>Livro 1</span>
-                <span className="pill-tag">Em breve</span>
-              </button>
-            </div>
-          )}
-        </div>
+              </div>
+            )}
+          </div>
 
-        {/* Horizontal Underline Tabs (VSoT 1:1) */}
-        <div
-          aria-label="Áreas do Livro Intro"
-          className="estudar-tabs"
-          role="tablist"
-        >
-          <button
-            aria-selected={section === "gramatica"}
-            className={`estudar-tab ${section === "gramatica" ? "is-active" : ""}`}
-            onClick={() => navigate("/livro/intro/gramatica")}
-            role="tab"
-            type="button"
+          <div
+            aria-label="Áreas do Livro Intro"
+            className="su-segmented-tabs estudar-segmented-tabs"
+            role="tablist"
           >
-            Gramática
-          </button>
-          <button
-            aria-selected={section === "vocabulario"}
-            className={`estudar-tab ${section === "vocabulario" ? "is-active" : ""}`}
-            onClick={() => navigate("/livro/intro/vocabulario")}
-            role="tab"
-            type="button"
-          >
-            Vocabulário
-          </button>
+            <button
+              aria-selected={section === "gramatica"}
+              className={`su-segmented-tab ${section === "gramatica" ? "is-active" : ""}`}
+              onClick={() => navigate("/livro/intro/gramatica")}
+              role="tab"
+              type="button"
+            >
+              Gramática
+            </button>
+            <button
+              aria-selected={section === "vocabulario"}
+              className={`su-segmented-tab ${section === "vocabulario" ? "is-active" : ""}`}
+              onClick={() => navigate("/livro/intro/vocabulario")}
+              role="tab"
+              type="button"
+            >
+              Vocabulário
+            </button>
+          </div>
         </div>
 
         {/* 2-Column Category Grid + Right-Rail Leaderboard */}
@@ -302,45 +332,52 @@ export default function BookIntroPage({
               aria-label="Revisão espaçada do dia"
               className="srs-review-banner"
             >
-              <div className="srs-review-banner__copy">
-                <div className="srs-review-banner__kicker-row">
-                  <span className="pill-tag pill-tag--blue">
-                    Revisão Espaçada
-                  </span>
-                  <XpYieldBadge
-                    percent={
-                      getActivityXpYield(snapshot, "review:intro").percent
-                    }
-                  />
-                  <span className="srs-review-banner__sync">
-                    {authStatus.isGoogleLinked
-                      ? "Sincronizado na nuvem"
-                      : authStatus.configured
-                        ? "Conecte Google no Perfil para sincronizar"
-                        : "Salvo neste aparelho"}
-                  </span>
+              <div className="srs-review-banner__lead">
+                <img
+                  alt=""
+                  aria-hidden="true"
+                  className="pixel-ui-icon srs-review-banner__icon"
+                  draggable={false}
+                  height={40}
+                  src="/ui/home/icon-target.png"
+                  width={40}
+                />
+                <div className="srs-review-banner__copy">
+                  <div className="srs-review-banner__kicker-row">
+                    <span className="pill-tag pill-tag--amber">
+                      Revisão Espaçada
+                    </span>
+                    <XpYieldBadge
+                      percent={
+                        getActivityXpYield(snapshot, "review:intro").percent
+                      }
+                    />
+                    <span className="srs-review-banner__sync">
+                      {authStatus.isGoogleLinked
+                        ? "Sincronizado na nuvem"
+                        : authStatus.configured
+                          ? "Conecte Google no Perfil para sincronizar"
+                          : "Salvo neste aparelho"}
+                    </span>
+                  </div>
+                  <h2 className="srs-review-banner__title">
+                    {dueCount > 0
+                      ? `${dueCount} ${dueCount === 1 ? "item pronto" : "itens prontos"} para revisar hoje`
+                      : srsItems.length > 0
+                        ? "Revisão do dia em dia!"
+                        : "Revisão do dia"}
+                  </h2>
+                  <p className="srs-review-banner__desc">
+                    {dueCount > 0
+                      ? "Itens que você errou voltam primeiro para fixar na memória."
+                      : srsItems.length > 0
+                        ? `${srsItems.length} itens acompanhados. Volte quando novos itens vencerem.`
+                        : "Pratique Gramática ou Vocabulário para criar sua fila personalizada."}
+                  </p>
                 </div>
-                <h2 className="srs-review-banner__title">
-                  {dueCount > 0
-                    ? `${dueCount} ${dueCount === 1 ? "item pronto" : "itens prontos"} para revisar hoje`
-                    : srsItems.length > 0
-                      ? "Revisão do dia em dia!"
-                      : "Revisão do dia"}
-                </h2>
-                <p className="srs-review-banner__desc">
-                  {dueCount > 0
-                    ? "Itens que você errou voltam primeiro para fixar na memória."
-                    : srsItems.length > 0
-                      ? `${srsItems.length} itens acompanhados. Volte quando novos itens vencerem.`
-                      : "Pratique Gramática ou Vocabulário para criar sua fila personalizada."}
-                </p>
               </div>
               <button
-                className={
-                  dueCount > 0
-                    ? "btn-3d-primary btn-3d-primary--sm btn-tactile"
-                    : "btn-pill-outline btn-tactile"
-                }
+                className="btn-3d-primary btn-3d-primary--sm btn-tactile"
                 onClick={() => navigate("/livro/intro/revisao")}
                 type="button"
               >
@@ -399,7 +436,7 @@ export default function BookIntroPage({
                         {set.items.length} palavras
                       </p>
                       <div className="category-card__footer">
-                        <ProgressDots ratio={ratio} />
+                        <ProgressBar ratio={ratio} />
                       </div>
                     </button>
                   );
@@ -453,7 +490,7 @@ export default function BookIntroPage({
                       </p>
                       <p className="category-card__summary">{topic.summary}</p>
                       <div className="category-card__footer">
-                        <ProgressDots ratio={masteryRatio} />
+                        <ProgressBar ratio={masteryRatio} />
                       </div>
                     </button>
                   );
@@ -482,6 +519,7 @@ function EstudarLeaderboardRail({
 }: {
   snapshot: EngagementSnapshot | null;
 }) {
+  const navigate = useNavigate();
   const localStandings = snapshot ? getLeagueStandings(snapshot) : [];
   const [liveState, setLiveState] = useState<{
     standings: LeagueStanding[];
@@ -495,6 +533,7 @@ function EstudarLeaderboardRail({
   const displayName = snapshot?.profile.displayName ?? "";
   const avatarId = snapshot?.profile.avatarId ?? "fox";
   const avatarTone = snapshot?.profile.avatarTone ?? "cyan";
+  const tierProgress = getLeagueTierProgress(weeklyXp);
 
   useEffect(() => {
     if (!snapshot) return;
@@ -520,11 +559,31 @@ function EstudarLeaderboardRail({
 
   return (
     <aside aria-label="Ranking semanal" className="leaderboard-card">
-      <div className="leaderboard-card__header">
-        <div>
-          <h2 className="leaderboard-card__title">Leaderboard</h2>
-          <p className="leaderboard-card__subtitle">Liga</p>
+      <button
+        aria-label={`Abrir ${tierProgress.tier.name}`}
+        className="leaderboard-card__crest-banner"
+        onClick={() => navigate("/liga")}
+        type="button"
+      >
+        <img
+          alt=""
+          aria-hidden="true"
+          className="pixel-ui-icon leaderboard-card__crest-img"
+          draggable={false}
+          height={40}
+          src="/ui/home/icon-league-crest.png"
+          width={40}
+        />
+        <div className="leaderboard-card__crest-copy">
+          <h2 className="leaderboard-card__title">{tierProgress.tier.name}</h2>
+          <p className="leaderboard-card__subtitle">Ranking semanal</p>
         </div>
+        <span className="leaderboard-card__chevron" aria-hidden="true">
+          <AppIcon name="chevron-right" size={18} />
+        </span>
+      </button>
+
+      <div className="leaderboard-card__timer-row">
         <span className="leaderboard-card__timer">{getWeekRemaining()}</span>
       </div>
 

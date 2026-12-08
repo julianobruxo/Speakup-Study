@@ -400,9 +400,21 @@ export default function BookVocabularyMemoryPage() {
 
       <div className="memory-body">
         <div className="memory-stats">
-          <span>
-            <strong>{vocabSet.title}</strong> · Rodada {roundNumber}
-            {cycleNumber > 1 ? ` (Ciclo ${cycleNumber})` : ""}
+          <span className="memory-stats__lead">
+            <img
+              alt=""
+              aria-hidden="true"
+              className="pixel-ui-icon"
+              draggable={false}
+              height={26}
+              src="/ui/home/icon-gamepad.png"
+              width={26}
+            />
+            <span>
+              <strong className="memory-stats__title">{vocabSet.title}</strong> ·
+              Rodada {roundNumber}
+              {cycleNumber > 1 ? ` (Ciclo ${cycleNumber})` : ""}
+            </span>
           </span>
           <span className="memory-stats__progress">
             Vistas:{" "}
@@ -518,7 +530,14 @@ export default function BookVocabularyMemoryPage() {
                       className="memory-tile__back-emblem"
                       aria-hidden="true"
                     >
-                      <AppIcon name="grid" size={20} />
+                      <img
+                        alt=""
+                        className="pixel-ui-icon"
+                        draggable={false}
+                        height={24}
+                        src="/ui/home/sparkle.png"
+                        width={24}
+                      />
                     </span>
                   </span>
                   <span

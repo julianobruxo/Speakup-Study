@@ -253,8 +253,15 @@ export default function OnboardingWizard({
       {step === 1 && (
         <div className="onboarding-pane onboarding-guide-list">
           <div className="onboarding-guide-item">
-            <span className="category-badge category-badge--sm category-badge--orange" aria-hidden="true">
-              <AppIcon name="book" size={18} />
+            <span className="onboarding-guide-icon onboarding-guide-icon--sky" aria-hidden="true">
+              <img
+                alt=""
+                className="pixel-ui-icon"
+                draggable={false}
+                height={24}
+                src="/ui/home/icon-book.png"
+                width={24}
+              />
             </span>
             <div>
               <strong>Estudar · Livro Intro</strong>
@@ -266,8 +273,15 @@ export default function OnboardingWizard({
           </div>
 
           <div className="onboarding-guide-item">
-            <span className="category-badge category-badge--sm category-badge--purple" aria-hidden="true">
-              <AppIcon name="sparkles" size={18} />
+            <span className="onboarding-guide-icon onboarding-guide-icon--purple" aria-hidden="true">
+              <img
+                alt=""
+                className="pixel-ui-icon"
+                draggable={false}
+                height={24}
+                src="/ui/home/sparkle.png"
+                width={24}
+              />
             </span>
             <div>
               <strong>Revisão do Dia (Revisão Espaçada)</strong>
@@ -279,8 +293,15 @@ export default function OnboardingWizard({
           </div>
 
           <div className="onboarding-guide-item">
-            <span className="category-badge category-badge--sm category-badge--green" aria-hidden="true">
-              <AppIcon name="trophy" size={18} />
+            <span className="onboarding-guide-icon onboarding-guide-icon--amber" aria-hidden="true">
+              <img
+                alt=""
+                className="pixel-ui-icon"
+                draggable={false}
+                height={24}
+                src="/ui/home/icon-medal.png"
+                width={24}
+              />
             </span>
             <div>
               <strong>XP, Sequência e Conquistas</strong>
@@ -296,8 +317,8 @@ export default function OnboardingWizard({
       {step === 2 && (
         <div className="onboarding-pane onboarding-sync-box">
           <div className="onboarding-guide-item">
-            <span className="category-badge category-badge--sm category-badge--cyan" aria-hidden="true">
-              <AppIcon name="check" size={18} />
+            <span className="onboarding-guide-icon onboarding-guide-icon--success" aria-hidden="true">
+              <AppIcon name="check" size={20} />
             </span>
             <div>
               <strong>Funciona offline desde já</strong>
@@ -309,8 +330,8 @@ export default function OnboardingWizard({
           </div>
 
           <div className="onboarding-guide-item">
-            <span className="category-badge category-badge--sm category-badge--green" aria-hidden="true">
-              <AppIcon name="user" size={18} />
+            <span className="onboarding-guide-icon onboarding-guide-icon--sky" aria-hidden="true">
+              <AppIcon name="user" size={20} />
             </span>
             <div>
               <strong>Sincronize entre celular e computador</strong>

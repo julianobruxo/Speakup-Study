@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AppShell, PageHeader } from "../components/AppShell";
+import PixelAvatar from "../components/PixelAvatar";
+import type { AvatarLoadout } from "../content/avatars/catalog";
 import {
   fetchFrozenMonthlyTop5,
   fetchGlobalMonthlyStandings,
@@ -15,23 +17,46 @@ import {
   getMonthRemaining,
   getPreviousMonthKey,
   getWeekRemaining,
-  sanitizeAvatarTone,
   type LeagueStanding,
 } from "../services/progress/engagement";
+import {
+  getLeagueAvatarBackdrop,
+  resolveLeagueParticipantAvatar,
+} from "../services/progress/leagueAvatars";
 import {
   getLeagueTierProgress,
   LEAGUE_TIERS,
 } from "../services/progress/leagues";
+import { useAvatarWallet } from "../services/progress/useAvatarWallet";
 import { useEngagement } from "../services/progress/useEngagement";
 import "../styles/dashboard.css";
 
 type LeagueTab = "semanal" | "mensal";
 
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "E";
-  if (parts.length === 1) return parts[0].slice(0, 1).toUpperCase();
-  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+function LeagueAvatarChip({
+  item,
+  playerEquipped,
+}: {
+  item: LeagueStanding;
+  playerEquipped?: AvatarLoadout | null;
+}) {
+  const loadout = resolveLeagueParticipantAvatar(item, playerEquipped);
+  const backdrop = getLeagueAvatarBackdrop(item);
+
+  return (
+    <span
+      aria-hidden="true"
+      className={`league-avatar-chip ${item.isPlayer ? "is-player" : ""}`}
+      style={{ backgroundColor: backdrop }}
+    >
+      <PixelAvatar
+        className="pixel-avatar-frame"
+        headshot
+        loadout={loadout}
+        size={36}
+      />
+    </span>
+  );
 }
 
 export default function LeaguePage() {
@@ -41,6 +66,7 @@ export default function LeaguePage() {
   const [activeTab, setActiveTab] = useState<LeagueTab>(initialTab);
 
   const { snapshot } = useEngagement();
+  const { wallet } = useAvatarWallet();
   const localStandings = snapshot ? getLeagueStandings(snapshot) : [];
   const [liveState, setLiveState] = useState<{
     standings: LeagueStanding[];
@@ -224,7 +250,7 @@ export default function LeaguePage() {
                   Ciclo global (America/Sao_Paulo) · encerra domingo às 23:59
                 </p>
               </div>
-              <span className="pill-tag tabular-nums">
+              <span className="pill-tag pill-tag--amber tabular-nums">
                 {weeklyXp.toLocaleString("pt-BR")} XP
               </span>
             </div>
@@ -247,11 +273,11 @@ export default function LeaguePage() {
                       : rank === 3
                         ? "medal-badge--bronze"
                         : "medal-badge--plain";
-                const safeTone = sanitizeAvatarTone(item.tone);
-
                 return (
                   <div
                     className={`dash-league__row ${
+                      item.isPlayer ? "is-player" : ""
+                    } ${
                       item.isPlayer || (!outsideTopLimit && rank === 1)
                         ? "is-highlighted"
                         : ""
@@ -261,14 +287,12 @@ export default function LeaguePage() {
                     <span className={`medal-badge ${medalClass}`}>
                       {isOutside ? "25+" : rank}
                     </span>
-                    <span
-                      aria-hidden="true"
-                      className={`dash-avatar dash-avatar--${safeTone}`}
-                    >
-                      {getInitials(item.name)}
-                    </span>
+                    <LeagueAvatarChip
+                      item={item}
+                      playerEquipped={wallet?.equipped}
+                    />
                     <span className="dash-league__name">
-                      {item.name}
+                      <span className="dash-league__name-text">{item.name}</span>
                       {item.isPlayer && (
                         <span className="dash-league__you">Você</span>
                       )}
@@ -310,7 +334,7 @@ export default function LeaguePage() {
                 <span className="pill-tag pill-tag--blue tabular-nums">
                   {getMonthRemaining()}
                 </span>
-                <span className="pill-tag tabular-nums">
+                <span className="pill-tag pill-tag--amber tabular-nums">
                   {monthlyXp.toLocaleString("pt-BR")} XP
                 </span>
               </div>
@@ -335,11 +359,11 @@ export default function LeaguePage() {
                         : rank === 3
                           ? "medal-badge--bronze"
                           : "medal-badge--plain";
-                  const safeTone = sanitizeAvatarTone(item.tone);
-
                   return (
                     <div
                       className={`dash-league__row ${
+                        item.isPlayer ? "is-player" : ""
+                      } ${
                         item.isPlayer || (!monthlyOutsideTopLimit && rank <= 5)
                           ? "is-highlighted"
                           : ""
@@ -350,14 +374,12 @@ export default function LeaguePage() {
                       <span className={`medal-badge ${medalClass}`}>
                         {isOutside ? "25+" : rank}
                       </span>
-                      <span
-                        aria-hidden="true"
-                        className={`dash-avatar dash-avatar--${safeTone}`}
-                      >
-                        {getInitials(item.name)}
-                      </span>
+                      <LeagueAvatarChip
+                        item={item}
+                        playerEquipped={wallet?.equipped}
+                      />
                       <span className="dash-league__name">
-                        {item.name}
+                        <span className="dash-league__name-text">{item.name}</span>
                         {item.isPlayer && (
                           <span className="dash-league__you">Você</span>
                         )}
@@ -411,10 +433,11 @@ export default function LeaguePage() {
                         : rank === 3
                           ? "medal-badge--bronze"
                           : "medal-badge--plain";
-                  const safeTone = sanitizeAvatarTone(item.tone);
                   return (
                     <div
                       className={`dash-league__row ${
+                        item.isPlayer ? "is-player" : ""
+                      } ${
                         item.isPlayer || rank === 1 ? "is-highlighted" : ""
                       }`}
                       key={item.id}
@@ -422,14 +445,12 @@ export default function LeaguePage() {
                       <span className={`medal-badge ${medalClass}`}>
                         {rank}
                       </span>
-                      <span
-                        aria-hidden="true"
-                        className={`dash-avatar dash-avatar--${safeTone}`}
-                      >
-                        {getInitials(item.name)}
-                      </span>
+                      <LeagueAvatarChip
+                        item={item}
+                        playerEquipped={wallet?.equipped}
+                      />
                       <span className="dash-league__name">
-                        {item.name}
+                        <span className="dash-league__name-text">{item.name}</span>
                         {item.isPlayer && (
                           <span className="dash-league__you">Você</span>
                         )}

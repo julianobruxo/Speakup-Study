@@ -8,6 +8,7 @@ import {
   WALLET_STORE,
 } from "./localProgress";
 import { grantCoins, WALLET_UPDATED_EVENT } from "./avatarWallet";
+import type { AvatarLoadout } from "../../content/avatars/catalog";
 import { summarizeGrammarCourseProgress } from "./grammarCourseProgress";
 import { getLeagueTierForWeeklyXp } from "./leagues";
 import { generateNaturalLeagueBots } from "./leagueBots";
@@ -207,6 +208,7 @@ export interface LeagueStanding {
   xp: number;
   isPlayer: boolean;
   isBot?: boolean;
+  avatarLoadout?: AvatarLoadout | null;
 }
 
 export interface LevelSummary {

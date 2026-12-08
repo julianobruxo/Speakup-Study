@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from "react";
 import AppIcon from "./AppIcon";
 import "../styles/estudar.css";
 
-const OPTION_TONES = ["orange", "green", "cyan", "purple"] as const;
+const OPTION_TINTS = ["sky", "purple", "amber", "success"] as const;
 
 export interface PracticePickerOption {
   id: string;
@@ -86,19 +86,15 @@ export default function PracticePickerModal({
 
         <div className="practice-picker-options">
           {options.map((option, idx) => {
-            const tone = OPTION_TONES[idx % 4];
+            const tint = OPTION_TINTS[idx % OPTION_TINTS.length];
             return (
               <button
-                className="practice-picker-option"
+                className={`practice-picker-option practice-picker-option--${tint}`}
                 key={option.id}
                 onClick={option.onSelect}
                 type="button"
               >
-                <span
-                  aria-hidden="true"
-                  className={`category-badge category-badge--sm category-badge--${tone}`}
-                  style={{ color: "#FFFFFF" }}
-                >
+                <span aria-hidden="true" className="practice-picker-icon">
                   {option.icon}
                 </span>
                 <span className="practice-picker-copy">

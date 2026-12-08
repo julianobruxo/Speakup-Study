@@ -287,7 +287,7 @@ export default function ProfilePage() {
             <p className="dash-profile-realname">{profile.learnerName}</p>
           )}
 
-          <span className="pill-tag pill-tag--blue">
+          <span className="pill-tag pill-tag--amber">
             {level.title} · Nível {level.level}
           </span>
 
@@ -334,14 +334,7 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: "10px",
-              width: "100%",
-            }}
-          >
+          <div className="dash-profile-actions">
             <button
               className="btn-3d-primary btn-3d-primary--sm dash-profile-edit-btn"
               onClick={() => navigate("/loja")}
@@ -410,40 +403,48 @@ export default function ProfilePage() {
 
           <div className="dash-settings-list">
             <SettingToggle
-              badgeClass="category-badge--cyan"
               checked={sound}
               description="Feedback sonoro e leitura dos flashcards."
               icon={sound ? "volume" : "volume-off"}
               label="Sons e pronúncia"
               onClick={toggleSound}
+              tint="sky"
             />
             <SettingToggle
-              badgeClass="category-badge--purple"
               checked={animations}
               description="Movimentos, transições e celebrações."
               icon="sparkles"
               label="Animações"
               onClick={toggleAnimations}
+              pixelSrc="/ui/home/sparkle.png"
+              tint="purple"
             />
 
             <div className="dash-setting-row">
               <span
                 aria-hidden="true"
-                className="category-badge category-badge--sm category-badge--green"
+                className="dash-icon-tile dash-icon-tile--success"
               >
-                <AppIcon name="chart" size={20} />
+                <img
+                  alt=""
+                  aria-hidden="true"
+                  className="dash-pixel-icon"
+                  height={24}
+                  src="/ui/home/icon-chart.png"
+                  width={24}
+                />
               </span>
               <span className="dash-setting-row__copy">
                 <strong>Meta semanal</strong>
                 <small>Praticar em 5 dias por semana.</small>
               </span>
-              <span className="pill-tag pill-tag--blue">5 dias</span>
+              <span className="pill-tag pill-tag--success">5 dias</span>
             </div>
 
             <div className="dash-setting-row">
               <span
                 aria-hidden="true"
-                className="category-badge category-badge--sm category-badge--orange"
+                className="dash-icon-tile dash-icon-tile--amber"
               >
                 <AppIcon name="settings" size={20} />
               </span>
@@ -463,9 +464,16 @@ export default function ProfilePage() {
             >
               <span
                 aria-hidden="true"
-                className="category-badge category-badge--sm category-badge--cyan"
+                className="dash-icon-tile dash-icon-tile--sky"
               >
-                <AppIcon name="book" size={20} />
+                <img
+                  alt=""
+                  aria-hidden="true"
+                  className="dash-pixel-icon"
+                  height={24}
+                  src="/ui/home/icon-book.png"
+                  width={24}
+                />
               </span>
               <span className="dash-setting-row__copy">
                 <strong>Rever guia inicial</strong>
@@ -609,19 +617,21 @@ export default function ProfilePage() {
 }
 
 function SettingToggle({
-  badgeClass,
   checked,
   description,
   icon,
   label,
   onClick,
+  pixelSrc,
+  tint,
 }: {
-  badgeClass: string;
   checked: boolean;
   description: string;
   icon: "volume" | "volume-off" | "sparkles";
   label: string;
   onClick: () => void;
+  pixelSrc?: string;
+  tint: "sky" | "purple" | "success" | "amber";
 }) {
   return (
     <button
@@ -633,9 +643,20 @@ function SettingToggle({
     >
       <span
         aria-hidden="true"
-        className={`category-badge category-badge--sm ${badgeClass}`}
+        className={`dash-icon-tile dash-icon-tile--${tint}`}
       >
-        <AppIcon name={icon} size={20} />
+        {pixelSrc ? (
+          <img
+            alt=""
+            aria-hidden="true"
+            className="dash-pixel-icon"
+            height={24}
+            src={pixelSrc}
+            width={24}
+          />
+        ) : (
+          <AppIcon name={icon} size={20} />
+        )}
       </span>
       <span className="dash-setting-row__copy">
         <strong>{label}</strong>

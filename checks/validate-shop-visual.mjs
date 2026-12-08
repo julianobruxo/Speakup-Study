@@ -28,14 +28,15 @@ mkdirSync(OUT, { recursive: true });
 const VIEW = { width: 1376, height: 768 };
 const SOT_PATH = join(ROOT, "checks/fixtures/shop-sot-1376x768.jpg");
 
-// ---- SoT targets (CSS px at 1376x768; measured by edge scans of the SoT, ±2px JPEG noise) ----
+// ---- Outer-chrome (Batch 5 — D1 Option A unified midnight-indigo & warm-cream chrome)
+//      + internal Shop SoT targets (CSS px at 1376x768; strictly preserved) ----
 const BOX = {
-  ".app-topbar": [0, 0, 1376, 96],
-  ".desktop-sidebar": [0, 96, 236, 768],
-  ".sidebar-nav__item.is-active": [0, 286, 236, 372],
-  ".sidebar-streak": [28, 670, 210, 745],
-  ".coin-pill": [822, 20, 1077, 73],
-  ".topbar-profile": [1093, 16, 1353, 77],
+  ".canvas-header": [214, 0, 1376, 96],
+  ".desktop-sidebar": [0, 0, 214, 768],
+  ".sidebar-nav__item.is-active": [14, 285, 200, 333],
+  ".home-sidebar-nightsky": [0, 507, 214, 768],
+  ".coin-pill": [989, 29, 1078, 71],
+  ".home-user-block": [1108, 25, 1350, 75],
   ".shop-console": [671, 116, 1350, 747],
   ".shop-filter-pill": [695, 226, 795, 258],
   ".shop-missions-btn": [1200, 226, 1328, 258],
@@ -50,12 +51,12 @@ const TAB = { count: 6, top: 133, bottom: 210, width: 98, firstLeft: 697 };
 const CARD = { cols: [697, 858, 1018, 1178], width: 146, rows: [[274, 485], [498, 701]] };
 const AVATAR_FIGURE = [400, 203, 510, 529, 4]; // visible pixels of the default HD stage avatar (Masculino · Magro + Clássico para o lado)
 const TOL = 4;
-// Sizes derived from SoT text widths (measured run widths / rendered widths, 2026-11-30).
+// Sizes derived from unified Home chrome (outer) + SoT Shop console/stage (internal, strictly preserved).
 const FONTS = {
-  ".app-topbar__wordmark": { family: "Pixelify Sans", weight: 700, size: [36, 40] },
-  ".coin-pill__count": { family: "Inter", weight: 700, size: [30, 34] },
+  ".canvas-header__title": { family: "Pixelify Sans", weight: 700, size: [28, 34] },
+  ".home-coin-pill__value": { family: "Inter", weight: 700, size: [17, 20] },
   ".shop-stage__ribbon-label": { family: "Pixelify Sans", weight: 700, size: [15, 17] },
-  ".sidebar-nav__label": { family: "Roboto Condensed", weight: 700, size: [26, 29] },
+  ".sidebar-nav__label": { family: "Pixelify Sans", weight: 600, size: [16, 18] },
   ".shop-tab__label": { family: "Roboto Condensed", weight: 700, size: [18, 20] },
   ".shop-filter-pill": { family: "Roboto Condensed", weight: 700, size: [17, 20] },
   ".shop-card__name": { family: "Roboto Condensed", weight: 700, size: [18, 20] },

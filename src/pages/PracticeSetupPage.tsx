@@ -65,9 +65,7 @@ export default function PracticeSetupPage() {
               <span className="pill-tag pill-tag--blue" style={{ width: "fit-content" }}>
                 Gramática
               </span>
-              <h2 style={{ fontSize: "var(--text-2xl)", fontWeight: 700 }}>
-                Verbo TO BE — presente
-              </h2>
+              <h2>Verbo TO BE — presente</h2>
               <p style={{ color: "var(--text-secondary)", lineHeight: 1.5 }}>
                 Monte uma rodada do seu tamanho e descubra o resultado ao final.
                 As questões não se repetem.

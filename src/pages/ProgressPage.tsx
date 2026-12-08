@@ -15,7 +15,8 @@ import "../styles/dashboard.css";
 
 interface AchievementMeta {
   id: AchievementId;
-  badgeClass: string;
+  tint: "amber" | "success" | "sky" | "purple";
+  iconSrc: string;
   title: string;
   description: string;
   target: number;
@@ -24,42 +25,48 @@ interface AchievementMeta {
 const ACHIEVEMENTS: AchievementMeta[] = [
   {
     id: "first-step",
-    badgeClass: "category-badge--orange",
+    tint: "amber",
+    iconSrc: "/ui/home/sparkle.png",
     title: "Quebrou o gelo!",
     description: "Conclua sua primeira sessão e prove que o 'depois eu estudo' perdeu hoje",
     target: 1,
   },
   {
     id: "sharp-aim",
-    badgeClass: "category-badge--green",
+    tint: "success",
+    iconSrc: "/ui/home/icon-target.png",
     title: "Sniper do Verb To Be",
     description: "Crave pelo menos 80% de precisão numa rodada — respeito máximo!",
     target: 80,
   },
   {
     id: "full-week",
-    badgeClass: "category-badge--amber",
+    tint: "amber",
+    iconSrc: "/ui/home/icon-flame.png",
     title: "Modo Gringo Ativado",
     description: "Mantenha 7 dias seguidos de estudo sem deixar a chama apagar",
     target: 7,
   },
   {
     id: "explorer",
-    badgeClass: "category-badge--cyan",
+    tint: "sky",
+    iconSrc: "/ui/home/icon-book.png",
     title: "Mochileiro das Questões",
     description: "Desbrave 50 questões únicas pelo mapa do inglês",
     target: 50,
   },
   {
     id: "visual-vocabulary",
-    badgeClass: "category-badge--purple",
+    tint: "purple",
+    iconSrc: "/ui/home/icon-flashcards.png",
     title: "Memória de Elefante HD",
     description: "Vire e domine os 24 flashcards visuais de vocabulário",
     target: 24,
   },
   {
     id: "no-stumble",
-    badgeClass: "category-badge--sky",
+    tint: "success",
+    iconSrc: "/ui/home/icon-medal.png",
     title: "Liso que nem Quiabo",
     description: "Emende 10 acertos seguidos sem dar um único tropeço",
     target: 10,
@@ -67,140 +74,42 @@ const ACHIEVEMENTS: AchievementMeta[] = [
 ];
 
 function AchievementIcon({
-  id,
+  src,
   unlocked,
 }: {
-  id: AchievementId;
+  src: string;
   unlocked: boolean;
 }) {
-  const stroke = unlocked ? "#2D3A42" : "#8F939C";
-  const fill = unlocked ? "#FFFFFF" : "#F1F3F9";
-
-  switch (id) {
-    case "first-step":
-      return (
-        <svg aria-hidden="true" fill="none" height="24" viewBox="0 0 24 24" width="24">
-          <path
-            d="M12 4L14.6 9.2L20.3 10L16.1 14L17.1 19.7L12 17L6.9 19.7L7.9 14L3.7 10L9.4 9.2L12 4Z"
-            fill={fill}
-            stroke={stroke}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth="1.8"
-          />
-        </svg>
-      );
-    case "sharp-aim":
-      return (
-        <svg aria-hidden="true" fill="none" height="24" viewBox="0 0 24 24" width="24">
-          <circle cx="12" cy="12" fill={fill} r="8" stroke={stroke} strokeWidth="1.8" />
-          <circle cx="12" cy="12" r="4" stroke={stroke} strokeWidth="1.8" />
-          <circle cx="12" cy="12" fill={stroke} r="1.4" />
-        </svg>
-      );
-    case "full-week":
-      return (
-        <svg aria-hidden="true" fill="none" height="24" viewBox="0 0 24 24" width="24">
-          <path
-            d="M12.5 3.5C14.8 6.3 17.5 8.7 17.5 13C17.5 16.4 15 19.5 12 19.5C9 19.5 6.5 16.8 6.5 13.4C6.5 11.1 7.6 9.2 9.1 7.8C9.2 9.6 10.1 10.7 11.2 11.2C10.9 8.7 11.3 6.1 12.5 3.5Z"
-            fill={fill}
-            stroke={stroke}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth="1.8"
-          />
-        </svg>
-      );
-    case "explorer":
-      return (
-        <svg aria-hidden="true" fill="none" height="24" viewBox="0 0 24 24" width="24">
-          <path
-            d="M4.5 6.5C4.5 5.7 5.2 5 6 5H11.5V19H6C5.2 19 4.5 18.3 4.5 17.5V6.5Z"
-            fill={fill}
-            stroke={stroke}
-            strokeLinejoin="round"
-            strokeWidth="1.8"
-          />
-          <path
-            d="M19.5 6.5C19.5 5.7 18.8 5 18 5H12.5V19H18C18.8 19 19.5 18.3 19.5 17.5V6.5Z"
-            fill={fill}
-            stroke={stroke}
-            strokeLinejoin="round"
-            strokeWidth="1.8"
-          />
-        </svg>
-      );
-    case "visual-vocabulary":
-      return (
-        <svg aria-hidden="true" fill="none" height="24" viewBox="0 0 24 24" width="24">
-          <rect
-            fill={fill}
-            height="12"
-            rx="2.5"
-            stroke={stroke}
-            strokeWidth="1.8"
-            width="12"
-            x="8"
-            y="4.5"
-          />
-          <rect
-            fill={fill}
-            height="12"
-            rx="2.5"
-            stroke={stroke}
-            strokeWidth="1.8"
-            width="12"
-            x="4"
-            y="7.5"
-          />
-        </svg>
-      );
-    case "no-stumble":
-      return (
-        <svg aria-hidden="true" fill="none" height="24" viewBox="0 0 24 24" width="24">
-          <path
-            d="M13 3.5L6.5 13H12L11 20.5L17.5 11H12L13 3.5Z"
-            fill={fill}
-            stroke={stroke}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth="1.8"
-          />
-        </svg>
-      );
-  }
+  return (
+    <img
+      alt=""
+      aria-hidden="true"
+      className={`dash-pixel-icon${unlocked ? "" : " dash-pixel-icon--locked"}`}
+      height={26}
+      src={src}
+      width={26}
+    />
+  );
 }
 
+const METRIC_ICON_SRC: Record<"questions" | "accuracy" | "streak" | "sessions", string> = {
+  questions: "/ui/home/icon-book.png",
+  accuracy: "/ui/home/icon-target.png",
+  streak: "/ui/home/icon-flame.png",
+  sessions: "/ui/home/icon-medal.png",
+};
+
 function MetricIcon({ kind }: { kind: "questions" | "accuracy" | "streak" | "sessions" }) {
-  switch (kind) {
-    case "questions":
-      return (
-        <svg aria-hidden="true" fill="none" height="22" viewBox="0 0 24 24" width="22">
-          <rect fill="#FFFFFF" height="15" rx="3" stroke="#2D3A42" strokeWidth="1.8" width="15" x="4.5" y="4.5" />
-          <path d="M8.5 10H15.5M8.5 14H13" stroke="#5C92F4" strokeLinecap="round" strokeWidth="1.8" />
-        </svg>
-      );
-    case "accuracy":
-      return (
-        <svg aria-hidden="true" fill="none" height="22" viewBox="0 0 24 24" width="22">
-          <circle cx="12" cy="12" fill="#FFFFFF" r="8" stroke="#2D3A42" strokeWidth="1.8" />
-          <path d="M8.5 12.2L10.8 14.5L15.5 9.8" stroke="#2D3A42" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.9" />
-        </svg>
-      );
-    case "streak":
-      return (
-        <svg aria-hidden="true" fill="none" height="22" viewBox="0 0 24 24" width="22">
-          <path d="M13 4L7 13H12L11 20L17 11H12L13 4Z" fill="#FFFFFF" stroke="#2D3A42" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
-        </svg>
-      );
-    case "sessions":
-      return (
-        <svg aria-hidden="true" fill="none" height="22" viewBox="0 0 24 24" width="22">
-          <path d="M7 5H17V10C17 12.8 14.8 15 12 15C9.2 15 7 12.8 7 10V5Z" fill="#FFFFFF" stroke="#2D3A42" strokeLinejoin="round" strokeWidth="1.8" />
-          <path d="M9 19H15M12 15V19" stroke="#2D3A42" strokeLinecap="round" strokeWidth="1.8" />
-        </svg>
-      );
-  }
+  return (
+    <img
+      alt=""
+      aria-hidden="true"
+      className="dash-pixel-icon"
+      height={26}
+      src={METRIC_ICON_SRC[kind]}
+      width={26}
+    />
+  );
 }
 
 export default function ProgressPage() {
@@ -252,7 +161,17 @@ export default function ProgressPage() {
       >
         <div className="dash-section-head">
           <div>
-            <h2 className="dash-section-title">Resumo do progresso</h2>
+            <div className="dash-section-title-row">
+              <img
+                alt=""
+                aria-hidden="true"
+                className="dash-section-icon"
+                height={26}
+                src="/ui/home/icon-chart.png"
+                width={26}
+              />
+              <h2 className="dash-section-title">Resumo do progresso</h2>
+            </div>
             <p className="dash-section-subtitle">Present TO BE</p>
           </div>
           <span className="pill-tag pill-tag--blue tabular-nums">
@@ -262,15 +181,15 @@ export default function ProgressPage() {
 
         <div aria-label="Indicadores de Present TO BE" className="dash-metric-grid">
           <Metric
-            badgeClass="category-badge--orange"
             icon={<MetricIcon kind="questions" />}
             label="Questões praticadas"
+            tint="sky"
             value={loading ? "—" : `${summary?.uniqueQuestions ?? 0}/130`}
           />
           <Metric
-            badgeClass="category-badge--green"
             icon={<MetricIcon kind="accuracy" />}
             label="Precisão geral"
+            tint="success"
             value={
               loading
                 ? "—"
@@ -280,15 +199,15 @@ export default function ProgressPage() {
             }
           />
           <Metric
-            badgeClass="category-badge--cyan"
             icon={<MetricIcon kind="streak" />}
             label="Melhor sequência"
+            tint="amber"
             value={loading ? "—" : String(summary?.bestStreak ?? 0)}
           />
           <Metric
-            badgeClass="category-badge--purple"
             icon={<MetricIcon kind="sessions" />}
             label="Sessões concluídas"
+            tint="purple"
             value={loading ? "—" : String(summary?.completedSessions ?? 0)}
           />
         </div>
@@ -297,28 +216,38 @@ export default function ProgressPage() {
       <section className="surface-card dash-section">
         <div className="dash-section-head">
           <div>
-            <h2 className="dash-section-title">Prática de gramática</h2>
+            <div className="dash-section-title-row">
+              <img
+                alt=""
+                aria-hidden="true"
+                className="dash-section-icon"
+                height={26}
+                src="/ui/home/icon-book.png"
+                width={26}
+              />
+              <h2 className="dash-section-title">Prática de gramática</h2>
+            </div>
             <p className="dash-section-subtitle">
               Simple Present, Present Continuous, Be Going To e There Is / There
               Are
             </p>
           </div>
-          <span className="pill-tag tabular-nums">
+          <span className="pill-tag pill-tag--purple tabular-nums">
             {courseProgress.completedLevels}/20 níveis
           </span>
         </div>
 
         <div className="dash-metric-grid">
           <Metric
-            badgeClass="category-badge--orange"
             icon={<MetricIcon kind="questions" />}
             label="Questões respondidas"
+            tint="sky"
             value={String(courseProgress.answerCount)}
           />
           <Metric
-            badgeClass="category-badge--green"
             icon={<MetricIcon kind="accuracy" />}
             label="Precisão"
+            tint="success"
             value={
               courseProgress.accuracy === null
                 ? "—"
@@ -326,15 +255,15 @@ export default function ProgressPage() {
             }
           />
           <Metric
-            badgeClass="category-badge--cyan"
             icon={<MetricIcon kind="streak" />}
             label="Níveis concluídos"
+            tint="amber"
             value={`${courseProgress.completedLevels}/20`}
           />
           <Metric
-            badgeClass="category-badge--purple"
             icon={<MetricIcon kind="sessions" />}
             label="Revisões finais"
+            tint="purple"
             value={String(courseProgress.reviewAttempts)}
           />
         </div>
@@ -348,14 +277,24 @@ export default function ProgressPage() {
         <section className="surface-card dash-section">
           <div className="dash-section-head">
             <div>
-              <h2 className="dash-section-title">Atividade semanal</h2>
+              <div className="dash-section-title-row">
+                <img
+                  alt=""
+                  aria-hidden="true"
+                  className="dash-section-icon"
+                  height={26}
+                  src="/ui/home/icon-flame.png"
+                  width={26}
+                />
+                <h2 className="dash-section-title">Atividade semanal</h2>
+              </div>
               <p className="dash-section-subtitle">
                 {days.some((day) => day.xp)
                   ? "Você está criando consistência"
                   : "Sua semana começa na primeira prática"}
               </p>
             </div>
-            <span className="pill-tag pill-tag--blue">Meta: 5 dias</span>
+            <span className="pill-tag pill-tag--amber">Meta: 5 dias</span>
           </div>
 
           <div className="dash-chart-bars" role="list" aria-label="XP ganho por dia da semana">
@@ -398,10 +337,20 @@ export default function ProgressPage() {
         <section className="surface-card dash-section">
           <div className="dash-section-head">
             <div>
-              <h2 className="dash-section-title">Conquistas</h2>
+              <div className="dash-section-title-row">
+                <img
+                  alt=""
+                  aria-hidden="true"
+                  className="dash-section-icon"
+                  height={26}
+                  src="/ui/home/icon-medal.png"
+                  width={26}
+                />
+                <h2 className="dash-section-title">Conquistas</h2>
+              </div>
               <p className="dash-section-subtitle">Seus marcos de estudo</p>
             </div>
-            <span className="pill-tag tabular-nums">
+            <span className="pill-tag pill-tag--success tabular-nums">
               {unlockedCount}/{ACHIEVEMENTS.length}
             </span>
           </div>
@@ -412,19 +361,19 @@ export default function ProgressPage() {
               const unlocked = Boolean(state?.unlocked);
               return (
                 <article
-                  className={`dash-achievement ${
+                  className={`dash-achievement dash-achievement--${achievement.tint} ${
                     unlocked ? "dash-achievement--unlocked" : ""
                   }`}
                   key={achievement.id}
                 >
                   <div
-                    className={`category-badge category-badge--sm ${
+                    className={`dash-icon-tile ${
                       unlocked
-                        ? achievement.badgeClass
-                        : "dash-achievement__badge-locked"
+                        ? `dash-icon-tile--${achievement.tint}`
+                        : "dash-icon-tile--locked"
                     }`}
                   >
-                    <AchievementIcon id={achievement.id} unlocked={unlocked} />
+                    <AchievementIcon src={achievement.iconSrc} unlocked={unlocked} />
                   </div>
                   <div className="dash-achievement__copy">
                     <strong>{achievement.title}</strong>
@@ -450,21 +399,21 @@ export default function ProgressPage() {
 }
 
 function Metric({
-  badgeClass,
   icon,
   label,
+  tint,
   value,
 }: {
-  badgeClass: string;
   icon: ReactNode;
   label: string;
+  tint: "sky" | "success" | "amber" | "purple";
   value: string;
 }) {
   return (
     <article className="dash-metric-card">
       <span
         aria-hidden="true"
-        className={`category-badge category-badge--sm ${badgeClass}`}
+        className={`dash-icon-tile dash-icon-tile--${tint}`}
       >
         {icon}
       </span>

@@ -22,6 +22,13 @@ import {
   type EngagementSnapshot,
   type LeagueStanding,
 } from "../progress/engagement";
+import { readAvatarWallet } from "../progress/avatarWallet";
+import {
+  getLoadoutSignature,
+  isAvatarCustomized,
+  sanitizePublicAvatarLoadout,
+} from "../progress/leagueAvatars";
+import type { AvatarLoadout } from "../../content/avatars/catalog";
 
 const MAX_PROCESSED_EVENT_IDS = 500;
 const MAX_DELTA_PER_SYNC = 500;
@@ -174,6 +181,20 @@ function toTimestampMs(value: unknown): number {
 }
 
 let syncChain: Promise<void> = Promise.resolve();
+const AVATAR_SYNC_DEBOUNCE_MS = 2000;
+let avatarSyncTimer: ReturnType<typeof setTimeout> | null = null;
+let lastSyncedAvatarKey: string | null = null;
+let pendingAvatarSnapshotProvider: (() => EngagementSnapshot | null) | null = null;
+
+async function readCustomizedLeaderboardLoadout(): Promise<AvatarLoadout | null> {
+  try {
+    const wallet = await readAvatarWallet();
+    if (!isAvatarCustomized(wallet)) return null;
+    return sanitizePublicAvatarLoadout(wallet.equipped);
+  } catch {
+    return null;
+  }
+}
 
 function sanitizeEventIds(ids: readonly string[]): string[] {
   const seen = new Set<string>();
@@ -222,6 +243,7 @@ export function enqueueLeaderboardSync(
       ? snapshot.profile.avatarId
       : "fox";
     const safeAvatarTone = sanitizeAvatarTone(snapshot.profile.avatarTone);
+    const avatarLoadoutPayload = await readCustomizedLeaderboardLoadout();
     const userRef = doc(services.db, "users", uid);
 
     let syncedTotalXp = localTotalXp;
@@ -373,6 +395,7 @@ export function enqueueLeaderboardSync(
           displayName: safeDisplayName,
           avatarId: safeAvatarId,
           avatarTone: safeAvatarTone,
+          ...(avatarLoadoutPayload ? { avatarLoadout: avatarLoadoutPayload } : {}),
           weeklyXp: entryWeeklyXp,
           totalXp: entryTotalXp,
           weekKey: effectiveWeekKey,
@@ -443,6 +466,9 @@ export function enqueueLeaderboardSync(
                 displayName: safeDisplayName,
                 avatarId: safeAvatarId,
                 avatarTone: safeAvatarTone,
+                ...(avatarLoadoutPayload
+                  ? { avatarLoadout: avatarLoadoutPayload }
+                  : {}),
                 monthlyXp: transition.monthlyXp,
                 totalXp: transition.totalXp,
                 monthKey: localMonthKey,
@@ -459,10 +485,62 @@ export function enqueueLeaderboardSync(
         // Best-effort monthly sync: keep weekly & user sync unaffected.
       }
     }
+
+    if (avatarLoadoutPayload) {
+      lastSyncedAvatarKey = `${uid}:${getLoadoutSignature(avatarLoadoutPayload)}`;
+    }
   });
 
   syncChain = op.catch(() => undefined);
   return syncChain;
+}
+
+/**
+ * Debounced (2000ms) leaderboard sync triggered by local avatar wallet
+ * mutations. Deduplicates against the last synced loadout signature so
+ * coin-only wallet mutations never issue redundant leaderboard writes.
+ */
+export function scheduleLeaderboardAvatarSync(
+  getSnapshot: () => EngagementSnapshot | null,
+): void {
+  if (!isFirebaseConfigured()) return;
+  pendingAvatarSnapshotProvider = getSnapshot;
+  if (avatarSyncTimer !== null) {
+    clearTimeout(avatarSyncTimer);
+  }
+  avatarSyncTimer = setTimeout(() => {
+    avatarSyncTimer = null;
+    void flushPendingLeaderboardAvatarSync(getSnapshot);
+  }, AVATAR_SYNC_DEBOUNCE_MS);
+}
+
+/**
+ * Flushes any pending debounced avatar leaderboard sync (e.g. when the tab
+ * hides) only if the student has customized their avatar and the equipped
+ * loadout signature differs from the last synced value for the active UID.
+ */
+export async function flushPendingLeaderboardAvatarSync(
+  getSnapshot?: () => EngagementSnapshot | null,
+): Promise<void> {
+  if (avatarSyncTimer !== null) {
+    clearTimeout(avatarSyncTimer);
+    avatarSyncTimer = null;
+  }
+  if (!isFirebaseConfigured()) return;
+  const snapshot =
+    getSnapshot?.() ?? pendingAvatarSnapshotProvider?.() ?? null;
+  if (!snapshot) return;
+
+  const avatarLoadoutPayload = await readCustomizedLeaderboardLoadout();
+  if (!avatarLoadoutPayload) return;
+
+  const services = getFirebaseServices();
+  const uid = services?.auth.currentUser?.uid ?? "";
+  const signature = getLoadoutSignature(avatarLoadoutPayload);
+  if (!signature) return;
+  if (uid && lastSyncedAvatarKey === `${uid}:${signature}`) return;
+
+  await enqueueLeaderboardSync(snapshot);
 }
 
 /**
@@ -599,11 +677,13 @@ export async function fetchGlobalWeeklyStandings(
         displayName?: string;
         avatarId?: AvatarId;
         avatarTone?: string;
+        avatarLoadout?: unknown;
         weeklyXp?: number;
       };
       const isMe = docSnap.id === user.uid;
       if (isMe) currentUserFound = true;
       const name = (data.displayName ?? "Estudante").trim() || "Estudante";
+      const avatarLoadout = sanitizePublicAvatarLoadout(data.avatarLoadout);
       realEntries.push({
         id: docSnap.id,
         name,
@@ -617,6 +697,7 @@ export async function fetchGlobalWeeklyStandings(
         xp: Math.max(0, Math.trunc(data.weeklyXp ?? 0)),
         isPlayer: isMe,
         isBot: false,
+        ...(avatarLoadout ? { avatarLoadout } : {}),
       });
     });
 
@@ -710,6 +791,7 @@ async function queryMonthlyEntries(
       displayName?: string;
       avatarId?: AvatarId;
       avatarTone?: string;
+      avatarLoadout?: unknown;
       monthlyXp?: number;
       xpUpdatedAt?: unknown;
       updatedAt?: unknown;
@@ -719,6 +801,7 @@ async function queryMonthlyEntries(
     const isMe = Boolean(currentUid && docSnap.id === currentUid);
     if (isMe) currentUserFound = true;
     const name = (data.displayName ?? "Estudante").trim() || "Estudante";
+    const avatarLoadout = sanitizePublicAvatarLoadout(data.avatarLoadout);
     entries.push({
       id: docSnap.id,
       name,
@@ -733,6 +816,7 @@ async function queryMonthlyEntries(
       xpUpdatedAtMs: toTimestampMs(data.xpUpdatedAt ?? data.updatedAt),
       isPlayer: isMe,
       isBot: false,
+      ...(avatarLoadout ? { avatarLoadout } : {}),
     });
   });
 

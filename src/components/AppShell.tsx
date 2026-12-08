@@ -1,4 +1,16 @@
-import { useEffect, useRef, type PropsWithChildren, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MutableRefObject,
+  type PropsWithChildren,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
 import { motion, type HTMLMotionProps } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
@@ -11,7 +23,11 @@ import { useEngagement } from "../services/progress/useEngagement";
 import { useAvatarWallet } from "../services/progress/useAvatarWallet";
 import { WALLET_LOCAL_MUTATED_EVENT, type AvatarWalletRecord } from "../services/progress/avatarWallet";
 import { ensureAnonymousSession, subscribeAuthStatus } from "../services/firebase/auth";
-import { enqueueLeaderboardSync } from "../services/firebase/leaderboardSync";
+import {
+  enqueueLeaderboardSync,
+  flushPendingLeaderboardAvatarSync,
+  scheduleLeaderboardAvatarSync,
+} from "../services/firebase/leaderboardSync";
 import {
   flushPendingSrsCloudSync,
   scheduleSrsCloudSync,
@@ -32,12 +48,51 @@ import AppIcon, {
   StreakFlameIcon,
 } from "./AppIcon";
 
+interface CanvasHeaderOverride {
+  title: string;
+  backTo?: string;
+  onBackRef: MutableRefObject<(() => void) | undefined>;
+}
+
+interface CanvasHeaderContextValue {
+  enabled: boolean;
+  setOverride: (override: CanvasHeaderOverride | null) => void;
+  getActionHost: () => HTMLDivElement | null;
+}
+
+const CanvasHeaderContext = createContext<CanvasHeaderContextValue>({
+  enabled: false,
+  setOverride: () => {},
+  getActionHost: () => null,
+});
+
 interface AppShellProps {
   activeNav?: "home" | "study" | "shop" | "progress" | "profile" | "games";
   className?: string;
   hideNavigation?: boolean;
   dialogOpen?: boolean;
   showMobileTabs?: boolean;
+}
+
+function useIsDesktopViewport() {
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(min-width: 1024px)").matches
+      : true,
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return;
+    }
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const onChange = (event: MediaQueryListEvent) => setIsDesktop(event.matches);
+    setIsDesktop(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  return isDesktop;
 }
 
 export function AppShell({
@@ -53,13 +108,9 @@ export function AppShell({
   const isFlashcardRoute = location.pathname.includes("/flashcards");
   const shouldRenderMobileTabs =
     showMobileTabs ?? (showGlobalNavigation || isFlashcardRoute);
-  const isStudyRoute =
-    activeNav === "study" ||
-    location.pathname.startsWith("/estudar") ||
-    location.pathname.startsWith("/livro/") ||
-    location.pathname === "/livro" ||
-    location.pathname.startsWith("/gramatica") ||
-    location.pathname.startsWith("/vocabulario");
+  const [headerOverride, setHeaderOverride] =
+    useState<CanvasHeaderOverride | null>(null);
+  const actionHostRef = useRef<HTMLDivElement | null>(null);
 
   const { snapshot } = useEngagement();
   const { wallet } = useAvatarWallet();
@@ -90,11 +141,13 @@ export function AppShell({
     };
     const handleLocalWalletMutated = () => {
       scheduleWalletCloudSync();
+      scheduleLeaderboardAvatarSync(() => latestSnapshotRef.current);
     };
     const handleVisibilityChange = () => {
       if (document.visibilityState === "hidden") {
         void flushPendingSrsCloudSync();
         void flushPendingWalletCloudSync();
+        void flushPendingLeaderboardAvatarSync(() => latestSnapshotRef.current);
       }
     };
     window.addEventListener("online", handleOnline);
@@ -119,62 +172,84 @@ export function AppShell({
     void enqueueLeaderboardSync(snapshot);
   }, [snapshot]);
 
-  const shopChrome = showGlobalNavigation && activeNav === "shop";
-  const homeChrome =
-    showGlobalNavigation && activeNav === "home" && location.pathname === "/";
+  const isShopRoute = showGlobalNavigation && activeNav === "shop";
+  const isHomeRoute = location.pathname === "/";
+  const unifiedChrome = showGlobalNavigation;
+  const homeChrome = unifiedChrome && isHomeRoute;
+  const showUnifiedCanvasHeader = unifiedChrome && !isHomeRoute;
+  const useUnifiedMobileTabs = shouldRenderMobileTabs;
+  const isDesktop = useIsDesktopViewport();
+  const shouldMountTopbar =
+    showGlobalNavigation && !(showUnifiedCanvasHeader && isDesktop);
+
+  const canvasHeaderCtx = useMemo<CanvasHeaderContextValue>(
+    () => ({
+      enabled: showUnifiedCanvasHeader,
+      setOverride: setHeaderOverride,
+      getActionHost: () => actionHostRef.current,
+    }),
+    [showUnifiedCanvasHeader],
+  );
 
   return (
-    <div className="app-viewport">
-      <div
-        className={`app-shell ${
-          showGlobalNavigation ? "main-shell" : "focus-shell"
-        } ${shouldRenderMobileTabs ? "has-mobile-tabs" : ""} ${
-          shopChrome ? "app-shell--shop" : ""
-        } ${homeChrome ? "app-shell--home" : ""}`}
-      >
-        {showGlobalNavigation && (
-          <AppTopbar
-            hidden={dialogOpen}
-            homeChrome={homeChrome}
-            shopChrome={shopChrome}
-            snapshot={snapshot}
-            wallet={wallet}
-          />
-        )}
+    <CanvasHeaderContext.Provider value={canvasHeaderCtx}>
+      <div className="app-viewport">
         <div
-          className={
-            showGlobalNavigation ? "shell-body" : "shell-body shell-body--focus"
-          }
+          className={`app-shell ${
+            showGlobalNavigation ? "main-shell" : "focus-shell"
+          } ${shouldRenderMobileTabs ? "has-mobile-tabs" : ""} ${
+            isShopRoute ? "app-shell--shop" : ""
+          } ${unifiedChrome || useUnifiedMobileTabs ? "app-shell--unified" : ""} ${
+            homeChrome ? "app-shell--home" : ""
+          }`}
         >
-          {showGlobalNavigation && (
-            <DesktopSidebar
-              active={activeNav}
+          {shouldMountTopbar && (
+            <AppTopbar
               hidden={dialogOpen}
-              homeChrome={homeChrome}
-              shopChrome={shopChrome}
+              homeChrome={unifiedChrome}
+              shopChrome={false}
               snapshot={snapshot}
+              wallet={wallet}
             />
           )}
-          <div className="shell-main">
-            {showGlobalNavigation &&
-              activeNav !== "shop" &&
-              activeNav !== "home" &&
-              !isStudyRoute && (
-                <SubpageHeader active={activeNav} snapshot={snapshot} />
+          <div
+            className={
+              showGlobalNavigation ? "shell-body" : "shell-body shell-body--focus"
+            }
+          >
+            {showGlobalNavigation && (
+              <DesktopSidebar
+                active={activeNav}
+                hidden={dialogOpen}
+                homeChrome={unifiedChrome}
+                shopChrome={false}
+                snapshot={snapshot}
+              />
+            )}
+            <div className="shell-main">
+              {showUnifiedCanvasHeader && (
+                <UnifiedCanvasHeader
+                  actionHostRef={actionHostRef}
+                  active={activeNav}
+                  override={headerOverride}
+                  snapshot={snapshot}
+                  wallet={wallet}
+                />
               )}
-            <main className={`app-content ${className}`}>{children}</main>
+              <main className={`app-content ${className}`}>{children}</main>
+            </div>
           </div>
+          {shouldRenderMobileTabs && (
+            <BottomNavigation
+              active={activeNav ?? (isFlashcardRoute ? "study" : undefined)}
+              hidden={dialogOpen}
+              homeChrome={useUnifiedMobileTabs}
+            />
+          )}
+          <OnboardingWizard snapshot={snapshot} />
         </div>
-        {shouldRenderMobileTabs && (
-          <BottomNavigation
-            active={activeNav ?? (isFlashcardRoute ? "study" : undefined)}
-            hidden={dialogOpen}
-            homeChrome={homeChrome}
-          />
-        )}
-        <OnboardingWizard snapshot={snapshot} />
       </div>
-    </div>
+    </CanvasHeaderContext.Provider>
   );
 }
 
@@ -211,13 +286,43 @@ const MOBILE_TAB_ITEMS: {
   { id: "progress", label: "Progresso", to: "/progresso" },
 ];
 
-const PAGE_COPY: Record<NavId, { kicker: string; title: string }> = {
-  home: { kicker: "Sua jornada", title: "Olá" },
-  study: { kicker: "Estudar", title: "Livro Intro" },
-  shop: { kicker: "Marketplace", title: "Loja de Avatares" },
-  progress: { kicker: "Seu desempenho", title: "Progresso" },
-  profile: { kicker: "Sua conta", title: "Perfil" },
-  games: { kicker: "Desafios", title: "Jogos" },
+const PAGE_COPY: Record<
+  NavId,
+  { kicker: string; title: string; subtitle: string; sparkle?: boolean }
+> = {
+  home: {
+    kicker: "Sua jornada",
+    title: "Olá",
+    subtitle: "Continue sua jornada no inglês!",
+    sparkle: true,
+  },
+  study: {
+    kicker: "Trilha de estudos",
+    title: "Estudar",
+    subtitle: "Escolha o livro e pratique no seu ritmo.",
+    sparkle: true,
+  },
+  shop: {
+    kicker: "Marketplace",
+    title: "Loja de Avatares",
+    subtitle: "Personalize seu personagem com moedas.",
+  },
+  progress: {
+    kicker: "Seu desempenho",
+    title: "Progresso",
+    subtitle: "Acompanhe seu XP, sequência e conquistas.",
+    sparkle: true,
+  },
+  profile: {
+    kicker: "Sua conta",
+    title: "Perfil",
+    subtitle: "Personalize seu avatar, conta e preferências.",
+  },
+  games: {
+    kicker: "Desafios",
+    title: "Jogos",
+    subtitle: "Pratique inglês jogando.",
+  },
 };
 
 function isItemActive(
@@ -389,13 +494,20 @@ function AppTopbar({
   );
 }
 
-function SubpageHeader({
+function UnifiedCanvasHeader({
+  actionHostRef,
   active = "home",
+  override,
   snapshot,
+  wallet,
 }: {
+  actionHostRef: MutableRefObject<HTMLDivElement | null>;
   active?: NavId;
+  override: CanvasHeaderOverride | null;
   snapshot: EngagementSnapshot | null;
+  wallet: AvatarWalletRecord;
 }) {
+  const navigate = useNavigate();
   const profile = snapshot?.profile ?? {
     displayName: "Estudante",
     avatarInitial: "E",
@@ -403,14 +515,114 @@ function SubpageHeader({
     avatarTone: "sky",
   };
   const preferredName = getPreferredDisplayName(profile);
+  const level = getLevelSummary(snapshot?.state.totalXp ?? 0);
+  const coins = wallet?.coins ?? 0;
   const copy = PAGE_COPY[active];
-  const title =
-    active === "home" ? `${greeting()}, ${preferredName}` : copy.title;
+  const title = override
+    ? override.title
+    : active === "home"
+      ? `${greeting()}, ${preferredName}`
+      : copy.title;
+
+  function handleBack() {
+    if (override?.onBackRef.current) {
+      override.onBackRef.current();
+    } else if (override?.backTo) {
+      navigate(override.backTo);
+    } else {
+      navigate(-1);
+    }
+  }
 
   return (
-    <header className="subpage-header">
-      <span className="subpage-header__kicker">{copy.kicker}</span>
-      <h1 className="subpage-header__title">{title}</h1>
+    <header
+      className={`canvas-header ${override ? "canvas-header--with-back" : ""}`}
+    >
+      <div className="canvas-header__left">
+        {override && (
+          <button
+            aria-label="Voltar"
+            className="canvas-header__back"
+            onClick={handleBack}
+            type="button"
+          >
+            <AppIcon name="arrow-left" size={20} />
+          </button>
+        )}
+        <div className="canvas-header__copy">
+          {!override && (
+            <span className="canvas-header__kicker">{copy.kicker}</span>
+          )}
+          <div className="canvas-header__title-row">
+            <h1 className="canvas-header__title">{title}</h1>
+            {!override && copy.sparkle && (
+              <img
+                alt=""
+                aria-hidden="true"
+                className="pixel-ui-icon"
+                draggable={false}
+                height={24}
+                src="/ui/home/sparkle.png"
+                width={24}
+              />
+            )}
+          </div>
+          {!override && copy.subtitle && (
+            <p className="canvas-header__subtitle">{copy.subtitle}</p>
+          )}
+        </div>
+      </div>
+
+      <div className="canvas-header__right">
+        <div className="canvas-header__action-slot" ref={actionHostRef} />
+
+        <div className="canvas-header__desktop-controls">
+          <button
+            aria-label={`Abrir loja de avatares · ${coins} moedas`}
+            className="coin-pill home-coin-pill"
+            onClick={() => navigate("/loja")}
+            type="button"
+          >
+            <img
+              alt=""
+              aria-hidden="true"
+              className="pixel-ui-icon"
+              draggable={false}
+              height={24}
+              src="/ui/home/coin.png"
+              width={24}
+            />
+            <span className="home-coin-pill__value tabular-nums">{coins}</span>
+          </button>
+
+          <span aria-hidden="true" className="home-header-divider" />
+
+          <button
+            aria-label={`Abrir perfil · ${preferredName}`}
+            className="home-user-block"
+            onClick={() => navigate("/perfil")}
+            type="button"
+          >
+            <span aria-hidden="true" className="home-user-block__avatar">
+              <PixelAvatar
+                className="pixel-avatar-frame"
+                headshot
+                loadout={wallet?.equipped}
+                size={40}
+              />
+            </span>
+            <span className="home-user-block__copy">
+              <strong>{preferredName}</strong>
+              <span>
+                Nível {level.level} · {level.title}
+              </span>
+            </span>
+            <span aria-hidden="true" className="home-user-block__chevron">
+              <AppIcon name="chevron-down" size={16} />
+            </span>
+          </button>
+        </div>
+      </div>
     </header>
   );
 }
@@ -576,6 +788,21 @@ export function PageHeader({
   title,
 }: PageHeaderProps) {
   const navigate = useNavigate();
+  const canvasHeader = useContext(CanvasHeaderContext);
+  const onBackRef = useRef(onBack);
+  onBackRef.current = onBack;
+
+  useLayoutEffect(() => {
+    if (!canvasHeader.enabled) return;
+    canvasHeader.setOverride({ title, backTo, onBackRef });
+    return () => canvasHeader.setOverride(null);
+  }, [canvasHeader, title, backTo]);
+
+  if (canvasHeader.enabled) {
+    const actionHost = canvasHeader.getActionHost();
+    return action && actionHost ? createPortal(action, actionHost) : null;
+  }
+
   return (
     <header className="page-header">
       <button

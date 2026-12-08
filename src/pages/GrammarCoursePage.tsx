@@ -80,7 +80,7 @@ export default function GrammarCoursePage() {
           </div>
         </section>
 
-        <nav className="course-tabs-bar" aria-label="Etapas do conteúdo">
+        <nav className="su-segmented-tabs" aria-label="Etapas do conteúdo">
           <CourseTab
             active={view === "learn"}
             onClick={() => setView("learn")}
@@ -192,7 +192,7 @@ function CourseTab({
   return (
     <button
       aria-current={active ? "step" : undefined}
-      className={`course-tab-btn${active ? " is-active" : ""}`}
+      className={`su-segmented-tab${active ? " is-active" : ""}`}
       onClick={onClick}
       type="button"
     >

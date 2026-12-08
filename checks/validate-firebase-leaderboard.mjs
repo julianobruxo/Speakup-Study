@@ -274,6 +274,57 @@ assert(
   "Slice 2A: leaderboardSync.ts must sync and query leaderboard_monthly",
 );
 
+// 10. Public /liga AvatarLoadout persistence & sanitization guards
+const weeklyValidatorBlock = rules.match(
+  /function isValidLeaderboardEntry\(data, weekKey\)\s*\{[\s\S]*?\n    \}/,
+)?.[0] ?? "";
+const monthlyValidatorBlock = rules.match(
+  /function isValidMonthlyLeaderboardEntry\(data, monthKey\)\s*\{[\s\S]*?\n    \}/,
+)?.[0] ?? "";
+assert(
+  weeklyValidatorBlock.includes("'avatarLoadout'") &&
+    weeklyValidatorBlock.includes("requiredFields") &&
+    weeklyValidatorBlock.includes("hasRequiredFields(data, requiredFields)") &&
+    weeklyValidatorBlock.includes("isValidEquippedMap(data.avatarLoadout)") &&
+    /!?\s*\(\s*'avatarLoadout'\s+in\s+data\s*\)\s*\|\|\s*data\.avatarLoadout\s*==\s*null\s*\|\|\s*isValidEquippedMap\(data\.avatarLoadout\)/.test(
+      weeklyValidatorBlock,
+    ),
+  "Liga avatars: leaderboard_weekly validator must allow optional avatarLoadout validated via isValidEquippedMap while keeping requiredFields backward-compatible",
+);
+assert(
+  monthlyValidatorBlock.includes("'avatarLoadout'") &&
+    monthlyValidatorBlock.includes("requiredFields") &&
+    monthlyValidatorBlock.includes("hasRequiredFields(data, requiredFields)") &&
+    monthlyValidatorBlock.includes("isValidEquippedMap(data.avatarLoadout)") &&
+    /!?\s*\(\s*'avatarLoadout'\s+in\s+data\s*\)\s*\|\|\s*data\.avatarLoadout\s*==\s*null\s*\|\|\s*isValidEquippedMap\(data\.avatarLoadout\)/.test(
+      monthlyValidatorBlock,
+    ),
+  "Liga avatars: leaderboard_monthly validator must allow optional avatarLoadout validated via isValidEquippedMap while keeping requiredFields backward-compatible",
+);
+const weeklyRequiredMatch = weeklyValidatorBlock.match(
+  /let requiredFields = \[([\s\S]*?)\];/,
+)?.[1] ?? "";
+const monthlyRequiredMatch = monthlyValidatorBlock.match(
+  /let requiredFields = \[([\s\S]*?)\];/,
+)?.[1] ?? "";
+assert(
+  !weeklyRequiredMatch.includes("'avatarLoadout'") &&
+    !monthlyRequiredMatch.includes("'avatarLoadout'"),
+  "Liga avatars: avatarLoadout must remain optional (excluded from requiredFields) on both weekly and monthly validators",
+);
+assert(
+  syncCode.includes("sanitizePublicAvatarLoadout") &&
+    syncCode.includes("isAvatarCustomized") &&
+    syncCode.includes("scheduleLeaderboardAvatarSync") &&
+    syncCode.includes("flushPendingLeaderboardAvatarSync"),
+  "Liga avatars: leaderboardSync.ts must sanitize public loadouts, gate writes via isAvatarCustomized, and expose debounced avatar sync",
+);
+assert(
+  appShellSrc.includes("scheduleLeaderboardAvatarSync(") &&
+    appShellSrc.includes("flushPendingLeaderboardAvatarSync("),
+  "Liga avatars: AppShell must wire debounced leaderboard avatar sync on local wallet mutations and visibilitychange",
+);
+
 console.log(
   JSON.stringify(
     {
@@ -287,6 +338,7 @@ console.log(
       crossDeviceSrsSlice7AVerified: true,
       avatarWalletSlice8AVerified: true,
       monthlyLeagueSlice2AVerified: true,
+      leaguePublicAvatarLoadoutVerified: true,
     },
     null,
     2,
