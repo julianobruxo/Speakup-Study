@@ -7,7 +7,7 @@
 
 :root {
   /* ---- A. Surfaces & Neutrals (Home Warm Paper-Cream Canvas) ---- */
-  --surface-canvas: #FAF8F7;
+  --surface-canvas: #F4ECD8;
   --surface-card: #FFFFFF;
   --surface-card-warm: #FFFDF9;
   --surface-subtle: #F7F7FB;
@@ -44,16 +44,19 @@
   /* ---- A3. Borders & Dividers (Home Two-Tier Hierarchy) ---- */
   --border-pixel: #16143A;
   --border-ink: #16143A;
-  --border-card: #969FBE;
-  --border-control: #7882A4;
-  --border-row: #BCC4DC;
+  --border-card: #16143A;
+  --border-control: #16143A;
+  --border-row: #6D668B;
   --border-subtle: #D0D6EA;
   --border-divider: #D0CEE5;
-  --border-tab-bar: #969FBE;
+  --border-tab-bar: #16143A;
   --border-checkbox: #68708E;
   --track-muted: #C6C5F0;
-  --progress-track: #C6C5F0;
-  --progress-fill-gradient: linear-gradient(180deg, #6FF2AD 0%, #24CA7B 48%, #129E5E 100%);
+  --progress-track: #FFF8E7;
+  --progress-fill-gradient: #059669;
+  --window-header-indigo: #3730A3;
+  --window-header-teal: #0F766E;
+  --league-bronze-bg: #F2CC8F;
 
   /* ---- B. Primary Gold 3D Action System & Secondary Blue Accents ---- */
   --cta-gold-top: #FFE670;
@@ -128,9 +131,9 @@
   --coin-gold: #FFC928;
   --coin-gold-bright: #FFF7BF;
   --coin-surface: #FFFBF0;
-  --coin-badge-bg: #FFF2D8;
+  --coin-badge-bg: var(--badge-amber);
   --coin-badge-frame: #12103A;
-  --coin-badge-inner-border: #E2B86B;
+  --coin-badge-inner-border: #16143A;
   --medal-gold: #FFE14D;
   --medal-silver: #E2E8F4;
   --medal-bronze: #F5CBA7;
@@ -218,10 +221,10 @@
   --radius-pill: 10px;
 
   /* ---- J. Elevation & Vertical Stepped Pixel Shadows (Home SoT) ---- */
-  --shadow-card: 0 3px 0 #D0D6EA;
-  --shadow-card-hover: 0 4px 0 #BFC7E2;
-  --shadow-row: 0 2px 0 #E4E8F4;
-  --shadow-dropdown: 0 3px 0 #D0D6EA;
+  --shadow-card: 3px 3px 0 #16143A;
+  --shadow-card-hover: 4px 4px 0 #16143A;
+  --shadow-row: 0 2px 0 #6D668B;
+  --shadow-dropdown: 3px 3px 0 #16143A;
   --shadow-ink-sm: 0 3px 0 #16143A;
   --shadow-ink-md: 0 4px 0 #16143A;
   --shadow-pill-active: var(--cta-gold-shadow-sm);
@@ -254,6 +257,24 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Natal is an approved visual exception, including shared session primitives. */
+.app-viewport--natal {
+  overflow-x: clip;
+  --surface-canvas: #FAF8F7;
+  --border-card: #969FBE;
+  --border-control: #7882A4;
+  --border-row: #BCC4DC;
+  --border-tab-bar: #969FBE;
+  --shadow-card: 0 3px 0 #D0D6EA;
+  --shadow-card-hover: 0 4px 0 #BFC7E2;
+  --shadow-row: 0 2px 0 #E4E8F4;
+  --shadow-dropdown: 0 3px 0 #D0D6EA;
+  --coin-badge-bg: #FFF2D8;
+  --coin-badge-inner-border: #E2B86B;
+  --progress-track: #C6C5F0;
+  --progress-fill-gradient: linear-gradient(180deg, #6FF2AD 0%, #24CA7B 48%, #129E5E 100%);
 }
 
 @media (min-width: 1320px) {
@@ -445,11 +466,11 @@ html[data-animations="off"] *::after {
   border: 2.5px solid var(--border-ink);
   background: var(--cta-gold-gradient);
   color: var(--text-on-gold);
-  font-family: var(--font-pixel);
+  font-family: var(--font-sans);
   font-size: 1.1rem;
   font-weight: 700;
-  letter-spacing: 0.02em;
-  line-height: 1;
+  letter-spacing: normal;
+  line-height: 1.3;
   box-shadow: var(--cta-gold-shadow);
   transform: translateY(0);
   transition: filter var(--ease-fast), transform var(--ease-fast), box-shadow var(--ease-fast);
@@ -460,6 +481,12 @@ html[data-animations="off"] *::after {
   filter: brightness(1.04);
   transform: translateY(-1px);
   box-shadow: var(--cta-gold-shadow-hover);
+}
+
+.app-shell--natal .btn-3d-primary {
+  font-family: var(--font-pixel);
+  letter-spacing: 0.02em;
+  line-height: 1;
 }
 
 .btn-3d-primary:active:not(:disabled) {
@@ -600,10 +627,11 @@ html[data-animations="off"] *::after {
   border: 2px solid transparent;
   background: transparent;
   color: var(--text-secondary);
-  font-family: var(--font-pixel);
+  font-family: var(--font-sans);
+  line-height: 1.3;
   font-size: 1rem;
   font-weight: 600;
-  letter-spacing: 0.015em;
+  letter-spacing: normal;
   cursor: pointer;
   transition: background-color var(--ease-fast), color var(--ease-fast), border-color var(--ease-fast), box-shadow var(--ease-fast);
 }
@@ -977,10 +1005,11 @@ html[data-animations="off"] *::after {
 }
 
 .empty-state__title {
-  font-family: var(--font-pixel);
+  font-family: var(--font-sans);
+  line-height: 1.3;
   font-size: 1.35rem;
   font-weight: 700;
-  letter-spacing: 0.015em;
+  letter-spacing: normal;
   color: var(--text-primary);
 }
 
@@ -1034,11 +1063,11 @@ html[data-animations="off"] *::after {
 }
 
 .dialog-header h2 {
-  font-family: var(--font-pixel);
+  font-family: var(--font-sans);
   font-size: clamp(1.25rem, 2.2vw, 1.5rem);
   font-weight: 700;
-  line-height: 1.18;
-  letter-spacing: 0.015em;
+  line-height: 1.3;
+  letter-spacing: normal;
   color: var(--text-primary);
 }
 

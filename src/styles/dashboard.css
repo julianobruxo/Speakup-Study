@@ -72,6 +72,14 @@
   color: var(--text-secondary);
 }
 
+.dash-section-title--ui {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}
+
 .dash-link-btn {
   display: inline-flex;
   align-items: center;
@@ -764,8 +772,8 @@
 .dash-bar-fill {
   width: 100%;
   border-radius: 4px;
-  background-color: var(--semantic-success);
-  background-image:
+  /* The solid V3 token belongs in the final background layer. */
+  background:
     repeating-linear-gradient(
       0deg,
       rgba(18, 110, 62, 0.18) 0 2px,
@@ -948,11 +956,11 @@
 }
 
 .dash-profile-name {
-  font-family: var(--font-pixel);
+  font-family: var(--font-sans);
   font-size: clamp(1.5rem, 2.2vw, 1.85rem);
   font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: 0.015em;
+  line-height: 1.3;
+  letter-spacing: normal;
   color: var(--text-primary);
 }
 
@@ -1396,7 +1404,7 @@ button.dash-setting-row--danger:hover {
   padding: 5px 16px 5px 12px;
   border-radius: 8px;
   border: 2.5px solid var(--border-ink);
-  background: linear-gradient(180deg, var(--surface-cream) 0%, var(--surface-cream-deep) 100%);
+  background: var(--coin-badge-bg);
   box-shadow: inset 0 2px 0 #FFFFFF, var(--shadow-ink-sm);
   transition: transform var(--ease-fast), box-shadow var(--ease-fast);
 }
@@ -1462,14 +1470,6 @@ button.dash-setting-row--danger:hover {
   gap: 1px;
 }
 
-.home-user-block__copy strong {
-  font-family: var(--font-pixel);
-  font-size: 1.12rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--text-primary);
-}
-
 .home-user-block__copy span {
   font-family: var(--font-sans);
   font-size: 0.82rem;
@@ -1486,14 +1486,14 @@ button.dash-setting-row--danger:hover {
 .home-card-title {
   font-family: var(--font-pixel);
   font-size: clamp(1.42rem, 1.7vw, 1.85rem);
-  font-weight: 600;
-  line-height: 1.05;
+  font-weight: 700;
+  line-height: 1.25;
   letter-spacing: 0.02em;
   color: var(--text-primary);
 }
 
 .home-card-title--sm {
-  font-size: clamp(1.24rem, 1.45vw, 1.52rem);
+  font-size: clamp(1.25rem, 1.45vw, 1.52rem);
 }
 
 .home-card-subtitle {
@@ -1682,7 +1682,9 @@ button.dash-setting-row--danger:hover {
   border: 2px solid #16143A;
   background: #FFF3A6;
   color: #16143A;
-  font-family: var(--font-pixel);
+  font-family: var(--font-sans);
+  line-height: 1.3;
+  letter-spacing: normal;
   font-size: 0.72rem;
   font-weight: 700;
   box-shadow: 2px 2px 0 #16143A;
@@ -1731,11 +1733,11 @@ button.dash-setting-row--danger:hover {
   background: var(--cta-gold-gradient);
   box-shadow: var(--cta-gold-shadow);
   color: var(--text-on-gold);
-  font-family: var(--font-pixel);
+  font-family: var(--font-sans);
   font-size: 1.18rem;
   font-weight: 600;
-  letter-spacing: 0.02em;
-  line-height: 1;
+  letter-spacing: normal;
+  line-height: 1.3;
   white-space: nowrap;
   transition: transform var(--ease-fast), box-shadow var(--ease-fast), filter var(--ease-fast);
   user-select: none;
@@ -1775,7 +1777,9 @@ button.dash-setting-row--danger:hover {
 }
 
 .home-mission-card {
-  padding: 10px 15px;
+  --home-window-pad-block: 10px;
+  --home-window-pad-inline: 15px;
+  padding: var(--home-window-pad-block) var(--home-window-pad-inline);
   border-radius: 10px;
   border: 2.5px solid var(--border-card);
   box-shadow: var(--shadow-card);
@@ -1783,6 +1787,35 @@ button.dash-setting-row--danger:hover {
   display: flex;
   flex-direction: column;
   gap: 7px;
+}
+
+/* Thin decorative cartridge titlebar; headings stay in the white card body. */
+.home-window-bar {
+  height: 18px;
+  flex: 0 0 18px;
+  margin: calc(-1 * var(--home-window-pad-block)) calc(-1 * var(--home-window-pad-inline)) 3px;
+  padding: 4px 9px;
+  border-radius: 7px 7px 0 0;
+  border-bottom: 2px solid var(--border-ink);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.home-window-bar--indigo { background: var(--window-header-indigo); }
+.home-window-bar--teal { background: var(--window-header-teal); }
+
+.home-window-bar > span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  flex-shrink: 0;
+}
+
+.home-mission-card .home-card-title,
+.home-progress-card .home-card-title {
+  text-transform: uppercase;
 }
 
 .home-mission-card__head {
@@ -1875,12 +1908,12 @@ button.dash-setting-row--danger:hover {
 }
 
 .home-mission-row__copy strong {
-  font-family: var(--font-pixel);
+  font-family: var(--font-sans);
   font-size: 1.14rem;
-  font-weight: 500;
-  letter-spacing: 0.02em;
+  font-weight: 600;
+  letter-spacing: normal;
   color: var(--text-primary);
-  line-height: 1.12;
+  line-height: 1.3;
 }
 
 .home-mission-row__copy span {
@@ -1908,6 +1941,11 @@ button.dash-setting-row--danger:hover {
   letter-spacing: 0.02em;
   color: var(--text-primary);
   white-space: nowrap;
+  background: var(--coin-badge-bg);
+  border: 2px solid var(--border-ink);
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-variant-numeric: tabular-nums;
 }
 
 .home-mission-row__done-pill {
@@ -1937,8 +1975,10 @@ button.dash-setting-row--danger:hover {
 }
 
 .home-progress-card {
+  --home-window-pad-block: 9px;
+  --home-window-pad-inline: 14px;
   width: 100%;
-  padding: 9px 14px;
+  padding: var(--home-window-pad-block) var(--home-window-pad-inline);
   border-radius: 10px;
   border: 2.5px solid var(--border-card);
   box-shadow: var(--shadow-card);
@@ -1954,6 +1994,7 @@ button.dash-setting-row--danger:hover {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  flex-wrap: wrap;
 }
 
 .home-progress-card__title-group {
@@ -2007,8 +2048,8 @@ button.dash-setting-row--danger:hover {
   width: 100%;
   padding: 8px 14px;
   border-radius: 10px;
-  border: 2.5px solid var(--tint-gold-border);
-  box-shadow: 0 3px 0 rgba(196, 152, 54, 0.45);
+  border: 2.5px solid var(--border-card);
+  box-shadow: var(--shadow-card);
   display: flex;
   align-items: center;
   gap: 14px;
@@ -2060,18 +2101,19 @@ button.dash-setting-row--danger:hover {
 }
 
 .home-league-card__kicker {
-  font-family: var(--font-pixel);
+  font-family: var(--font-sans);
+  line-height: 1.3;
   font-size: 0.96rem;
   font-weight: 600;
-  letter-spacing: 0.02em;
+  letter-spacing: normal;
   color: #2A2E58;
 }
 
 .home-league-card__name {
   font-family: var(--font-pixel);
   font-size: clamp(1.34rem, 1.65vw, 1.72rem);
-  font-weight: 600;
-  line-height: 1.05;
+  font-weight: 700;
+  line-height: 1.25;
   letter-spacing: 0.02em;
   color: #16143A;
 }
@@ -2171,7 +2213,7 @@ button.dash-setting-row--danger:hover {
 .home-explore-section__title {
   font-family: var(--font-pixel);
   font-size: clamp(1.38rem, 1.7vw, 1.84rem);
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.02em;
   color: #16143A;
 }
@@ -2187,7 +2229,7 @@ button.dash-setting-row--danger:hover {
   padding: 8px 14px;
   border-radius: 10px;
   border: 2.5px solid #16143A;
-  box-shadow: 0 3px 0 rgba(22, 20, 58, 0.16);
+  box-shadow: var(--shadow-card);
   display: flex;
   align-items: center;
   gap: 12px;
@@ -2197,27 +2239,24 @@ button.dash-setting-row--danger:hover {
 
 .home-explore-card:hover {
   transform: translate(-1px, -1px);
-  box-shadow: 0 4px 0 rgba(22, 20, 58, 0.24);
+  box-shadow: var(--shadow-card-hover);
 }
 
 .home-explore-card:active {
   transform: translate(1px, 1px);
-  box-shadow: 0 2px 0 rgba(22, 20, 58, 0.14);
+  box-shadow: 1px 1px 0 var(--border-ink);
 }
 
 .home-explore-card--sky {
   background: linear-gradient(180deg, var(--tint-sky-bg) 0%, var(--tint-sky-bg-end) 100%);
-  border-color: var(--tint-sky-border);
 }
 
 .home-explore-card--purple {
   background: linear-gradient(180deg, var(--tint-purple-bg) 0%, var(--tint-purple-bg-end) 100%);
-  border-color: var(--tint-purple-border);
 }
 
 .home-explore-card--amber {
   background: linear-gradient(180deg, var(--tint-amber-bg) 0%, var(--tint-amber-bg-end) 100%);
-  border-color: var(--tint-amber-border);
 }
 
 .home-explore-card__icon {
@@ -2236,12 +2275,12 @@ button.dash-setting-row--danger:hover {
 }
 
 .home-explore-card__copy strong {
-  font-family: var(--font-pixel);
+  font-family: var(--font-sans);
   font-size: 1.14rem;
   font-weight: 600;
-  letter-spacing: 0.02em;
+  letter-spacing: normal;
   color: #16143A;
-  line-height: 1.08;
+  line-height: 1.3;
 }
 
 .home-explore-card__copy span {
@@ -2298,7 +2337,8 @@ button.dash-setting-row--danger:hover {
   }
 
   .home-mission-card {
-    padding: 22px 24px;
+    --home-window-pad-block: 22px;
+    --home-window-pad-inline: 24px;
     gap: 16px;
   }
 
@@ -2313,7 +2353,9 @@ button.dash-setting-row--danger:hover {
   .home-progress-card,
   .home-league-card,
   .home-stats-card {
-    padding: 18px 20px;
+    --home-window-pad-block: 18px;
+    --home-window-pad-inline: 20px;
+    padding: var(--home-window-pad-block) var(--home-window-pad-inline);
   }
 
   .home-league-card__crest-img {
@@ -2563,10 +2605,11 @@ html[data-animations="off"] .home-hero__particle {
   border: 2px solid transparent;
   background: transparent;
   color: var(--text-secondary);
-  font-family: var(--font-pixel);
+  font-family: var(--font-sans);
+  line-height: 1.3;
   font-weight: 600;
   font-size: 1rem;
-  letter-spacing: 0.015em;
+  letter-spacing: normal;
   cursor: pointer;
   transition: background-color var(--ease-fast), color var(--ease-fast), border-color var(--ease-fast), box-shadow var(--ease-fast);
 }
@@ -2596,6 +2639,50 @@ html[data-animations="off"] .home-hero__particle {
 }
 
 /* ---- Slice 2B: Swipeable Home Hero Carousel Controls ---- */
+
+/* The seasonal artwork and its compact pixel labels retain the approved Natal treatment. */
+.home-hero-banner--natal .home-hero__season-badge {
+  font-family: var(--font-pixel);
+  letter-spacing: normal;
+  line-height: 1.45;
+}
+
+.home-hero-banner--natal .home-hero__cta {
+  font-family: var(--font-pixel);
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+@media (max-width: 640px) {
+  .home-mission-row {
+    display: grid;
+    grid-template-columns: 22px 32px minmax(0, 1fr);
+    gap: 8px;
+    padding-inline: 8px;
+  }
+
+  .home-mission-row__check,
+  .home-mission-row__icon { grid-row: 1 / span 2; }
+  .home-mission-row__check { grid-column: 1; }
+  .home-mission-row__icon { grid-column: 2; }
+  .home-mission-row__copy { grid-column: 3; grid-row: 1; }
+
+  .home-mission-row__copy strong {
+    font-size: 1rem;
+  }
+
+  .home-mission-row__trailing {
+    grid-column: 3;
+    grid-row: 2;
+    justify-self: start;
+    gap: 6px;
+  }
+
+  .home-progress-card__title-group {
+    min-width: 0;
+    gap: 7px;
+  }
+}
 
 .home-hero-carousel {
   display: flex;

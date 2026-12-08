@@ -118,11 +118,11 @@
 }
 
 .app-topbar__wordmark {
-  font-family: var(--font-pixel);
+  font-family: var(--font-sans);
   font-size: 1.375rem;
   font-weight: 700;
-  line-height: 1;
-  letter-spacing: 0.03em;
+  line-height: 1.3;
+  letter-spacing: normal;
   color: var(--brand-blue-wordmark);
   text-shadow: 0 1px 0 #FFFFFF;
   text-transform: uppercase;
@@ -437,6 +437,14 @@
   line-height: 1.35;
 }
 
+.canvas-header--with-back .canvas-header__title {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  letter-spacing: normal;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
 .canvas-header__right {
   display: inline-flex;
   align-items: center;
@@ -481,7 +489,7 @@
   padding: 5px 16px 5px 12px;
   border-radius: 8px;
   border: 2.5px solid var(--border-ink);
-  background: linear-gradient(180deg, var(--surface-cream) 0%, var(--surface-cream-deep) 100%);
+  background: var(--coin-badge-bg);
   box-shadow: inset 0 2px 0 #FFFFFF, var(--shadow-ink-sm);
   transition: transform var(--ease-fast), box-shadow var(--ease-fast);
   flex-shrink: 0;
@@ -559,10 +567,11 @@
 }
 
 .home-user-block__copy strong {
-  font-family: var(--font-pixel);
+  font-family: var(--font-sans);
+  line-height: 1.3;
   font-size: 1.12rem;
   font-weight: 600;
-  letter-spacing: 0.02em;
+  letter-spacing: normal;
   color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
@@ -639,10 +648,11 @@
 }
 
 .page-header h1 {
-  font-family: var(--font-pixel);
+  font-family: var(--font-sans);
+  line-height: 1.3;
   font-size: var(--text-2xl);
   font-weight: 700;
-  letter-spacing: 0.015em;
+  letter-spacing: normal;
   color: var(--text-primary);
 }
 
@@ -700,9 +710,10 @@
 .primary-button.primary {
   background: var(--cta-gold-gradient);
   color: var(--text-on-gold);
-  font-family: var(--font-pixel);
+  font-family: var(--font-sans);
+  line-height: 1.3;
   font-size: 1.06rem;
-  letter-spacing: 0.02em;
+  letter-spacing: normal;
   box-shadow: var(--cta-gold-shadow-sm);
 }
 
@@ -1112,12 +1123,12 @@
   border-radius: 6px;
   background: var(--coin-badge-bg);
   border: 1.5px solid var(--border-ink);
-  color: var(--coin-gold);
-  font-family: var(--font-pixel);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
   font-size: 1rem;
   font-weight: 700;
-  line-height: 1;
-  letter-spacing: 0.02em;
+  line-height: 1.3;
+  letter-spacing: normal;
   text-transform: uppercase;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -1136,14 +1147,15 @@
 .coin-pill__count {
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
-  color: var(--coin-gold);
+  color: var(--text-primary);
   font-weight: 700;
   letter-spacing: 0;
 }
 
 .coin-pill__label {
-  font-family: var(--font-pixel);
-  letter-spacing: 0.02em;
+  font-family: var(--font-sans);
+  line-height: 1.3;
+  letter-spacing: normal;
 }
 
 /* 4-Frame Spinning Pixel Coin Sprite (Super Mario steps(4) loop) */
@@ -1726,10 +1738,11 @@ html[data-animations="off"] .coin-sprite-anim {
     border-radius: 10px;
     border: 2.5px solid transparent;
     color: var(--chrome-text);
-    font-family: var(--font-pixel);
+    font-family: var(--font-sans);
+    line-height: 1.3;
     font-size: 1.06rem;
     font-weight: 600;
-    letter-spacing: 0.02em;
+    letter-spacing: normal;
   }
 
   .app-shell--unified .sidebar-nav__item:hover:not(.is-active),
@@ -1806,8 +1819,10 @@ html[data-animations="off"] .coin-sprite-anim {
 
   .app-shell--unified .app-topbar__wordmark--home,
   .app-shell--home .app-topbar__wordmark--home {
-    font-family: var(--font-pixel);
-    font-size: 1.15rem;
+    font-family: var(--font-sans);
+    line-height: 1.3;
+    letter-spacing: normal;
+    font-size: clamp(0.8rem, 4.6vw, 1.15rem);
     font-weight: 700;
     color: var(--chrome-text);
     text-shadow: 0 2px 0 var(--chrome-border);
@@ -1861,7 +1876,9 @@ html[data-animations="off"] .coin-sprite-anim {
   .app-shell--unified .mobile-bottom-nav__tab,
   .app-shell--home .mobile-bottom-nav__tab {
     color: var(--chrome-text-muted);
-    font-family: var(--font-pixel);
+    font-family: var(--font-sans);
+    line-height: 1.3;
+    letter-spacing: normal;
     font-weight: 700;
   }
 
@@ -1871,6 +1888,21 @@ html[data-animations="off"] .coin-sprite-anim {
     color: var(--text-on-gold);
     border-color: var(--chrome-border);
     box-shadow: inset 0 2px 0 var(--cta-gold-nav-bevel-top), 0 2px 0 var(--chrome-border);
+  }
+}
+
+/* The immutable Shop visual gate preserves its sidebar font and geometry. */
+.app-shell--shop .sidebar-nav__item {
+  font-family: var(--font-pixel);
+  line-height: 1.45;
+  letter-spacing: 0.02em;
+}
+
+@media (max-width: 1023px) {
+  .app-shell--natal .mobile-bottom-nav__tab {
+    font-family: var(--font-pixel);
+    line-height: 1.15;
+    letter-spacing: normal;
   }
 }
 

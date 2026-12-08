@@ -322,7 +322,7 @@ export default function LeaguePage() {
           >
             <div className="dash-league__head">
               <div>
-                <h2 className="dash-section-title">
+                <h2 className="dash-section-title dash-section-title--ui">
                   Liga Mensal · {formatMonthLabelPtBr(currentMonthKey)}
                 </h2>
                 <p className="dash-section-subtitle">
@@ -411,7 +411,7 @@ export default function LeaguePage() {
           >
             <div className="dash-league__head">
               <div>
-                <h2 className="dash-section-title">
+                <h2 className="dash-section-title dash-section-title--ui">
                   Hall da Fama · Top 5 ({formatMonthLabelPtBr(prevMonthKey)})
                 </h2>
                 <p className="dash-section-subtitle">

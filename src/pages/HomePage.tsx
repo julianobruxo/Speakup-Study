@@ -358,6 +358,11 @@ export default function HomePage() {
       {/* 2. Main 2-Column Grid: Missão de hoje + Right Stacked Status Cards */}
       <div className="home-main-grid">
         <article className="surface-card home-mission-card">
+          <div aria-hidden="true" className="home-window-bar home-window-bar--indigo">
+            <span />
+            <span />
+            <span />
+          </div>
           <div className="home-mission-card__head">
             <span aria-hidden="true" className="home-mission-card__lead-icon">
               <HomePixelSprite height={50} src="/ui/home/icon-target.png" width={48} />
@@ -413,6 +418,11 @@ export default function HomePage() {
             onClick={() => navigate("/progresso")}
             type="button"
           >
+            <div aria-hidden="true" className="home-window-bar home-window-bar--teal">
+              <span />
+              <span />
+              <span />
+            </div>
             <div className="home-progress-card__head">
               <span className="home-progress-card__title-group">
                 <HomePixelSprite height={32} src="/ui/home/icon-chart.png" width={38} />
@@ -655,8 +665,7 @@ function HomeLeagueEntryCard({
       className="surface-card surface-card--interactive home-league-card"
       onClick={onOpenLeague}
       style={{
-        background: tier.surfaceBg,
-        borderColor: tier.borderColor,
+        background: tier.id === "bronze" ? "var(--league-bronze-bg)" : tier.surfaceBg,
       }}
       type="button"
     >

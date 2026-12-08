@@ -174,6 +174,7 @@ export function AppShell({
 
   const isShopRoute = showGlobalNavigation && activeNav === "shop";
   const isHomeRoute = location.pathname === "/";
+  const isNatalRoute = /^\/especial\/natal(?:\/|$)/.test(location.pathname);
   const unifiedChrome = showGlobalNavigation;
   const homeChrome = unifiedChrome && isHomeRoute;
   const showUnifiedCanvasHeader = unifiedChrome && !isHomeRoute;
@@ -193,7 +194,7 @@ export function AppShell({
 
   return (
     <CanvasHeaderContext.Provider value={canvasHeaderCtx}>
-      <div className="app-viewport">
+      <div className={`app-viewport ${isNatalRoute ? "app-viewport--natal" : ""}`}>
         <div
           className={`app-shell ${
             showGlobalNavigation ? "main-shell" : "focus-shell"
@@ -201,7 +202,7 @@ export function AppShell({
             isShopRoute ? "app-shell--shop" : ""
           } ${unifiedChrome || useUnifiedMobileTabs ? "app-shell--unified" : ""} ${
             homeChrome ? "app-shell--home" : ""
-          }`}
+          } ${isNatalRoute ? "app-shell--natal" : ""}`}
         >
           {shouldMountTopbar && (
             <AppTopbar
