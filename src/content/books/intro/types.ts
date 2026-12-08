@@ -75,6 +75,16 @@ export interface BookGrammarTopic {
   summary: string;
   explanation: string[];
   examples: BookGrammarExample[];
+  tip?: string;
+  commonMistake?: {
+    wrong: string;
+    correct: string;
+    note: string;
+  };
+  relatedLink?: {
+    label: string;
+    to: string;
+  };
   fill_in_gaps: BookFillInGapItem[];
   multiple_choice: BookMultipleChoiceItem[];
   word_scramble: BookWordScrambleItem[];

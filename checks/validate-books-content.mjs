@@ -223,10 +223,11 @@ assert(
 
 // F1: Verify proper PT-BR diacritics in Livro Intro grammar & metadata (no unaccented regressions)
 const grammarRaw = readFileSync("src/content/books/intro/grammar.ts", "utf8");
-for (const unaccented of [" voce ", " nao ", " ingles", " entao ", " tambem ", " sabados", " manha"]) {
+for (const unaccented of ["voce", "nao", "ingles", "entao", "tambem", "sabados", "manha"]) {
+  const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${unaccented}(?![\\p{L}\\p{N}])`, "iu");
   assert(
-    !grammarRaw.toLowerCase().includes(unaccented),
-    `Found unaccented PT-BR word "${unaccented.trim()}" in src/content/books/intro/grammar.ts`,
+    !pattern.test(grammarRaw),
+    `Found unaccented PT-BR word "${unaccented}" in src/content/books/intro/grammar.ts`,
   );
 }
 assert(

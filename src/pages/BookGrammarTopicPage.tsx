@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import AppIcon from "../components/AppIcon";
 import { AppShell, PageHeader } from "../components/AppShell";
 import {
@@ -326,6 +326,60 @@ export default function BookGrammarTopicPage() {
             <p key={paragraph}>{paragraph}</p>
           ))}
 
+          {(topic.tip || topic.commonMistake) && (
+            <div className="grammar-callouts">
+              {topic.tip && (
+                <aside
+                  className="grammar-callout grammar-callout--tip"
+                  aria-label="Pulo do gato"
+                >
+                  <div className="grammar-callout__header">
+                    <span className="grammar-callout__icon" aria-hidden="true">
+                      <AppIcon name="sparkles" size={16} />
+                    </span>
+                    <strong className="grammar-callout__title">
+                      Pulo do gato
+                    </strong>
+                  </div>
+                  <p className="grammar-callout__body">{topic.tip}</p>
+                </aside>
+              )}
+
+              {topic.commonMistake && (
+                <aside
+                  className="grammar-callout grammar-callout--mistake"
+                  aria-label="Erro comum"
+                >
+                  <div className="grammar-callout__header">
+                    <span className="grammar-callout__icon" aria-hidden="true">
+                      <AppIcon name="close" size={16} />
+                    </span>
+                    <strong className="grammar-callout__title">
+                      Erro comum
+                    </strong>
+                  </div>
+                  <div className="grammar-mistake-pair">
+                    <div className="grammar-mistake-row grammar-mistake-row--wrong">
+                      <span className="grammar-mistake-tag">Evite</span>
+                      <span className="grammar-mistake-text">
+                        {topic.commonMistake.wrong}
+                      </span>
+                    </div>
+                    <div className="grammar-mistake-row grammar-mistake-row--correct">
+                      <span className="grammar-mistake-tag">Prefira</span>
+                      <span className="grammar-mistake-text">
+                        {topic.commonMistake.correct}
+                      </span>
+                    </div>
+                  </div>
+                  <p className="grammar-callout__note">
+                    {topic.commonMistake.note}
+                  </p>
+                </aside>
+              )}
+            </div>
+          )}
+
           <h4 className="grammar-examples-heading">Exemplos com pronúncia (en-US)</h4>
           <div className="grammar-examples-grid">
             {topic.examples.map((example) => (
@@ -347,6 +401,16 @@ export default function BookGrammarTopicPage() {
               </button>
             ))}
           </div>
+
+          {topic.relatedLink && (
+            <div className="grammar-related-link-wrap">
+              <Link className="grammar-related-link" to={topic.relatedLink.to}>
+                <AppIcon name="book" size={18} />
+                <span>{topic.relatedLink.label}</span>
+                <AppIcon name="chevron-right" size={16} />
+              </Link>
+            </div>
+          )}
         </article>
 
         <section
