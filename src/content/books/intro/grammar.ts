@@ -186,6 +186,11 @@ export const INTRO_GRAMMAR_TOPICS: BookGrammarTopic[] = [
       correct: "These are my books.",
       note: "Books está no plural, então o demonstrativo precisa ser these (perto) ou those (longe).",
     },
+    visualAid: {
+      src: "/study-area/grammar/demonstratives.png",
+      alt: "Ilustração em quatro quadros comparando objetos perto e longe, no singular e no plural: uma maçã perto, várias maçãs perto, uma maçã longe e várias maçãs longe.",
+      caption: "Perto ou longe, 1 item ou vários: compare this / these (perto) e that / those (longe).",
+    },
     fill_in_gaps: [
       gap("g4-gap-1", "___ is my new bag. (perto)", ["This", "That", "These", "Those"], "This", "Perto e singular (is / bag): This."),
       gap("g4-gap-2", "___ are my glasses. (perto)", ["This", "That", "These", "Those"], "These", "Perto e plural (are / glasses): These."),
@@ -536,6 +541,11 @@ export const INTRO_GRAMMAR_TOPICS: BookGrammarTopic[] = [
       correct: "The picture is on the wall. / My keys are on the floor.",
       note: "In significa 'dentro' (como dentro de uma caixa ou mochila); para superfícies como parede e chão, o correto é on.",
     },
+    visualAid: {
+      src: "/study-area/grammar/prepositions-of-place.png",
+      alt: "Ilustração em quatro quadros mostrando um gato laranja em posições diferentes: dentro de uma caixa, em cima da caixa, embaixo de uma mesa e ao lado da caixa.",
+      caption: "Visualize o gato como referência rápida: in (dentro), on (em cima), under (embaixo) e next to (ao lado).",
+    },
     fill_in_gaps: [
       gap("g6-gap-1", "Your keys are ___ the table.", ["in", "on", "under"], "on", "Sobre a superfície da mesa, usamos on."),
       gap("g6-gap-2", "My notebook is ___ my backpack.", ["in", "on", "behind"], "in", "Para dizer que um objeto está dentro de uma mochila ou bolsa, usamos in."),
@@ -617,6 +627,11 @@ export const INTRO_GRAMMAR_TOPICS: BookGrammarTopic[] = [
       wrong: "Have a bank next to the square. / Has two bedrooms in my house.",
       correct: "There is a bank next to the square. / There are two bedrooms in my house.",
       note: "Em inglês, frases sem sujeito para indicar existência exigem there is (singular) ou there are (plural).",
+    },
+    visualAid: {
+      src: "/study-area/grammar/there-is-there-are.png",
+      alt: "Ilustração dividida em duas salas: à esquerda, uma única poltrona e uma maçã (singular); à direita, três poltronas e três maçãs (plural).",
+      caption: "Um item na cena pede there is (singular); dois ou mais itens pedem there are (plural).",
     },
     fill_in_gaps: [
       gap("g12-gap-1", "___ a lamp next to the bed.", ["There is", "There are", "It has"], "There is", "Para dizer que existe um objeto no singular (a lamp), usamos There is."),
@@ -742,6 +757,11 @@ export const INTRO_GRAMMAR_TOPICS: BookGrammarTopic[] = [
       correct: "I go to bed at midnight. / We work every Monday. (ou on Mondays)",
       note: "Horários e midnight/night usam at; e antes de every não se usa preposição.",
     },
+    visualAid: {
+      src: "/study-area/grammar/present-time-expressions.png",
+      alt: "Ilustração em três painéis com um relógio despertador, o céu alternando entre sol de dia e lua à noite, e um calendário semanal.",
+      caption: "Associe cada cena à preposição certa: relógio (at), períodos do dia (in the / at night) e dias no calendário (on).",
+    },
     fill_in_gaps: [
       gap("g10-gap-1", "My class starts ___ 8:00.", ["in", "on", "at"], "at", "Para dizer o horário exato em que algo começa, usamos sempre at."),
       gap("g10-gap-2", "I work from home ___ Fridays.", ["in", "on", "at"], "on", "Para indicar o dia da semana em que uma rotina acontece, usamos on."),
@@ -823,6 +843,11 @@ export const INTRO_GRAMMAR_TOPICS: BookGrammarTopic[] = [
       wrong: "I don't never drink soda. / She always is tired.",
       correct: "I never drink soda. / She is always tired.",
       note: "Evite dupla negativa (don't + never), e lembre que o advérbio vem depois do verbo to be.",
+    },
+    visualAid: {
+      src: "/study-area/grammar/adverbs-of-frequency.png",
+      alt: "Ilustração de uma escala crescente em seis barras verticais, indo de uma barra vazia até uma barra totalmente preenchida com uma estrela no topo.",
+      caption: "Da barra vazia (never - 0%) até a barra cheia (always - 100%): a escala visual da rotina.",
     },
     fill_in_gaps: [
       gap("g14-gap-1", "I ___ watch basketball on TV.", ["always", "am always", "always am"], "always", "Antes do verbo principal watch, usamos apenas always."),

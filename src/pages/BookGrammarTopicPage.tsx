@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import AppDialog from "../components/AppDialog";
 import AppIcon from "../components/AppIcon";
 import { AppShell, PageHeader } from "../components/AppShell";
 import {
@@ -155,11 +156,22 @@ export default function BookGrammarTopicPage() {
   const [activeMode, setActiveMode] = useState<BookGrammarMode | null>(() =>
     resolveInitialMode(queryMode),
   );
+  const [visualAidOpen, setVisualAidOpen] = useState(false);
   const [playingExample, setPlayingExample] = useState<string | null>(null);
   const playTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const modalDialogRef = useRef<HTMLDivElement | null>(null);
   const triggerElementRef = useRef<HTMLElement | null>(null);
+  const visualAidTriggerRef = useRef<HTMLButtonElement | null>(null);
   const isModalOpen = activeMode !== null;
+
+  const handleCloseVisualAid = useCallback(() => {
+    setVisualAidOpen(false);
+    requestAnimationFrame(() => {
+      if (visualAidTriggerRef.current?.isConnected) {
+        visualAidTriggerRef.current.focus();
+      }
+    });
+  }, []);
 
   const handleCloseModal = useCallback(() => {
     setActiveMode(null);
@@ -172,6 +184,7 @@ export default function BookGrammarTopicPage() {
 
   useEffect(() => {
     setActiveMode(resolveInitialMode(queryMode));
+    setVisualAidOpen(false);
     setPlayingExample(null);
     if (playTimerRef.current !== null) {
       clearTimeout(playTimerRef.current);
@@ -187,7 +200,12 @@ export default function BookGrammarTopicPage() {
     };
   }, [topicId, queryMode]);
 
-  useEffect(() => cancelPronunciation, [activeMode]);
+  useEffect(() => {
+    if (activeMode !== null) {
+      setVisualAidOpen(false);
+    }
+    cancelPronunciation();
+  }, [activeMode]);
 
   useEffect(() => {
     if (!isModalOpen) return;
@@ -325,6 +343,38 @@ export default function BookGrammarTopicPage() {
           {topic.explanation.map((paragraph) => (
             <p key={paragraph}>{paragraph}</p>
           ))}
+
+          {topic.visualAid && (
+            <div className="grammar-visual-aid">
+              <button
+                aria-label={`Ampliar guia visual de ${topic.title}`}
+                className="grammar-visual-aid__trigger"
+                onClick={() => setVisualAidOpen(true)}
+                ref={visualAidTriggerRef}
+                type="button"
+              >
+                <span className="grammar-visual-aid__thumb-frame">
+                  <img
+                    alt={topic.visualAid.alt}
+                    className="grammar-visual-aid__thumb"
+                    decoding="async"
+                    loading="lazy"
+                    src={topic.visualAid.src}
+                  />
+                </span>
+                <span className="grammar-visual-aid__meta">
+                  <span className="grammar-visual-aid__kicker">Guia visual</span>
+                  <span className="grammar-visual-aid__caption">
+                    {topic.visualAid.caption}
+                  </span>
+                  <span className="grammar-visual-aid__hint">
+                    <AppIcon name="sparkles" size={14} />
+                    <span>Ampliar</span>
+                  </span>
+                </span>
+              </button>
+            </div>
+          )}
 
           {(topic.tip || topic.commonMistake) && (
             <div className="grammar-callouts">
@@ -464,6 +514,37 @@ export default function BookGrammarTopicPage() {
           </div>
         </section>
       </div>
+
+      {topic.visualAid && (
+        <AppDialog
+          actions={
+            <button
+              className="btn-3d-primary btn-3d-primary--sm grammar-visual-dialog__back"
+              onClick={handleCloseVisualAid}
+              type="button"
+            >
+              Voltar à explicação
+            </button>
+          }
+          className="grammar-visual-dialog"
+          onClose={handleCloseVisualAid}
+          open={visualAidOpen}
+          title={topic.title}
+        >
+          <figure className="grammar-visual-modal-figure">
+            <div className="grammar-visual-modal-stage">
+              <img
+                alt={topic.visualAid.alt}
+                className="grammar-visual-modal-img"
+                src={topic.visualAid.src}
+              />
+            </div>
+            <figcaption className="grammar-visual-modal-caption">
+              {topic.visualAid.caption}
+            </figcaption>
+          </figure>
+        </AppDialog>
+      )}
 
       {activeMode && (
         <div className="grammar-modal-backdrop" role="presentation">

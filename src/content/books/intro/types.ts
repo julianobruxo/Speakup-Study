@@ -43,6 +43,12 @@ export interface BookGrammarExample {
   pt: string;
 }
 
+export interface BookGrammarVisualAid {
+  src: string;
+  alt: string;
+  caption: string;
+}
+
 export interface BookFillInGapItem {
   id: string;
   sentence: string;
@@ -85,6 +91,7 @@ export interface BookGrammarTopic {
     label: string;
     to: string;
   };
+  visualAid?: BookGrammarVisualAid;
   fill_in_gaps: BookFillInGapItem[];
   multiple_choice: BookMultipleChoiceItem[];
   word_scramble: BookWordScrambleItem[];

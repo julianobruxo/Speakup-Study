@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 import {
   LIVRO_INTRO,
   INTRO_GRAMMAR_TOPICS,
@@ -83,6 +84,26 @@ for (let idx = 0; idx < INTRO_GRAMMAR_TOPICS.length; idx += 1) {
   assert(topic.examples.length >= 3, `Expected at least 3 examples in ${topic.id}`);
   for (const example of topic.examples) {
     assert(example.en && example.pt, `Incomplete example in ${topic.id}`);
+  }
+
+  if (topic.visualAid !== undefined) {
+    assert(
+      typeof topic.visualAid.src === "string" && topic.visualAid.src.startsWith("/"),
+      `visualAid.src must start with '/' in ${topic.id}`,
+    );
+    const localVisualAidPath = path.join("public", topic.visualAid.src.slice(1));
+    assert(
+      existsSync(localVisualAidPath),
+      `Missing local visualAid image at ${localVisualAidPath} for ${topic.id}`,
+    );
+    assert(
+      typeof topic.visualAid.alt === "string" && topic.visualAid.alt.trim().length > 0,
+      `visualAid.alt must be non-empty in ${topic.id}`,
+    );
+    assert(
+      typeof topic.visualAid.caption === "string" && topic.visualAid.caption.trim().length > 0,
+      `visualAid.caption must be non-empty in ${topic.id}`,
+    );
   }
 
   const expectedModeCount = CURATED_MODE_COUNTS[topic.id];
