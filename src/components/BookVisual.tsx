@@ -438,7 +438,7 @@ export function CategoryBadgeIcon({
  */
 const VSOT_ITEM_SVGS: Record<string, () => ReactNode> = {
   // EXACT VSoT Hero Flashcard Illustration: Mint steaming Coffee cup on saucer
-  "intro-food-coffee": () => (
+  "intro-place-coffee-shop": () => (
     <svg aria-hidden="true" fill="none" viewBox="0 0 120 120" width="100%" height="100%">
       {/* 3 wavy steam lines */}
       <path
@@ -542,7 +542,6 @@ const VSOT_ITEM_SVGS: Record<string, () => ReactNode> = {
     </svg>
   ),
 
-  "intro-place-coffee-shop": () => VSOT_ITEM_SVGS["intro-food-coffee"](),
 };
 
 type FallbackStage = "clipart" | "image" | "svg" | "emoji";

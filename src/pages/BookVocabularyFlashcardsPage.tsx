@@ -71,63 +71,6 @@ function SpeakerFilledIcon() {
   );
 }
 
-function CoffeeCupIllustration() {
-  return (
-    <svg aria-hidden="true" width="128" height="128" viewBox="0 0 128 128" fill="none">
-      {/* Steam lines */}
-      <path
-        d="M52 34c-3-5 3-9 0-15M64 31c-3-5 3-9 0-15M76 34c-3-5 3-9 0-15"
-        stroke="#9CA5B0"
-        strokeWidth="2.6"
-        strokeLinecap="round"
-      />
-      {/* Saucer */}
-      <ellipse cx="64" cy="96" rx="40" ry="12" fill="#C3E8D6" stroke="#2D3A42" strokeWidth="2.5" />
-      <ellipse cx="64" cy="94" rx="26" ry="6" fill="#9FD7C2" opacity="0.55" />
-      {/* Handle */}
-      <path
-        d="M90 56h7c6 0 10 4.5 10 10.5S103 77 97 77h-9"
-        stroke="#2D3A42"
-        strokeWidth="2.6"
-        strokeLinecap="round"
-        fill="none"
-      />
-      <path
-        d="M91 61h5c3.2 0 5.5 2.4 5.5 5.5S99.2 72 96 72h-6"
-        stroke="#2D3A42"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        fill="none"
-      />
-      {/* Cup body */}
-      <path
-        d="M36 52h56v14c0 16.5-12.5 29-28 29S36 82.5 36 66V52Z"
-        fill="#D3EBDB"
-        stroke="#2D3A42"
-        strokeWidth="2.5"
-        strokeLinejoin="round"
-      />
-      {/* Right cel-shading shadow */}
-      <path
-        d="M78 53h12.5v13c0 14.5-9.5 26-22.5 27.5 6.8-4.5 10-14 10-27.5V53Z"
-        fill="#84BFCF"
-        opacity="0.65"
-      />
-      {/* Left highlight */}
-      <path
-        d="M44 62v6c0 7 3.5 13 8.5 16.5"
-        stroke="#FFFFFF"
-        strokeOpacity="0.6"
-        strokeWidth="3.2"
-        strokeLinecap="round"
-      />
-      {/* Rim & Coffee */}
-      <ellipse cx="64" cy="52" rx="28" ry="8.5" fill="#EAF6EF" stroke="#2D3A42" strokeWidth="2.5" />
-      <ellipse cx="64" cy="53" rx="22" ry="5.5" fill="#A26E47" stroke="#2D3A42" strokeWidth="2" />
-    </svg>
-  );
-}
-
 export default function BookVocabularyFlashcardsPage() {
   const navigate = useNavigate();
   const { setId, packId } = useParams();
@@ -553,8 +496,6 @@ export default function BookVocabularyFlashcardsPage() {
                         src={current.imageUrl}
                         width={168}
                       />
-                    ) : current.en.trim().toLowerCase() === "coffee" ? (
-                      <CoffeeCupIllustration />
                     ) : (
                       <BookVisual item={current} size={140} />
                     )}
@@ -580,8 +521,6 @@ export default function BookVocabularyFlashcardsPage() {
                         src={current.imageUrl}
                         width={52}
                       />
-                    ) : current.en.trim().toLowerCase() === "coffee" ? (
-                      <CoffeeCupIllustration />
                     ) : (
                       <BookVisual decorative item={current} size={48} />
                     )}

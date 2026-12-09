@@ -334,7 +334,11 @@ assert(houseSet, "Missing house-furniture set");
 const tableItem = houseSet.items.find((i) => i.id === "intro-house-table");
 const chairItem = houseSet.items.find((i) => i.id === "intro-house-chair");
 assert(tableItem && chairItem, "Missing intro-house-table or intro-house-chair");
-assert.notEqual(tableItem.clipartUrl, chairItem.clipartUrl, "table and chair must have distinct clipartUrl");
+assert.notEqual(
+  tableItem.clipartUrl ?? tableItem.imageUrl,
+  chairItem.clipartUrl ?? chairItem.imageUrl,
+  "table and chair must have distinct active visual URLs",
+);
 assert.notEqual(tableItem.emoji, chairItem.emoji, "table and chair must have distinct emoji");
 
 // Slice 5B remediation guards (F1-F3): prevent forward-referenced grammar & scope leaks
