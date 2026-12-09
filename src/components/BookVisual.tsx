@@ -547,7 +547,7 @@ const VSOT_ITEM_SVGS: Record<string, () => ReactNode> = {
 type FallbackStage = "clipart" | "image" | "svg" | "emoji";
 
 function initialStage(item: BookVocabularyItem, preferBadge: boolean): FallbackStage {
-  if (preferBadge || VSOT_ITEM_SVGS[item.id]) return "svg";
+  if (preferBadge || (VSOT_ITEM_SVGS[item.id] && !item.imageUrl)) return "svg";
   if (item.clipartUrl) return "clipart";
   if (item.imageUrl) return "image";
   if (item.svgVariant) return "svg";
@@ -570,7 +570,7 @@ function nextStage(stage: FallbackStage, item: BookVocabularyItem): FallbackStag
 /**
  * Visual resolver for Livro Intro vocabulary cards & category badges.
  * - `variant="badge"` renders the crisp Tier 1 VSoT category badge SVG.
- * - `variant="card"` (default) prioritizes VSoT custom item illustrations (e.g. Coffee cup),
+ * - `variant="card"` (default) uses imageUrl for custom items with artwork; otherwise prioritizes their SVG,
  *   then cleanly falls back through clipartUrl -> imageUrl -> Tier 1 category SVG -> emoji.
  */
 export function BookVisual({
