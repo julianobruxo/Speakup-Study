@@ -940,6 +940,9 @@ html[data-animations="off"] .fc-audio-btn.is-playing::after {
 }
 
 .memory-tile__face--front {
+  position: relative;
+  min-height: 118px;
+  height: 100%;
   transform: rotateY(180deg);
   background: var(--surface-card-warm);
   color: var(--text-primary);
