@@ -212,12 +212,29 @@ assert(
   "New grammar course progress must be visible on the progress page",
 );
 const grammarCoursePageSource = read("src/pages/GrammarCoursePage.tsx");
+// Static source check (not a runtime proof) over the twin practice/review handlers.
+// Every recordGrammarSessionEngagement( call must be written as
+//   return Promise.all([engagementWriteRef.current, <optional>]).then(async () => {
+//     await accountAction(accountContext, () => recordGrammarSessionEngagement(...)); }).catch(reportPersistenceError);
+// and every recordGrammarAnswerEngagement( call as
+//   engagementWriteRef.current = Promise.all([engagementWriteRef.current, <optional>])
+//     .then(() => accountAction(accountContext, () => recordGrammarAnswerEngagement(...)))
+//     .then(() => undefined).catch(reportPersistenceError); return engagementWriteRef.current;
+// Match counts must equal call counts, so a single regressed twin fails.
+const sessionWrites = (grammarCoursePageSource.match(/recordGrammarSessionEngagement\(/g) ?? []).length;
+const sessionWritesAfterAnswers = (grammarCoursePageSource.match(
+  /return\s+Promise\.all\(\[\s*engagementWriteRef\.current\s*(?:,[^\]]*)?\]\)\s*\.then\(async \(\) => \{\s*await accountAction\(accountContext, \(\) => recordGrammarSessionEngagement\([^;]*?\)\);\s*\}\)\.catch\(reportPersistenceError\);/g,
+) ?? []).length;
 assert(
-  grammarCoursePageSource.includes("engagementWriteRef.current.then(async ()"),
+  sessionWrites >= 2 && sessionWritesAfterAnswers === sessionWrites,
   "Course completion must wait for queued answer engagement writes",
 );
+const answerWrites = (grammarCoursePageSource.match(/recordGrammarAnswerEngagement\(/g) ?? []).length;
+const answerWritesChained = (grammarCoursePageSource.match(
+  /engagementWriteRef\.current = Promise\.all\(\[\s*engagementWriteRef\.current\s*(?:,[^\]]*)?\]\)\s*\.then\(\(\) =>\s*accountAction\(accountContext, \(\) => recordGrammarAnswerEngagement\([^;]*?\)\),?\s*\)\s*\.then\(\(\) => undefined\)\s*\.catch\(reportPersistenceError\);\s*return engagementWriteRef\.current;/g,
+) ?? []).length;
 assert(
-  grammarCoursePageSource.includes("engagementWriteRef.current = engagementWriteRef.current"),
+  answerWrites >= 2 && answerWritesChained === answerWrites,
   "Answer engagement writes must remain ordered within a course session",
 );
 const engagementSource = read("src/services/progress/engagement.ts");
