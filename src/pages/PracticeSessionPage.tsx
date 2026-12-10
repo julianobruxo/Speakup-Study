@@ -1,3 +1,4 @@
+import { accountAction, runAccountAction, accountContextForRender, reportPersistenceError, type AccountContext } from "../services/progress/accountSession";
 import {
   useEffect,
   useMemo,
@@ -42,6 +43,7 @@ import "../styles/activities.css";
 const CORRECT_TRANSITION_MS = 2000;
 
 export default function PracticeSessionPage() {
+  const accountContext = accountContextForRender();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const reduceMotion = useReducedMotion();
@@ -58,7 +60,7 @@ export default function PracticeSessionPage() {
   const [showExit, setShowExit] = useState(false);
   const [showStudy, setShowStudy] = useState(false);
   const [finished, setFinished] = useState(false);
-  const [sessionCompleted, setSessionCompleted] = useState(false);
+  const [, setSessionCompleted] = useState(false);
   const [sound, setSound] = useState(isSoundEnabled);
   const [questions, setQuestions] = useState<GrammarPracticeQuestion[] | null>(
     null,
@@ -195,48 +197,31 @@ export default function PracticeSessionPage() {
     return () => window.clearTimeout(timer);
   }, [currentIndex, finished, isCorrect, questions, showExit]);
 
-  useEffect(() => {
-    if (!sessionCompleted || !questions || sessionSavedRef.current) return;
+  async function persistCompletedSession(admitted: AccountContext, finalAnswers: boolean[], finalBestStreak: number) {
+    if (!questions || sessionSavedRef.current) return;
     sessionSavedRef.current = true;
-
-    const persistSession = async () => {
-      await Promise.allSettled(answerWritesRef.current);
-      const correctCount = answers.filter(Boolean).length;
-      try {
-        await saveCompletedSession({
-          sessionId: sessionIdRef.current,
-          topicId: "present_tobe",
-          difficulty,
-          questionCount: questions.length,
-          correctCount,
-          wrongCount: questions.length - correctCount,
-          percentage: Math.round((correctCount / questions.length) * 100),
-          bestStreak,
-          completedAt: new Date().toISOString(),
-        });
-        const progressSummary = await getProgressSummary();
-        await recordGrammarSessionEngagement(
-          sessionIdRef.current,
-          Math.round((correctCount / questions.length) * 100),
-          bestStreak,
-          new Date(),
-          {
-            kind: "grammar_practice",
-            topicId: "present_tobe",
-            mode: difficulty,
-            activityKey: `practice:present_tobe:${difficulty}`,
-          },
-        );
-        setSavedQuestionCount(progressSummary.uniqueQuestions);
-      } catch {
-        setStorageWarning(
-          "Não foi possível salvar todo o progresso desta rodada. Seus resultados continuam disponíveis nesta tela.",
-        );
-      }
-    };
-
-    void persistSession();
-  }, [answers, bestStreak, difficulty, questions, sessionCompleted]);
+    try {
+      await Promise.all(answerWritesRef.current);
+      const correctCount = finalAnswers.filter(Boolean).length;
+      await accountAction(admitted, () => saveCompletedSession({
+        sessionId: sessionIdRef.current, topicId: "present_tobe", difficulty,
+        questionCount: questions.length, correctCount, wrongCount: questions.length - correctCount,
+        percentage: Math.round((correctCount / questions.length) * 100), bestStreak: finalBestStreak,
+        completedAt: new Date().toISOString(),
+      }));
+      await accountAction(admitted, () => recordGrammarSessionEngagement(sessionIdRef.current,
+        Math.round((correctCount / questions.length) * 100), finalBestStreak, new Date(), {
+          kind: "grammar_practice", topicId: "present_tobe", mode: difficulty,
+          activityKey: `practice:present_tobe:${difficulty}`,
+        }));
+      const summary = await accountAction(admitted, () => getProgressSummary());
+      setSavedQuestionCount(summary.uniqueQuestions);
+    } catch (error) {
+      sessionSavedRef.current = false;
+      reportPersistenceError(error);
+      setStorageWarning("Não foi possível salvar todo o progresso desta rodada. Seus resultados continuam disponíveis nesta tela.");
+    }
+  }
 
   function chooseOption(option: string) {
     if (confirmed) return;
@@ -245,40 +230,46 @@ export default function PracticeSessionPage() {
   }
 
   function confirmAnswer() {
-    if (!selectedOption || confirmed || !currentQuestion) return;
-    const correct = selectedOption === currentQuestion.correctAnswer;
-    const nextStreak = correct ? streak + 1 : 0;
-    setConfirmed(true);
-    setAnswers((current) => [...current, correct]);
-    setStreak(nextStreak);
-    setBestStreak((current) => Math.max(current, nextStreak));
-    playSound(correct ? "correct" : "wrong");
+    return runAccountAction(accountContext, (accountContext) => {
+      if (!selectedOption || confirmed || !currentQuestion) return;
+      const correct = selectedOption === currentQuestion.correctAnswer;
+      const nextStreak = correct ? streak + 1 : 0;
+      setConfirmed(true);
+      setAnswers((current) => [...current, correct]);
+      setStreak(nextStreak);
+      setBestStreak((current) => Math.max(current, nextStreak));
+      playSound(correct ? "correct" : "wrong");
 
-    if (!recordedQuestionsRef.current.has(currentQuestion.id)) {
-      recordedQuestionsRef.current.add(currentQuestion.id);
-      const write = recordQuestionAnswer({
-        questionId: currentQuestion.id,
-        topicId: currentQuestion.topicId,
-        difficulty: currentQuestion.difficulty,
-        correct,
-        answeredAt: new Date().toISOString(),
-      })
-        .then(() =>
-          recordGrammarAnswerEngagement(
-            `grammar-answer:${sessionIdRef.current}:${currentQuestion.id}`,
-            correct,
-            new Date(),
-            `practice:present_tobe:${difficulty}`,
-          ),
-        )
-        .then(() => undefined)
-        .catch(() => {
-          setStorageWarning(
-            "Esta resposta não pôde ser salva no dispositivo. A rodada continua normalmente.",
-          );
-        });
-      answerWritesRef.current.push(write);
-    }
+      if (!recordedQuestionsRef.current.has(currentQuestion.id)) {
+        recordedQuestionsRef.current.add(currentQuestion.id);
+        const write = accountAction(accountContext, () => recordQuestionAnswer({
+          questionId: currentQuestion.id,
+          topicId: currentQuestion.topicId,
+          difficulty: currentQuestion.difficulty,
+          correct,
+          answeredAt: new Date().toISOString(),
+        }))
+          .then(() =>
+            accountAction(accountContext, () => recordGrammarAnswerEngagement(
+              `grammar-answer:${sessionIdRef.current}:${currentQuestion.id}`,
+              correct,
+              new Date(),
+              `practice:present_tobe:${difficulty}`,
+            )),
+          )
+          .then(() => undefined)
+          .catch(() => {
+            setStorageWarning(
+              "Esta resposta não pôde ser salva no dispositivo. A rodada continua normalmente.",
+            );
+          });
+        answerWritesRef.current.push(write);
+      }
+      if (questions && currentIndex === questions.length - 1) {
+        return persistCompletedSession(accountContext, [...answers, correct], Math.max(bestStreak, nextStreak));
+      }
+      return Promise.all(answerWritesRef.current);
+    });
   }
 
   function advanceIncorrect() {

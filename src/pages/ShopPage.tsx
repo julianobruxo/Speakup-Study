@@ -1,3 +1,4 @@
+import { accountAction, runAccountAction, accountContextForRender } from "../services/progress/accountSession";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AppShell } from "../components/AppShell";
@@ -35,6 +36,7 @@ import { useAvatarWallet } from "../services/progress/useAvatarWallet";
 import "../styles/shop.css";
 
 export default function ShopPage() {
+  const accountContext = accountContextForRender();
   const navigate = useNavigate();
   const { wallet } = useAvatarWallet();
   const [activeTab, setActiveTab] = useState<ShopTab>("outfit");
@@ -130,76 +132,139 @@ export default function ShopPage() {
     field: AvatarBaseField,
     value: AvatarBodyType | AvatarSkinTone | AvatarEyeStyle,
   ) {
-    if (busy || wallet.equipped[field] === value) return;
-    setBusy(true);
-    try {
-      const hadFirstMission = Boolean(
-        wallet.processedCoinEvents["starter:mission-first-avatar"],
-      );
-      const nextWallet = await updateAvatarBase(field, value);
-      playSfx("flip");
-      if (
-        !hadFirstMission &&
-        nextWallet.processedCoinEvents["starter:mission-first-avatar"]
-      ) {
-        showToast("Avatar personalizado! +25 moedas pela missão!");
+    return runAccountAction(accountContext, async (accountContext) => {
+      if (busy || wallet.equipped[field] === value) return;
+      setBusy(true);
+      try {
+        const hadFirstMission = Boolean(
+          wallet.processedCoinEvents["starter:mission-first-avatar"],
+        );
+        const nextWallet = await accountAction(accountContext, () => updateAvatarBase(field, value));
+        playSfx("flip");
+        if (
+          !hadFirstMission &&
+          nextWallet.processedCoinEvents["starter:mission-first-avatar"]
+        ) {
+          showToast("Avatar personalizado! +25 moedas pela missão!");
+        }
+      } finally {
+        setBusy(false);
       }
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   async function handlePrimaryAction(item: AvatarCatalogItem) {
-    if (busy || item.comingSoon) return;
-    setBusy(true);
-    try {
-      if (isBundleCatalogItem(item)) {
-        const pricing = getBundlePricing(item, wallet.ownedItemIds);
-        if (!pricing) return;
-        const allEquipped =
-          pricing.itemIds.length > 0 &&
-          pricing.itemIds.every((pieceId) => {
-            const piece = getAvatarItem(pieceId);
-            return Boolean(piece && getEquippedItemId(wallet.equipped, piece.slot) === piece.id);
-          });
+    return runAccountAction(accountContext, async (accountContext) => {
+      if (busy || item.comingSoon) return;
+      setBusy(true);
+      try {
+        if (isBundleCatalogItem(item)) {
+          const pricing = getBundlePricing(item, wallet.ownedItemIds);
+          if (!pricing) return;
+          const allEquipped =
+            pricing.itemIds.length > 0 &&
+            pricing.itemIds.every((pieceId) => {
+              const piece = getAvatarItem(pieceId);
+              return Boolean(piece && getEquippedItemId(wallet.equipped, piece.slot) === piece.id);
+            });
 
-        if (allEquipped) {
-          await equipAvatarBundle(item.id, false);
-          playSfx("flip");
-          showToast("Conjunto removido do avatar.");
-          return;
-        }
+          if (allEquipped) {
+            await accountAction(accountContext, () => equipAvatarBundle(item.id, false));
+            playSfx("flip");
+            showToast("Conjunto removido do avatar.");
+            return;
+          }
 
-        if (pricing.isFullyOwned) {
+          if (pricing.isFullyOwned) {
+            const hadFirstMission = Boolean(
+              wallet.processedCoinEvents["starter:mission-first-avatar"],
+            );
+            const nextWallet = await accountAction(accountContext, () => equipAvatarBundle(item.id, true));
+            playSfx("flip");
+            if (
+              !hadFirstMission &&
+              nextWallet.processedCoinEvents["starter:mission-first-avatar"]
+            ) {
+              showToast("Conjunto equipado! +25 moedas pela missão!");
+            } else {
+              showToast("Conjunto equipado!");
+            }
+            return;
+          }
+
           const hadFirstMission = Boolean(
             wallet.processedCoinEvents["starter:mission-first-avatar"],
           );
-          const nextWallet = await equipAvatarBundle(item.id, true);
-          playSfx("flip");
-          if (
-            !hadFirstMission &&
-            nextWallet.processedCoinEvents["starter:mission-first-avatar"]
-          ) {
-            showToast("Conjunto equipado! +25 moedas pela missão!");
-          } else {
+          const res = await accountAction(accountContext, () => purchaseAvatarBundle(item.id));
+          if (res.ok) {
+            playSfx("correct");
+            if (
+              !hadFirstMission &&
+              res.wallet.processedCoinEvents["starter:mission-first-avatar"]
+            ) {
+              showToast("Conjunto comprado e equipado! +25 moedas pela missão!");
+            } else {
+              showToast("Conjunto comprado e equipado!");
+            }
+            return;
+          }
+
+          if (res.reason === "insufficient_coins") {
+            playSfx("wrong");
+            showToast("Moedas insuficientes! Pratique ou conclua missões.");
+            return;
+          }
+
+          if (res.reason === "already_owned") {
+            await accountAction(accountContext, () => equipAvatarBundle(item.id, true));
+            playSfx("flip");
             showToast("Conjunto equipado!");
           }
           return;
         }
 
-        const hadFirstMission = Boolean(
-          wallet.processedCoinEvents["starter:mission-first-avatar"],
-        );
-        const res = await purchaseAvatarBundle(item.id);
+        const isFree = isFreeStarterCatalogItem(item);
+        const owned = isFree || wallet.ownedItemIds.includes(item.id);
+        const equipped = getEquippedItemId(wallet.equipped, item.slot) === item.id;
+
+        if (equipped) {
+          await accountAction(accountContext, () => equipAvatarItem(item.slot, null));
+          playSfx("flip");
+          showToast("Item removido do avatar.");
+          return;
+        }
+
+        if (owned) {
+          const hadFirstMission = Boolean(
+            wallet.processedCoinEvents["starter:mission-first-avatar"],
+          );
+          const nextWallet = await accountAction(accountContext, () => equipAvatarItem(item.slot, item.id));
+          playSfx("flip");
+          if (
+            !hadFirstMission &&
+            nextWallet.processedCoinEvents["starter:mission-first-avatar"]
+          ) {
+            showToast("Item equipado! +25 moedas pela missão!");
+          } else {
+            showToast("Item equipado!");
+          }
+          return;
+        }
+
+        const res = await accountAction(accountContext, () => purchaseAvatarItem(item.id));
         if (res.ok) {
+          const hadFirstMission = Boolean(
+            wallet.processedCoinEvents["starter:mission-first-avatar"],
+          );
+          const nextWallet = await accountAction(accountContext, () => equipAvatarItem(item.slot, item.id));
           playSfx("correct");
           if (
             !hadFirstMission &&
-            res.wallet.processedCoinEvents["starter:mission-first-avatar"]
+            nextWallet.processedCoinEvents["starter:mission-first-avatar"]
           ) {
-            showToast("Conjunto comprado e equipado! +25 moedas pela missão!");
+            showToast("Item comprado e equipado! +25 moedas pela missão!");
           } else {
-            showToast("Conjunto comprado e equipado!");
+            showToast("Item comprado e equipado!");
           }
           return;
         }
@@ -211,86 +276,29 @@ export default function ShopPage() {
         }
 
         if (res.reason === "already_owned") {
-          await equipAvatarBundle(item.id, true);
+          await accountAction(accountContext, () => equipAvatarItem(item.slot, item.id));
           playSfx("flip");
-          showToast("Conjunto equipado!");
-        }
-        return;
-      }
-
-      const isFree = isFreeStarterCatalogItem(item);
-      const owned = isFree || wallet.ownedItemIds.includes(item.id);
-      const equipped = getEquippedItemId(wallet.equipped, item.slot) === item.id;
-
-      if (equipped) {
-        await equipAvatarItem(item.slot, null);
-        playSfx("flip");
-        showToast("Item removido do avatar.");
-        return;
-      }
-
-      if (owned) {
-        const hadFirstMission = Boolean(
-          wallet.processedCoinEvents["starter:mission-first-avatar"],
-        );
-        const nextWallet = await equipAvatarItem(item.slot, item.id);
-        playSfx("flip");
-        if (
-          !hadFirstMission &&
-          nextWallet.processedCoinEvents["starter:mission-first-avatar"]
-        ) {
-          showToast("Item equipado! +25 moedas pela missão!");
-        } else {
           showToast("Item equipado!");
         }
-        return;
+      } finally {
+        setBusy(false);
       }
-
-      const res = await purchaseAvatarItem(item.id);
-      if (res.ok) {
-        const hadFirstMission = Boolean(
-          wallet.processedCoinEvents["starter:mission-first-avatar"],
-        );
-        const nextWallet = await equipAvatarItem(item.slot, item.id);
-        playSfx("correct");
-        if (
-          !hadFirstMission &&
-          nextWallet.processedCoinEvents["starter:mission-first-avatar"]
-        ) {
-          showToast("Item comprado e equipado! +25 moedas pela missão!");
-        } else {
-          showToast("Item comprado e equipado!");
-        }
-        return;
-      }
-
-      if (res.reason === "insufficient_coins") {
-        playSfx("wrong");
-        showToast("Moedas insuficientes! Pratique ou conclua missões.");
-        return;
-      }
-
-      if (res.reason === "already_owned") {
-        await equipAvatarItem(item.slot, item.id);
-        playSfx("flip");
-        showToast("Item equipado!");
-      }
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   /** Hair colour swatches and the bald card: a hair value ("<styleId>:<colour>") or null. */
   async function handleHairChange(value: string | null) {
-    if (busy || wallet.equipped.hair === value) return;
-    setBusy(true);
-    try {
-      setSelectedItemId(null);
-      await equipAvatarItem("hair", value);
-      playSfx("flip");
-    } finally {
-      setBusy(false);
-    }
+    return runAccountAction(accountContext, async (accountContext) => {
+      if (busy || wallet.equipped.hair === value) return;
+      setBusy(true);
+      try {
+        setSelectedItemId(null);
+        await accountAction(accountContext, () => equipAvatarItem("hair", value));
+        playSfx("flip");
+      } finally {
+        setBusy(false);
+      }
+    });
   }
 
   function handleTabChange(nextTab: ShopTab) {

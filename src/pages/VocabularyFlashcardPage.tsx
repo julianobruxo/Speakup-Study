@@ -1,3 +1,4 @@
+import { accountAction, runAccountAction, accountContextForRender } from "../services/progress/accountSession";
 import { motion, useReducedMotion, type PanInfo } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -81,6 +82,7 @@ function HeartMasteryBadge({ count }: { count: number }) {
 }
 
 export default function VocabularyFlashcardPage() {
+  const accountContext = accountContextForRender();
   const navigate = useNavigate();
   const { snapshot } = useEngagement();
   const xpYield = getActivityXpYield(snapshot, BODY_FLASHCARDS_ACTIVITY_KEY);
@@ -136,12 +138,12 @@ export default function VocabularyFlashcardPage() {
     setCompletionAwardedXp(
       validCompletion ? applyMonthlyXpDecay(25, xpYield.multiplier) : null,
     );
-    void recordFlashcardCompletion(
+    void accountAction(accountContext, () => recordFlashcardCompletion(
       completionIdRef.current,
       revealedRunRef.current.size,
       new Date(),
       BODY_FLASHCARDS_ACTIVITY_KEY,
-    );
+    ));
     setAnnouncement("Sessão de flashcards concluída.");
   }, [clearSpeakTimer, xpYield.multiplier]);
 
@@ -201,33 +203,35 @@ export default function VocabularyFlashcardPage() {
   }
 
   function revealCard() {
-    playSfx("flip");
-    if (flipped) {
-      cancelPronunciation();
-      clearSpeakTimer();
-      setFlipped(false);
-      setAnnouncement(`${entry.term}. Tradução oculta.`);
-      return;
-    }
+    return runAccountAction(accountContext, (accountContext) => {
+      playSfx("flip");
+      if (flipped) {
+        cancelPronunciation();
+        clearSpeakTimer();
+        setFlipped(false);
+        setAnnouncement(`${entry.term}. Tradução oculta.`);
+        return;
+      }
 
-    setFlipped(true);
-    revealedRunRef.current.add(entry.id);
-    setRevealedCount(revealedRunRef.current.size);
-    void recordFlashcardReveal(
-      entry.id,
-      new Date(),
-      BODY_FLASHCARDS_ACTIVITY_KEY,
-    );
-    const spoken = triggerSpeak(entry.term);
-    if (spoken) {
-      setAnnouncement(`${entry.term}: ${entry.translation}. Pronúncia reproduzida.`);
-    } else if (!speechAvailable) {
-      setAnnouncement(
-        `${entry.term}: ${entry.translation}. Não foi possível reproduzir a pronúncia neste dispositivo.`,
-      );
-    } else {
-      setAnnouncement(`${entry.term}: ${entry.translation}. O som está desativado.`);
-    }
+      setFlipped(true);
+      revealedRunRef.current.add(entry.id);
+      setRevealedCount(revealedRunRef.current.size);
+      void accountAction(accountContext, () => recordFlashcardReveal(
+        entry.id,
+        new Date(),
+        BODY_FLASHCARDS_ACTIVITY_KEY,
+      ));
+      const spoken = triggerSpeak(entry.term);
+      if (spoken) {
+        setAnnouncement(`${entry.term}: ${entry.translation}. Pronúncia reproduzida.`);
+      } else if (!speechAvailable) {
+        setAnnouncement(
+          `${entry.term}: ${entry.translation}. Não foi possível reproduzir a pronúncia neste dispositivo.`,
+        );
+      } else {
+        setAnnouncement(`${entry.term}: ${entry.translation}. O som está desativado.`);
+      }
+    });
   }
 
   function repeatPronunciation() {

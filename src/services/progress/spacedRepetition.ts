@@ -1,3 +1,5 @@
+import { captureAccount, trackAccountWork } from "./accountSession";
+import { progressTransaction } from "./syncMetadata";
 import { getProgressDatabase, SRS_STORE } from "./localProgress";
 
 export const SRS_SCHEMA_VERSION = 1;
@@ -279,7 +281,7 @@ function announceSrsUpdated(localMutation: boolean) {
 
 export async function readAllSrsItems(): Promise<SrsItemRecord[]> {
   const database = await getProgressDatabase();
-  const transaction = database.transaction(SRS_STORE, "readonly");
+  const transaction = progressTransaction(database, SRS_STORE, "readonly");
   const raw = (await requestResult(
     transaction.objectStore(SRS_STORE).getAll(),
   )) as SrsItemRecord[];
@@ -301,9 +303,10 @@ export async function readAllSrsMap(): Promise<Record<string, SrsItemRecord>> {
 export async function recordSrsReview(
   input: RecordSrsReviewInput,
 ): Promise<SrsItemRecord> {
-  const op = srsMutationQueue.then(async () => {
-    const database = await getProgressDatabase();
-    const transaction = database.transaction(SRS_STORE, "readwrite");
+  const context = captureAccount();
+  const op = trackAccountWork(srsMutationQueue.then(async () => {
+    const database = await getProgressDatabase(context);
+    const transaction = progressTransaction(database, SRS_STORE, "readwrite");
     const store = transaction.objectStore(SRS_STORE);
     const existing = (await requestResult(store.get(input.itemId))) as
       | SrsItemRecord
@@ -313,7 +316,7 @@ export async function recordSrsReview(
     await transactionDone(transaction);
     announceSrsUpdated(true);
     return next;
-  });
+  }));
   srsMutationQueue = op.then(
     () => undefined,
     () => undefined,
@@ -329,9 +332,10 @@ export async function recordSrsReview(
 export async function mergeRemoteSrsIntoLocal(
   remoteMap: Record<string, SrsItemRecord>,
 ): Promise<boolean> {
-  const op = srsMutationQueue.then(async () => {
-    const database = await getProgressDatabase();
-    const transaction = database.transaction(SRS_STORE, "readwrite");
+  const context = captureAccount();
+  const op = trackAccountWork(srsMutationQueue.then(async () => {
+    const database = await getProgressDatabase(context);
+    const transaction = progressTransaction(database, SRS_STORE, "readwrite");
     const store = transaction.objectStore(SRS_STORE);
     const currentRows = (await requestResult(store.getAll())) as SrsItemRecord[];
 
@@ -362,7 +366,7 @@ export async function mergeRemoteSrsIntoLocal(
       announceSrsUpdated(false);
     }
     return wroteAny;
-  });
+  }));
   srsMutationQueue = op.then(
     () => undefined,
     () => undefined,
@@ -371,13 +375,14 @@ export async function mergeRemoteSrsIntoLocal(
 }
 
 export async function clearLocalSrsItems(): Promise<void> {
-  const op = srsMutationQueue.then(async () => {
-    const database = await getProgressDatabase();
-    const transaction = database.transaction(SRS_STORE, "readwrite");
+  const context = captureAccount();
+  const op = trackAccountWork(srsMutationQueue.then(async () => {
+    const database = await getProgressDatabase(context);
+    const transaction = progressTransaction(database, SRS_STORE, "readwrite");
     transaction.objectStore(SRS_STORE).clear();
     await transactionDone(transaction);
     announceSrsUpdated(false);
-  });
+  }));
   srsMutationQueue = op.then(
     () => undefined,
     () => undefined,

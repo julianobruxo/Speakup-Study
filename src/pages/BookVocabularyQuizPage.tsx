@@ -1,3 +1,4 @@
+import { accountAction, runAccountAction, accountContextForRender, getAccountStatus, reportPersistenceError, type AccountContext } from "../services/progress/accountSession";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import AppIcon from "../components/AppIcon";
@@ -70,6 +71,7 @@ function buildQuizQuestions(items: readonly BookVocabularyItem[]): QuizQuestion[
 }
 
 export default function BookVocabularyQuizPage() {
+  const accountContext = accountContextForRender();
   const navigate = useNavigate();
   const { setId } = useParams();
   const vocabSet = getIntroVocabularySet(setId);
@@ -127,40 +129,29 @@ export default function BookVocabularyQuizPage() {
     }
   }, [clearQuestionTimers]);
 
-  const finishSession = useCallback(
-    (totalQuestions: number, finalCorrectCount: number, finalBestStreak: number) => {
-      clearAllTimers();
-      setFeedback(null);
-      setFinished(true);
-      if (!completedRef.current && totalQuestions > 0) {
-        completedRef.current = true;
-        playSfx("complete");
-        const percentage = Math.round((finalCorrectCount / totalQuestions) * 100);
-        const sid = sessionIdRef.current;
-        void engagementQueueRef.current
-          .then(() =>
-            recordGrammarSessionEngagement(sid, percentage, finalBestStreak, new Date(), {
-              kind: "game",
-              topicId: setId,
-              mode: "quiz",
-              activityKey,
-            }),
-          )
-          .catch(() => undefined);
-      }
-    },
-    [clearAllTimers, setId],
-  );
+  const persistCompletion = useCallback((totalQuestions: number, finalCorrectCount: number, finalBestStreak: number, admitted: AccountContext) => {
+    if (!completedRef.current && totalQuestions > 0) {
+      completedRef.current = true;
+      const percentage = Math.round((finalCorrectCount / totalQuestions) * 100);
+      const sid = sessionIdRef.current;
+      engagementQueueRef.current = engagementQueueRef.current.then(() =>
+        accountAction(admitted, () => recordGrammarSessionEngagement(sid, percentage, finalBestStreak, new Date(), {
+          kind: "game", topicId: setId, mode: "quiz", activityKey,
+        }))).then(() => undefined).catch(reportPersistenceError);
+    }
+    return engagementQueueRef.current;
+  }, [setId, activityKey]);
+  const finishSession = useCallback(() => {
+    clearAllTimers(); setFeedback(null); setFinished(true); playSfx("complete");
+  }, [clearAllTimers]);
 
   const advanceFromQuestion = useCallback(
     (
       questionIndex: number,
       totalQuestions: number,
-      nextCorrectCount: number,
-      nextBestStreak: number,
     ) => {
       if (questionIndex >= totalQuestions - 1) {
-        finishSession(totalQuestions, nextCorrectCount, nextBestStreak);
+        finishSession();
         return;
       }
       setFeedback(null);
@@ -237,6 +228,8 @@ export default function BookVocabularyQuizPage() {
       if (answeredRef.current || sessionIdRef.current !== questionSessionId) {
         return;
       }
+      if (getAccountStatus().phase !== "ready") return;
+      return runAccountAction(accountContext, (accountContext) => {
       answeredRef.current = true;
       clearQuestionTimers();
       setRemainingMs(0);
@@ -256,18 +249,19 @@ export default function BookVocabularyQuizPage() {
       const eventId = `book-vocab-quiz:${questionSessionId}:${questionItem.id}`;
       engagementQueueRef.current = engagementQueueRef.current
         .then(() =>
-          recordGrammarAnswerEngagement(eventId, false, new Date(), activityKey),
+          accountAction(accountContext, () => recordGrammarAnswerEngagement(eventId, false, new Date(), activityKey)),
         )
         .then(() => undefined)
-        .catch(() => undefined);
+        .catch(reportPersistenceError);
 
       if (vocabSet) {
-        void recordSrsReview({
+        const srsWrite = accountAction(accountContext, () => recordSrsReview({
           itemId: questionItem.id,
           kind: "vocabulary",
           topicOrSetId: vocabSet.id,
           correct: false,
-        }).catch(() => undefined);
+        })).catch(reportPersistenceError);
+        engagementQueueRef.current = Promise.all([engagementQueueRef.current, srsWrite]).then(() => undefined);
       }
 
       if (advanceTimeoutRef.current !== null) {
@@ -276,8 +270,11 @@ export default function BookVocabularyQuizPage() {
       advanceTimeoutRef.current = window.setTimeout(() => {
         advanceTimeoutRef.current = null;
         if (sessionIdRef.current !== questionSessionId) return;
-        advanceFromQuestion(questionIndex, total, nextCorrectCount, nextBestStreak);
+        advanceFromQuestion(questionIndex, total);
       }, FEEDBACK_DELAY_MS);
+      if (questionIndex >= total - 1) persistCompletion(total, nextCorrectCount, nextBestStreak, accountContext);
+      return engagementQueueRef.current;
+      });
     };
 
     countdownIntervalRef.current = window.setInterval(() => {
@@ -306,6 +303,8 @@ export default function BookVocabularyQuizPage() {
     total,
     clearQuestionTimers,
     advanceFromQuestion,
+    persistCompletion,
+    accountContext,
   ]);
 
   if (!vocabSet || total === 0) {
@@ -345,76 +344,82 @@ export default function BookVocabularyQuizPage() {
   const celebrationTier = getCelebrationTier(accuracy);
 
   function handleSelect(option: string) {
-    if (answeredRef.current || !isSetSynced || effectiveFinished || !current) return;
+    return runAccountAction(accountContext, (accountContext) => {
+      if (answeredRef.current || !isSetSynced || effectiveFinished || !current) return;
 
-    answeredRef.current = true;
-    clearQuestionTimers();
+      answeredRef.current = true;
+      clearQuestionTimers();
 
-    const questionSessionId = sessionIdRef.current;
-    const questionIndex = effectiveIndex;
-    const questionItem = current.item;
-    const right = option === questionItem.en;
+      const questionSessionId = sessionIdRef.current;
+      const questionIndex = effectiveIndex;
+      const questionItem = current.item;
+      const right = option === questionItem.en;
 
-    const nextCorrectCount = right
-      ? correctCountRef.current + 1
-      : correctCountRef.current;
-    const nextStreak = right ? streakRef.current + 1 : 0;
-    const nextBestStreak = Math.max(bestStreakRef.current, nextStreak);
+      const nextCorrectCount = right
+        ? correctCountRef.current + 1
+        : correctCountRef.current;
+      const nextStreak = right ? streakRef.current + 1 : 0;
+      const nextBestStreak = Math.max(bestStreakRef.current, nextStreak);
 
-    correctCountRef.current = nextCorrectCount;
-    streakRef.current = nextStreak;
-    bestStreakRef.current = nextBestStreak;
+      correctCountRef.current = nextCorrectCount;
+      streakRef.current = nextStreak;
+      bestStreakRef.current = nextBestStreak;
 
-    setCorrectCount(nextCorrectCount);
-    setStreak(nextStreak);
-    setBestStreak(nextBestStreak);
+      setCorrectCount(nextCorrectCount);
+      setStreak(nextStreak);
+      setBestStreak(nextBestStreak);
 
-    const eventId = `book-vocab-quiz:${questionSessionId}:${questionItem.id}`;
-    engagementQueueRef.current = engagementQueueRef.current
-      .then(() =>
-        recordGrammarAnswerEngagement(eventId, right, new Date(), activityKey),
-      )
-      .then(() => undefined)
-      .catch(() => undefined);
+      const eventId = `book-vocab-quiz:${questionSessionId}:${questionItem.id}`;
+      engagementQueueRef.current = engagementQueueRef.current
+        .then(() =>
+          accountAction(accountContext, () => recordGrammarAnswerEngagement(eventId, right, new Date(), activityKey)),
+        )
+        .then(() => undefined)
+        .catch(reportPersistenceError);
 
-    if (vocabSet) {
-      void recordSrsReview({
-        itemId: questionItem.id,
-        kind: "vocabulary",
-        topicOrSetId: vocabSet.id,
-        correct: right,
-      }).catch(() => undefined);
-    }
-
-    if (right) {
-      if (questionIndex < total - 1) {
-        playSfx("correct");
+      if (vocabSet) {
+        const srsWrite = accountAction(accountContext, () => recordSrsReview({
+          itemId: questionItem.id,
+          kind: "vocabulary",
+          topicOrSetId: vocabSet.id,
+          correct: right,
+        })).catch(reportPersistenceError);
+        engagementQueueRef.current = Promise.all([engagementQueueRef.current, srsWrite]).then(() => undefined);
       }
-      xpFloatSeqRef.current += 1;
-      setXpFloat({
-        key: xpFloatSeqRef.current,
-        label: formatXpToast(10, xpYield.multiplier),
+
+      if (right) {
+        if (questionIndex < total - 1) {
+          playSfx("correct");
+        }
+        xpFloatSeqRef.current += 1;
+        setXpFloat({
+          key: xpFloatSeqRef.current,
+          label: formatXpToast(10, xpYield.multiplier),
+        });
+        if (questionIndex >= total - 1) persistCompletion(total, nextCorrectCount, nextBestStreak, accountContext);
+        advanceFromQuestion(questionIndex, total);
+        return engagementQueueRef.current;
+      }
+
+      playSfx("wrong");
+      setXpFloat(null);
+      setFeedback({
+        kind: "wrong",
+        itemId: questionItem.id,
+        selectedOption: option,
       });
-      advanceFromQuestion(questionIndex, total, nextCorrectCount, nextBestStreak);
-      return;
-    }
 
-    playSfx("wrong");
-    setXpFloat(null);
-    setFeedback({
-      kind: "wrong",
-      itemId: questionItem.id,
-      selectedOption: option,
+      if (advanceTimeoutRef.current !== null) {
+        window.clearTimeout(advanceTimeoutRef.current);
+      }
+      advanceTimeoutRef.current = window.setTimeout(() => {
+        advanceTimeoutRef.current = null;
+        if (sessionIdRef.current !== questionSessionId) return;
+        advanceFromQuestion(questionIndex, total);
+      }, FEEDBACK_DELAY_MS);
+      if (questionIndex >= total - 1) persistCompletion(total, nextCorrectCount, nextBestStreak, accountContext);
+      return engagementQueueRef.current;
     });
-
-    if (advanceTimeoutRef.current !== null) {
-      window.clearTimeout(advanceTimeoutRef.current);
-    }
-    advanceTimeoutRef.current = window.setTimeout(() => {
-      advanceTimeoutRef.current = null;
-      if (sessionIdRef.current !== questionSessionId) return;
-      advanceFromQuestion(questionIndex, total, nextCorrectCount, nextBestStreak);
-    }, FEEDBACK_DELAY_MS);
   }
 
   function handleRestart() {

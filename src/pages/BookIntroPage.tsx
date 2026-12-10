@@ -75,7 +75,7 @@ export default function BookIntroPage({
     ready: false,
     uid: null,
     isAnonymous: false,
-    isGoogleLinked: false,
+    isAccountConnected: false,
   });
   const [pickerTarget, setPickerTarget] = useState<PickerTarget>(null);
   const [bookMenuOpen, setBookMenuOpen] = useState(false);
@@ -353,10 +353,10 @@ export default function BookIntroPage({
                       }
                     />
                     <span className="srs-review-banner__sync">
-                      {authStatus.isGoogleLinked
+                      {authStatus.isAccountConnected
                         ? "Sincronizado na nuvem"
                         : authStatus.configured
-                          ? "Conecte Google no Perfil para sincronizar"
+                          ? "Entre na sua conta para sincronizar"
                           : "Salvo neste aparelho"}
                     </span>
                   </div>

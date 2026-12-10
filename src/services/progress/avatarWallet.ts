@@ -1,3 +1,5 @@
+import { assertAccount, captureAccount, trackAccountWork, type AccountContext } from "./accountSession";
+import { progressTransaction, recordFieldIntents, recordWalletDelta, type WalletOperation } from "./syncMetadata";
 import {
   DEFAULT_AVATAR_LOADOUT,
   formatHairValue,
@@ -20,6 +22,8 @@ import {
   type AvatarSlot,
 } from "../../content/avatars/catalog";
 import { getProgressDatabase, WALLET_STORE } from "./localProgress";
+import { INTRO_GRAMMAR_TOPICS } from "../../content/books/intro/grammar";
+import { GRAMMAR_COURSE_IDS } from "../../content/data/grammarCourses";
 
 export const WALLET_SCHEMA_VERSION = 1;
 export const WALLET_UPDATED_EVENT = "speakup-wallet-updated";
@@ -27,8 +31,46 @@ export const WALLET_LOCAL_MUTATED_EVENT = "speakup-wallet-local-mutated";
 
 const WALLET_KEY = "local-player" as const;
 const MAX_PROCESSED_COIN_EVENTS = 500;
-const MAX_OWNED_ITEMS = 100;
 const MAX_EVENT_ID_LENGTH = 160;
+export const PERMANENT_COIN_EVENT_IDS = [
+  "starter:mission-profile-complete", "starter:mission-google-signin", "starter:mission-first-avatar",
+  ...["first-step", "sharp-aim", "full-week", "explorer", "visual-vocabulary", "no-stumble"].map(id => `coin:ach:${id}`),
+  ...INTRO_GRAMMAR_TOPICS.flatMap(topic => ["fill_in_gaps", "multiple_choice", "word_scramble"].map(mode => `coin:grammar:${topic.id}:${mode}`)),
+  ...GRAMMAR_COURSE_IDS.flatMap(id => ["level-1", "level-2", "level-3", "level-4", "level-5", "review"].map(mode => `coin:grammar:${id}:${mode}`)),
+  ...["easy", "medium", "hard"].map(mode => `coin:grammar:present_tobe:${mode}`),
+];
+export function retainCoinEventIds(ids: readonly string[]): string[] {
+  const unique = [...new Set(ids)];
+  const permanent = unique.filter(id => PERMANENT_COIN_EVENT_IDS.includes(id));
+  return [...permanent, ...unique.filter(id => !PERMANENT_COIN_EVENT_IDS.includes(id)).slice(-(MAX_PROCESSED_COIN_EVENTS - permanent.length))];
+}
+export const WALLET_RECEIPT_CHUNK = MAX_PROCESSED_COIN_EVENTS - PERMANENT_COIN_EVENT_IDS.length;
+
+export function reconcileWalletOperations(base: { lifetimeCoinsEarned: number; lifetimeCoinsSpent: number; ownedItemIds: string[]; processedCoinEventIds: string[] }, operations: Record<string, WalletOperation>) {
+  let earned = base.lifetimeCoinsEarned, spent = base.lifetimeCoinsSpent;
+  const owned = new Set(base.ownedItemIds);
+  const debits: Record<string, number> = {};
+  for (const [id, operation] of Object.entries(operations)) {
+    if (base.processedCoinEventIds.includes(id)) { debits[id] = 0; continue; }
+    earned += operation.earned;
+    let debit = 0;
+    if (operation.spent) {
+      if (!operation.purchase) throw new Error("Compra antiga sem identificação suficiente. O registro foi preservado para revisão.");
+      const item = getAvatarItem(operation.purchase.itemId);
+      if (!item) throw new Error("A compra pendente precisa de revisão. Seus dados foram preservados.");
+      if (isBundleCatalogItem(item)) {
+        const initiallyOwned = item.bundleItemIds!.filter(piece => !operation.purchase!.componentIds.includes(piece));
+        debit = getBundlePricing(item, [...owned, ...initiallyOwned])!.effectivePrice;
+      } else debit = owned.has(item.id) ? 0 : item.price;
+      if (debit > operation.spent) throw new Error("O preço da compra pendente precisa de revisão.");
+      operation.purchase.componentIds.forEach(piece => owned.add(piece));
+    }
+    spent += debit;
+    debits[id] = debit;
+  }
+  if (spent > earned) throw new Error("O saldo mudou em outro aparelho. Suas compras pendentes foram preservadas para revisão.");
+  return { earned, spent, owned: [...owned], debits };
+}
 
 const AVATAR_SLOTS: readonly AvatarSlot[] = [
   "hair",
@@ -124,6 +166,10 @@ function transactionDone(transaction: IDBTransaction): Promise<void> {
     transaction.onabort = transaction.onerror;
   });
 }
+async function canGrantOneTime(transaction: IDBTransaction, id: string): Promise<boolean> {
+  const metadata = await requestResult(transaction.objectStore("accountSync").get("active"));
+  return !metadata?.historicalRewardIds?.includes(id);
+}
 
 function safeNonNegInt(value: unknown, fallback = 0): number {
   if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
@@ -161,7 +207,7 @@ function capProcessedCoinEvents(
     }
   }
 
-  const trimmedKeys = keys.slice(-MAX_PROCESSED_COIN_EVENTS);
+  const trimmedKeys = retainCoinEventIds(keys);
   const result: Record<string, true> = {};
   for (const id of trimmedKeys) {
     result[id] = true;
@@ -181,7 +227,6 @@ export function sanitizeOwnedItemIds(raw: unknown): string[] {
     if (item && isBundleCatalogItem(item)) continue;
     seen.add(id);
     valid.push(id);
-    if (valid.length >= MAX_OWNED_ITEMS) break;
   }
   return valid;
 }
@@ -254,7 +299,7 @@ export function createDefaultAvatarWallet(): AvatarWalletRecord {
   };
 }
 
-function normalizeWalletRecord(
+export function normalizeWalletRecord(
   raw: Partial<AvatarWalletRecord> | undefined | null,
 ): AvatarWalletRecord {
   if (!raw || typeof raw !== "object") {
@@ -422,7 +467,7 @@ export function mergeWalletStates(
 
 export async function readAvatarWallet(): Promise<AvatarWalletRecord> {
   const database = await getProgressDatabase();
-  const transaction = database.transaction(WALLET_STORE, "readonly");
+  const transaction = progressTransaction(database, WALLET_STORE, "readonly");
   const existing = (await requestResult(
     transaction.objectStore(WALLET_STORE).get(WALLET_KEY),
   )) as Partial<AvatarWalletRecord> | undefined;
@@ -433,7 +478,9 @@ export async function readAvatarWallet(): Promise<AvatarWalletRecord> {
 export async function grantCoins(
   eventId: string,
   amount: number,
+  context: AccountContext = captureAccount(),
 ): Promise<AvatarWalletRecord> {
+  assertAccount(context);
   const cleanId = cleanEventId(eventId);
   const safeAmount =
     typeof amount === "number" && Number.isFinite(amount)
@@ -443,18 +490,23 @@ export async function grantCoins(
     return readAvatarWallet();
   }
 
-  const op = walletMutationQueue.then(async () => {
-    const database = await getProgressDatabase();
-    const transaction = database.transaction(WALLET_STORE, "readwrite");
+  const op = trackAccountWork(walletMutationQueue.then(async () => {
+    const database = await getProgressDatabase(context);
+    const transaction = progressTransaction(database, WALLET_STORE, "readwrite");
     const store = transaction.objectStore(WALLET_STORE);
     const existing = (await requestResult(store.get(WALLET_KEY))) as
       | Partial<AvatarWalletRecord>
       | undefined;
     const current = normalizeWalletRecord(existing);
 
-    if (current.processedCoinEvents[cleanId]) {
+    const metadata = await requestResult(transaction.objectStore("accountSync").get("active"));
+    if (current.processedCoinEvents[cleanId] || metadata?.walletOps?.[cleanId]) {
       await transactionDone(transaction);
       return current;
+    }
+    if (PERMANENT_COIN_EVENT_IDS.includes(cleanId) && metadata?.historicalRewardIds?.includes(cleanId)) {
+      transaction.abort();
+      throw new Error("O pagamento anterior desta recompensa não pôde ser confirmado. Seus dados foram preservados.");
     }
 
     const nextEarned = current.lifetimeCoinsEarned + safeAmount;
@@ -475,11 +527,13 @@ export async function grantCoins(
       updatedAt: Math.max(Date.now(), current.updatedAt + 1),
     };
 
+    recordWalletDelta(transaction, current, next);
+    recordFieldIntents(transaction, { ...current.equipped }, { ...next.equipped }, "equipped");
     store.put(next);
     await transactionDone(transaction);
     announceWalletUpdated(true);
     return next;
-  });
+  }));
 
   walletMutationQueue = op.then(
     () => undefined,
@@ -490,12 +544,13 @@ export async function grantCoins(
 
 export async function completeStarterMission(
   missionId: StarterMissionId,
+  context: AccountContext = captureAccount(),
 ): Promise<AvatarWalletRecord> {
   const mission = STARTER_MISSIONS.find((item) => item.id === missionId);
   if (!mission) {
     return readAvatarWallet();
   }
-  return grantCoins(`starter:${mission.id}`, mission.rewardCoins);
+  return grantCoins(`starter:${mission.id}`, mission.rewardCoins, context);
 }
 
 export async function purchaseAvatarItem(
@@ -505,9 +560,10 @@ export async function purchaseAvatarItem(
   if (maybeBundle && isBundleCatalogItem(maybeBundle)) {
     return purchaseAvatarBundle(maybeBundle.id);
   }
-  const op = walletMutationQueue.then(async () => {
-    const database = await getProgressDatabase();
-    const transaction = database.transaction(WALLET_STORE, "readwrite");
+  const context = captureAccount();
+  const op = trackAccountWork(walletMutationQueue.then(async () => {
+    const database = await getProgressDatabase(context);
+    const transaction = progressTransaction(database, WALLET_STORE, "readwrite");
     const store = transaction.objectStore(WALLET_STORE);
     const existing = (await requestResult(store.get(WALLET_KEY))) as
       | Partial<AvatarWalletRecord>
@@ -549,11 +605,13 @@ export async function purchaseAvatarItem(
       updatedAt: Math.max(Date.now(), current.updatedAt + 1),
     };
 
+    recordWalletDelta(transaction, current, next, { itemId: item.id, componentIds: [item.id] });
+    recordFieldIntents(transaction, { ...current.equipped }, { ...next.equipped }, "equipped");
     store.put(next);
     await transactionDone(transaction);
     announceWalletUpdated(true);
     return { ok: true, wallet: next };
-  });
+  }));
 
   walletMutationQueue = op.then(
     () => undefined,
@@ -570,9 +628,10 @@ export async function purchaseAvatarItem(
 export async function purchaseAvatarBundle(
   bundleId: string,
 ): Promise<PurchaseAvatarResult> {
-  const op = walletMutationQueue.then(async () => {
-    const database = await getProgressDatabase();
-    const transaction = database.transaction(WALLET_STORE, "readwrite");
+  const context = captureAccount();
+  const op = trackAccountWork(walletMutationQueue.then(async () => {
+    const database = await getProgressDatabase(context);
+    const transaction = progressTransaction(database, WALLET_STORE, "readwrite");
     const store = transaction.objectStore(WALLET_STORE);
     const existing = (await requestResult(store.get(WALLET_KEY))) as
       | Partial<AvatarWalletRecord>
@@ -607,7 +666,7 @@ export async function purchaseAvatarBundle(
       STARTER_MISSIONS.find((m) => m.id === "mission-first-avatar")
         ?.rewardCoins ?? 25;
     const shouldAwardFirstAvatar =
-      !current.processedCoinEvents[firstAvatarEventId];
+      !current.processedCoinEvents[firstAvatarEventId] && await canGrantOneTime(transaction, firstAvatarEventId);
 
     const nextEarned =
       current.lifetimeCoinsEarned +
@@ -644,11 +703,13 @@ export async function purchaseAvatarBundle(
       updatedAt: Math.max(Date.now(), current.updatedAt + 1),
     };
 
+    recordWalletDelta(transaction, current, next, { itemId: bundle.id, componentIds: pricing.missingIds });
+    recordFieldIntents(transaction, { ...current.equipped }, { ...next.equipped }, "equipped");
     store.put(next);
     await transactionDone(transaction);
     announceWalletUpdated(true);
     return { ok: true, wallet: next };
-  });
+  }));
 
   walletMutationQueue = op.then(
     () => undefined,
@@ -665,9 +726,10 @@ export async function equipAvatarBundle(
   bundleId: string,
   equip: boolean,
 ): Promise<AvatarWalletRecord> {
-  const op = walletMutationQueue.then(async () => {
-    const database = await getProgressDatabase();
-    const transaction = database.transaction(WALLET_STORE, "readwrite");
+  const context = captureAccount();
+  const op = trackAccountWork(walletMutationQueue.then(async () => {
+    const database = await getProgressDatabase(context);
+    const transaction = progressTransaction(database, WALLET_STORE, "readwrite");
     const store = transaction.objectStore(WALLET_STORE);
     const existing = (await requestResult(store.get(WALLET_KEY))) as
       | Partial<AvatarWalletRecord>
@@ -701,7 +763,7 @@ export async function equipAvatarBundle(
       STARTER_MISSIONS.find((m) => m.id === "mission-first-avatar")
         ?.rewardCoins ?? 25;
     const shouldAwardFirstAvatar =
-      equip && !current.processedCoinEvents[firstAvatarEventId];
+      equip && !current.processedCoinEvents[firstAvatarEventId] && await canGrantOneTime(transaction, firstAvatarEventId);
 
     if (
       loadoutsEqual(current.equipped, nextEquipped) &&
@@ -737,11 +799,13 @@ export async function equipAvatarBundle(
       updatedAt: Math.max(Date.now(), current.updatedAt + 1),
     };
 
+    recordWalletDelta(transaction, current, next);
+    recordFieldIntents(transaction, { ...current.equipped }, { ...next.equipped }, "equipped");
     store.put(next);
     await transactionDone(transaction);
     announceWalletUpdated(true);
     return next;
-  });
+  }));
 
   walletMutationQueue = op.then(
     () => undefined,
@@ -754,9 +818,10 @@ export async function updateAvatarBase(
   field: AvatarBaseField,
   value: AvatarBodyType | AvatarSkinTone | AvatarEyeStyle,
 ): Promise<AvatarWalletRecord> {
-  const op = walletMutationQueue.then(async () => {
-    const database = await getProgressDatabase();
-    const transaction = database.transaction(WALLET_STORE, "readwrite");
+  const context = captureAccount();
+  const op = trackAccountWork(walletMutationQueue.then(async () => {
+    const database = await getProgressDatabase(context);
+    const transaction = progressTransaction(database, WALLET_STORE, "readwrite");
     const store = transaction.objectStore(WALLET_STORE);
     const existing = (await requestResult(store.get(WALLET_KEY))) as
       | Partial<AvatarWalletRecord>
@@ -777,7 +842,7 @@ export async function updateAvatarBase(
       STARTER_MISSIONS.find((m) => m.id === "mission-first-avatar")
         ?.rewardCoins ?? 25;
     const shouldAwardFirstAvatar =
-      !current.processedCoinEvents[firstAvatarEventId];
+      !current.processedCoinEvents[firstAvatarEventId] && await canGrantOneTime(transaction, firstAvatarEventId);
 
     if (current.equipped[field] === value && !shouldAwardFirstAvatar) {
       await transactionDone(transaction);
@@ -811,11 +876,13 @@ export async function updateAvatarBase(
       updatedAt: Math.max(Date.now(), current.updatedAt + 1),
     };
 
+    recordWalletDelta(transaction, current, next);
+    recordFieldIntents(transaction, { ...current.equipped }, { ...next.equipped }, "equipped");
     store.put(next);
     await transactionDone(transaction);
     announceWalletUpdated(true);
     return next;
-  });
+  }));
 
   walletMutationQueue = op.then(
     () => undefined,
@@ -828,9 +895,10 @@ export async function equipAvatarItem(
   slot: AvatarSlot,
   itemId: string | null,
 ): Promise<AvatarWalletRecord> {
-  const op = walletMutationQueue.then(async () => {
-    const database = await getProgressDatabase();
-    const transaction = database.transaction(WALLET_STORE, "readwrite");
+  const context = captureAccount();
+  const op = trackAccountWork(walletMutationQueue.then(async () => {
+    const database = await getProgressDatabase(context);
+    const transaction = progressTransaction(database, WALLET_STORE, "readwrite");
     const store = transaction.objectStore(WALLET_STORE);
     const existing = (await requestResult(store.get(WALLET_KEY))) as
       | Partial<AvatarWalletRecord>
@@ -870,7 +938,7 @@ export async function equipAvatarItem(
       STARTER_MISSIONS.find((m) => m.id === "mission-first-avatar")
         ?.rewardCoins ?? 25;
     const shouldAwardFirstAvatar =
-      itemId !== null && !current.processedCoinEvents[firstAvatarEventId];
+      itemId !== null && !current.processedCoinEvents[firstAvatarEventId] && await canGrantOneTime(transaction, firstAvatarEventId);
 
     if (current.equipped[slot] === value && !shouldAwardFirstAvatar) {
       await transactionDone(transaction);
@@ -904,11 +972,13 @@ export async function equipAvatarItem(
       updatedAt: Math.max(Date.now(), current.updatedAt + 1),
     };
 
+    recordWalletDelta(transaction, current, next);
+    recordFieldIntents(transaction, { ...current.equipped }, { ...next.equipped }, "equipped");
     store.put(next);
     await transactionDone(transaction);
     announceWalletUpdated(true);
     return next;
-  });
+  }));
 
   walletMutationQueue = op.then(
     () => undefined,
@@ -925,9 +995,10 @@ export async function equipAvatarItem(
 export async function mergeRemoteWalletIntoLocal(
   remote: RemoteAvatarWalletState,
 ): Promise<AvatarWalletRecord> {
-  const op = walletMutationQueue.then(async () => {
-    const database = await getProgressDatabase();
-    const transaction = database.transaction(WALLET_STORE, "readwrite");
+  const context = captureAccount();
+  const op = trackAccountWork(walletMutationQueue.then(async () => {
+    const database = await getProgressDatabase(context);
+    const transaction = progressTransaction(database, WALLET_STORE, "readwrite");
     const store = transaction.objectStore(WALLET_STORE);
     const existing = (await requestResult(store.get(WALLET_KEY))) as
       | Partial<AvatarWalletRecord>
@@ -945,7 +1016,7 @@ export async function mergeRemoteWalletIntoLocal(
       announceWalletUpdated(false);
     }
     return merged;
-  });
+  }));
 
   walletMutationQueue = op.then(
     () => undefined,
@@ -955,13 +1026,14 @@ export async function mergeRemoteWalletIntoLocal(
 }
 
 export async function clearLocalAvatarWallet(): Promise<void> {
-  const op = walletMutationQueue.then(async () => {
-    const database = await getProgressDatabase();
-    const transaction = database.transaction(WALLET_STORE, "readwrite");
+  const context = captureAccount();
+  const op = trackAccountWork(walletMutationQueue.then(async () => {
+    const database = await getProgressDatabase(context);
+    const transaction = progressTransaction(database, WALLET_STORE, "readwrite");
     transaction.objectStore(WALLET_STORE).clear();
     await transactionDone(transaction);
     announceWalletUpdated(false);
-  });
+  }));
 
   walletMutationQueue = op.then(
     () => undefined,

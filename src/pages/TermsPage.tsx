@@ -1,0 +1,12 @@
+import LegalLayout from "../components/LegalLayout";
+export default function TermsPage() {
+  return <LegalLayout title="Termos de Uso">
+    <h2>1. Sobre o aplicativo</h2><p>O Speak UP Study é uma ferramenta de apoio ao aprendizado de inglês da Speak UP English School. Atividades, jogos e revisões ajudam a praticar; não garantem um resultado específico nem substituem o acompanhamento pedagógico.</p>
+    <h2>2. Conta e acesso</h2><p>O acesso às atividades exige uma conta com Google ou e-mail e senha. Cuide do acesso à sua conta e encerre a sessão ao usar um aparelho compartilhado. Não use a conta de outra pessoa nem tente alterar indevidamente resultados, moedas ou dados do serviço.</p>
+    <h2>3. Crianças e adolescentes</h2><p>O uso por crianças e adolescentes deve ocorrer com ciência, orientação e supervisão de pais ou responsáveis. As atividades têm finalidade educativa e devem respeitar o melhor interesse desses estudantes. O aplicativo não realiza verificação automática de idade nem coleta documentos para essa finalidade. Responsáveis podem entrar em contato com a escola para dúvidas e solicitações sobre o uso e os dados.</p>
+    <h2>4. Progresso, moedas e avatares</h2><p>XP, moedas, níveis e itens de avatar são recursos virtuais de motivação para o estudo. Recompensas podem vir de atividades, missões, conquistas e ações de personalização ou conexão da conta indicadas no aplicativo. Não representam dinheiro, investimento ou promessa de prêmio financeiro e não podem ser convertidos em dinheiro.</p>
+    <h2>5. Sincronização e disponibilidade</h2><p>A sincronização depende da conexão e da disponibilidade dos serviços. Alterações ainda não confirmadas podem permanecer salvas apenas no aparelho até uma nova sincronização. Limpar os dados do navegador ou perder acesso ao aparelho pode impedir a recuperação de alterações que não chegaram à nuvem.</p>
+    <h2>6. Uso responsável e direitos</h2><p>Respeite outras pessoas, a autoria dos conteúdos e a finalidade educativa do serviço. Não envie conteúdo ofensivo ou dados pessoais no apelido público. Dúvidas, problemas de acesso e pedidos sobre os seus dados podem ser encaminhados à escola. Estes termos não afastam direitos previstos na legislação aplicável, inclusive na legislação de defesa do consumidor.</p>
+    <h2>7. Privacidade e atualizações</h2><p>A Política de Privacidade explica quais dados são utilizados e como exercer seus direitos. Mudanças relevantes nestes termos serão identificadas pela data de atualização e comunicadas pelos canais disponíveis.</p>
+  </LegalLayout>;
+}

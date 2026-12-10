@@ -1,3 +1,4 @@
+import { accountAction, runAccountAction, accountContextForRender, reportPersistenceError } from "../services/progress/accountSession";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppIcon from "../components/AppIcon";
@@ -279,6 +280,7 @@ function formatNextDueLabel(allItems: readonly SrsItemRecord[]): string | null {
 }
 
 export default function BookIntroReviewPage() {
+  const accountContext = accountContextForRender();
   const navigate = useNavigate();
   const { snapshot } = useEngagement();
   const xpYield = getActivityXpYield(snapshot, "review:intro");
@@ -308,7 +310,7 @@ export default function BookIntroReviewPage() {
     ready: false,
     uid: null,
     isAnonymous: false,
-    isGoogleLinked: false,
+    isAccountConnected: false,
   });
 
   const engagementWriteRef = useRef<Promise<void>>(Promise.resolve());
@@ -392,89 +394,94 @@ export default function BookIntroReviewPage() {
   }
 
   function handleSubmit() {
-    if (!current || !canSubmit()) return;
-    let right = false;
-    if (current.kind === "fill_in_gaps") {
-      right = selectedGapOption === current.item.answer;
-    } else if (current.kind === "multiple_choice") {
-      right = selectedMcIndex === current.item.correctIndex;
-    } else if (current.kind === "vocabulary") {
-      right = selectedVocabOption === current.item.en;
-    } else {
-      right = placedTokens.map((t) => t.word).join(" ") === current.item.target;
-    }
+    return runAccountAction(accountContext, (accountContext) => {
+      if (!current || !canSubmit()) return;
+      let right = false;
+      if (current.kind === "fill_in_gaps") {
+        right = selectedGapOption === current.item.answer;
+      } else if (current.kind === "multiple_choice") {
+        right = selectedMcIndex === current.item.correctIndex;
+      } else if (current.kind === "vocabulary") {
+        right = selectedVocabOption === current.item.en;
+      } else {
+        right = placedTokens.map((t) => t.word).join(" ") === current.item.target;
+      }
 
-    const nextStreak = right ? streak + 1 : 0;
-    playSfx(right ? "correct" : "wrong");
-    setIsCorrect(right);
-    setSubmitted(true);
-    if (right) {
-      setCorrectCount((prev) => prev + 1);
-    }
-    setXpFloat({
-      id: Date.now(),
-      text: formatXpToast(right ? 10 : 2, xpYield.multiplier),
+      const nextStreak = right ? streak + 1 : 0;
+      playSfx(right ? "correct" : "wrong");
+      setIsCorrect(right);
+      setSubmitted(true);
+      if (right) {
+        setCorrectCount((prev) => prev + 1);
+      }
+      setXpFloat({
+        id: Date.now(),
+        text: formatXpToast(right ? 10 : 2, xpYield.multiplier),
+      });
+      setStreak(nextStreak);
+      setBestStreak((prev) => Math.max(prev, nextStreak));
+
+      const itemId = current.srs.itemId;
+      const eventId = `book-intro-review:${sessionId}:${itemId}`;
+      engagementWriteRef.current = engagementWriteRef.current
+        .then(() =>
+          accountAction(accountContext, () => recordGrammarAnswerEngagement(
+            eventId,
+            right,
+            new Date(),
+            "review:intro",
+          )),
+        )
+        .then(() => undefined)
+        .catch(reportPersistenceError);
+
+      const srsWrite = accountAction(accountContext, () => recordSrsReview({
+        itemId,
+        kind: current.srs.kind,
+        topicOrSetId: current.srs.topicOrSetId,
+        correct: right,
+      })).catch(reportPersistenceError);
+      return Promise.all([engagementWriteRef.current, srsWrite]);
     });
-    setStreak(nextStreak);
-    setBestStreak((prev) => Math.max(prev, nextStreak));
-
-    const itemId = current.srs.itemId;
-    const eventId = `book-intro-review:${sessionId}:${itemId}`;
-    engagementWriteRef.current = engagementWriteRef.current
-      .then(() =>
-        recordGrammarAnswerEngagement(
-          eventId,
-          right,
-          new Date(),
-          "review:intro",
-        ),
-      )
-      .then(() => undefined)
-      .catch(() => undefined);
-
-    void recordSrsReview({
-      itemId,
-      kind: current.srs.kind,
-      topicOrSetId: current.srs.topicOrSetId,
-      correct: right,
-    }).catch(() => undefined);
   }
 
   function handleNext() {
-    if (index >= total - 1) {
-      setFinished(true);
-      if (!completedRef.current) {
-        completedRef.current = true;
-        playSfx("complete");
-        const percentage = total > 0 ? Math.round((correctCount / total) * 100) : 0;
-        const finalBestStreak = bestStreak;
-        const sid = sessionId;
-        engagementWriteRef.current = engagementWriteRef.current
-          .then(() =>
-            recordGrammarSessionEngagement(
-              sid,
-              percentage,
-              finalBestStreak,
-              new Date(),
-              { kind: "review", activityKey: "review:intro" },
-            ),
-          )
-          .then(() => undefined)
-          .catch(() => undefined);
+    return runAccountAction(accountContext, (accountContext) => {
+      if (index >= total - 1) {
+        setFinished(true);
+        if (!completedRef.current) {
+          completedRef.current = true;
+          playSfx("complete");
+          const percentage = total > 0 ? Math.round((correctCount / total) * 100) : 0;
+          const finalBestStreak = bestStreak;
+          const sid = sessionId;
+          engagementWriteRef.current = engagementWriteRef.current
+            .then(() =>
+              accountAction(accountContext, () => recordGrammarSessionEngagement(
+                sid,
+                percentage,
+                finalBestStreak,
+                new Date(),
+                { kind: "review", activityKey: "review:intro" },
+              )),
+            )
+            .then(() => undefined)
+            .catch(reportPersistenceError);
+        }
+        return engagementWriteRef.current;
       }
-      return;
-    }
-    setIndex((prev) => prev + 1);
-    setSubmitted(false);
-    setIsCorrect(false);
-    setXpFloat(null);
-    setSelectedGapOption(null);
-    setSelectedMcIndex(null);
-    setSelectedVocabOption(null);
-    setPlacedTokens([]);
+      setIndex((prev) => prev + 1);
+      setSubmitted(false);
+      setIsCorrect(false);
+      setXpFloat(null);
+      setSelectedGapOption(null);
+      setSelectedMcIndex(null);
+      setSelectedVocabOption(null);
+      setPlacedTokens([]);
+    });
   }
 
-  const syncPill = authStatus.isGoogleLinked ? (
+  const syncPill = authStatus.isAccountConnected ? (
     <span className="srs-sync-pill srs-sync-pill--cloud">
       Sincronizado na nuvem
     </span>

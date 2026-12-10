@@ -1,3 +1,5 @@
+import { assertAccount, captureAccount, trackAccountWork, accountStorageKey, type AccountContext } from "./accountSession";
+import { progressTransaction, recordFieldIntents, recordXpDelta, recordWalletDelta, SYNC_STORE, type SyncMetadata } from "./syncMetadata";
 import {
   ENGAGEMENT_STORE,
   GAME_SESSION_STORE,
@@ -7,7 +9,7 @@ import {
   SRS_STORE,
   WALLET_STORE,
 } from "./localProgress";
-import { grantCoins, WALLET_UPDATED_EVENT } from "./avatarWallet";
+import { normalizeWalletRecord, retainCoinEventIds, WALLET_UPDATED_EVENT, type AvatarWalletRecord } from "./avatarWallet";
 import type { AvatarLoadout } from "../../content/avatars/catalog";
 import { summarizeGrammarCourseProgress } from "./grammarCourseProgress";
 import { getLeagueTierForWeeklyXp } from "./leagues";
@@ -18,6 +20,7 @@ import {
 } from "../firebase/leaderboardSync";
 
 const ENGAGEMENT_KEY = "local-player";
+interface CoinReward { eventId: string; amount: number }
 let mutationQueue: Promise<void> = Promise.resolve();
 export const ENGAGEMENT_UPDATED_EVENT = "ingles-em-jogo-engagement-updated";
 export const ENGAGEMENT_SCHEMA_VERSION = 1;
@@ -188,7 +191,7 @@ export interface GrammarSessionRewardMeta {
   activityKey?: string;
 }
 
-interface EngagementRecord {
+export interface EngagementRecord {
   key: typeof ENGAGEMENT_KEY;
   profile: LocalPlayerProfile;
   state: EngagementState;
@@ -232,7 +235,7 @@ const PARTICIPANTS: LeagueParticipant[] = [
   { id: "caio", name: "Caio", initial: "C", avatarId: "rocket", tone: "orange", baseXp: 145 },
 ];
 
-const DEFAULT_PROFILE: LocalPlayerProfile = {
+export const DEFAULT_PROFILE: LocalPlayerProfile = {
   displayName: DEFAULT_DISPLAY_NAME,
   avatarInitial: "E",
   avatarId: "fox",
@@ -460,7 +463,7 @@ function newMission(date = localDate()): DailyMission {
   };
 }
 
-function newState(now = new Date()): EngagementState {
+export function newState(now = new Date()): EngagementState {
   const monthKey = getMonthKey(now);
   return {
     schemaVersion: ENGAGEMENT_SCHEMA_VERSION,
@@ -574,6 +577,7 @@ function unlock(
   progress: number,
   target: number,
   at: string,
+  rewards: CoinReward[],
 ) {
   const achievement = state.achievements[id];
   achievement.progress = Math.max(
@@ -583,7 +587,7 @@ function unlock(
   if (!achievement.unlocked && progress >= target) {
     achievement.unlocked = true;
     achievement.unlockedAt = at;
-    void grantCoins(`coin:ach:${id}`, 50);
+    rewards.push({ eventId: `coin:ach:${id}`, amount: 50 });
   }
 }
 
@@ -597,17 +601,18 @@ function updateDerivedAchievements(
     bestAnswerStreak?: number;
     vocabularyCompleted?: boolean;
   },
+  rewards: CoinReward[],
 ) {
-  if (values.sessions !== undefined) unlock(state, "first-step", values.sessions, 1, at);
-  if (values.accuracy !== undefined) unlock(state, "sharp-aim", values.accuracy, 80, at);
-  unlock(state, "full-week", state.longestStreak, 7, at);
+  if (values.sessions !== undefined) unlock(state, "first-step", values.sessions, 1, at, rewards);
+  if (values.accuracy !== undefined) unlock(state, "sharp-aim", values.accuracy, 80, at, rewards);
+  unlock(state, "full-week", state.longestStreak, 7, at, rewards);
   if (values.uniqueQuestions !== undefined) {
-    unlock(state, "explorer", values.uniqueQuestions, 50, at);
+    unlock(state, "explorer", values.uniqueQuestions, 50, at, rewards);
   }
   if (values.bestAnswerStreak !== undefined) {
-    unlock(state, "no-stumble", values.bestAnswerStreak, 10, at);
+    unlock(state, "no-stumble", values.bestAnswerStreak, 10, at, rewards);
   }
-  if (values.vocabularyCompleted) unlock(state, "visual-vocabulary", 24, 24, at);
+  if (values.vocabularyCompleted) unlock(state, "visual-vocabulary", 24, 24, at, rewards);
 }
 
 function grantXp(
@@ -693,17 +698,17 @@ function recordActiveDay(state: EngagementState, date: string): ActiveDayResult 
   return { isNewActiveDay: true, weeklyActiveDayCount, weekKey };
 }
 
-function grantActiveDayCoinsIfNew(result: ActiveDayResult | null, date: string) {
+function grantActiveDayCoinsIfNew(result: ActiveDayResult | null, date: string, rewards: CoinReward[]) {
   if (!result || !result.isNewActiveDay) return;
   const reward = computeActiveDayCoinReward(result.weeklyActiveDayCount);
   if (reward > 0) {
-    void grantCoins(`coin:wkday:${result.weekKey}:${date}`, reward);
+    rewards.push({ eventId: `coin:wkday:${result.weekKey}:${date}`, amount: reward });
   }
 }
 
-async function migrate(record: EngagementRecord): Promise<EngagementRecord> {
+async function migrate(record: EngagementRecord, context: AccountContext, rewards: CoinReward[]): Promise<EngagementRecord> {
   if (record.state.migrationVersion >= ENGAGEMENT_SCHEMA_VERSION) return record;
-  const snapshot = await getProgressSnapshot();
+  const snapshot = await getProgressSnapshot(context);
   const at = new Date().toISOString();
   const totalCorrect = snapshot.questions.reduce((sum, item) => sum + item.correctCount, 0);
   const totalWrong = snapshot.questions.reduce((sum, item) => sum + item.wrongCount, 0);
@@ -735,14 +740,14 @@ async function migrate(record: EngagementRecord): Promise<EngagementRecord> {
       (best, session) => Math.max(best, session.bestStreak),
       0,
     ),
-  });
+  }, rewards);
   record.state.migrationVersion = ENGAGEMENT_SCHEMA_VERSION;
   return record;
 }
 
-async function readRecord(now = new Date()): Promise<EngagementRecord> {
-  const database = await getProgressDatabase();
-  const transaction = database.transaction(ENGAGEMENT_STORE, "readonly");
+async function readRecord(now = new Date(), context = captureAccount()): Promise<EngagementRecord> {
+  const database = await getProgressDatabase(context);
+  const transaction = progressTransaction(database, ENGAGEMENT_STORE, "readonly");
   const existing = (await requestResult(
     transaction.objectStore(ENGAGEMENT_STORE).get(ENGAGEMENT_KEY),
   )) as EngagementRecord | undefined;
@@ -752,17 +757,45 @@ async function readRecord(now = new Date()): Promise<EngagementRecord> {
     now,
   );
   if (record.state.migrationVersion < ENGAGEMENT_SCHEMA_VERSION) {
-    record = await migrate(record);
-    await writeRecord(record, false);
+    const rewards: CoinReward[] = [];
+    record = await migrate(record, context, rewards);
+    await writeRecord(record, false, context, undefined, undefined, rewards);
   }
   return record;
 }
 
-async function writeRecord(record: EngagementRecord, announce = true): Promise<void> {
-  const database = await getProgressDatabase();
-  const transaction = database.transaction(ENGAGEMENT_STORE, "readwrite");
-  transaction.objectStore(ENGAGEMENT_STORE).put(record);
-  await transactionDone(transaction);
+async function writeRecord(record: EngagementRecord, announce = true, context = captureAccount(), beforeProfile?: LocalPlayerProfile, beforeState?: EngagementState, rewards: CoinReward[] = []): Promise<void> {
+  const database = await getProgressDatabase(context);
+  const transaction = progressTransaction(database, rewards.length ? [ENGAGEMENT_STORE, WALLET_STORE] : ENGAGEMENT_STORE, "readwrite");
+  const done = transactionDone(transaction);
+  try {
+    if (rewards.length) {
+      const [raw, metadata] = await Promise.all([
+        requestResult(transaction.objectStore(WALLET_STORE).get("local-player")) as Promise<AvatarWalletRecord | undefined>,
+        requestResult(transaction.objectStore(SYNC_STORE).get("active")) as Promise<SyncMetadata | undefined>,
+      ]);
+      let wallet = normalizeWalletRecord(raw);
+      for (const reward of rewards) {
+        if (wallet.processedCoinEvents[reward.eventId] || metadata?.walletOps?.[reward.eventId] || metadata?.historicalRewardIds?.includes(reward.eventId)) continue;
+        const next = { ...wallet, lifetimeCoinsEarned: wallet.lifetimeCoinsEarned + reward.amount,
+          coins: wallet.coins + reward.amount, updatedAt: Math.max(Date.now(), wallet.updatedAt + 1),
+          processedCoinEvents: Object.fromEntries(retainCoinEventIds([...Object.keys(wallet.processedCoinEvents), reward.eventId]).map(id => [id, true as const])) };
+        recordWalletDelta(transaction, wallet, next);
+        wallet = next;
+      }
+      transaction.objectStore(WALLET_STORE).put(wallet);
+    }
+    assertAccount(context);
+    if (beforeState) recordXpDelta(transaction, beforeState, record.state);
+    if (beforeProfile) recordFieldIntents(transaction, { displayName: beforeProfile.displayName, avatarId: beforeProfile.avatarId, avatarTone: beforeProfile.avatarTone }, { displayName: record.profile.displayName, avatarId: record.profile.avatarId, avatarTone: record.profile.avatarTone }, "profile");
+    transaction.objectStore(ENGAGEMENT_STORE).put(record);
+    await done;
+  } catch (error) {
+    try { transaction.abort(); } catch { /* Already completed/aborted. */ }
+    await done.catch(() => undefined);
+    throw error;
+  }
+  if (rewards.length) window.dispatchEvent(new CustomEvent(WALLET_UPDATED_EVENT));
   if (announce) {
     window.dispatchEvent(new CustomEvent(ENGAGEMENT_UPDATED_EVENT));
     window.dispatchEvent(new CustomEvent(PROGRESS_UPDATED_EVENT));
@@ -770,15 +803,25 @@ async function writeRecord(record: EngagementRecord, announce = true): Promise<v
 }
 
 function mutate(
-  mutation: (record: EngagementRecord) => void | Promise<void>,
+  mutation: (record: EngagementRecord, rewards: CoinReward[]) => void | Promise<void>,
   now = new Date(),
+  visualIntent = false,
 ): Promise<EngagementSnapshot> {
-  const operation = mutationQueue.then(async () => {
-    const record = await readRecord(now);
-    await mutation(record);
-    await writeRecord(record);
-    return { profile: record.profile, state: record.state };
-  });
+  const context = captureAccount();
+  const operation = trackAccountWork(mutationQueue.then(async () => {
+    if (!navigator.locks) throw new Error("Este navegador n?o permite coordenar abas com seguran?a.");
+    return navigator.locks.request('speakup-account:' + context.uid, async () => {
+      assertAccount(context);
+      const record = await readRecord(now, context);
+      const beforeProfile = { ...record.profile };
+      const beforeState = structuredClone(record.state);
+      const rewards: CoinReward[] = [];
+      await mutation(record, rewards);
+      assertAccount(context);
+      await writeRecord(record, true, context, visualIntent ? beforeProfile : undefined, beforeState, rewards);
+      return { profile: record.profile, state: record.state };
+    });
+  }));
   mutationQueue = operation.then(
     () => undefined,
     () => undefined,
@@ -818,7 +861,7 @@ export async function updateLocalProfile(
       avatarId: nextAvatarId,
       avatarTone: sanitizeAvatarTone(avatarTone),
     };
-  });
+  }, new Date(), true);
   void enqueueLeaderboardSync(snapshot);
   return snapshot;
 }
@@ -902,16 +945,18 @@ export async function recordGrammarSessionEngagement(
   completedAt = new Date(),
   meta?: GrammarSessionRewardMeta,
 ): Promise<EngagementSnapshot> {
+  const actionContext = captureAccount();
   const eventId = `grammar-session:${sessionId}`;
   let deltaXp = 0;
   let activeDayResult: ActiveDayResult | null = null;
   let sessionDate = "";
   let pendingCoinReward: { eventId: string; amount: number } | null = null;
-  const snapshot = await mutate(async (record) => {
+  const snapshot = await mutate(async (record, rewards) => {
     const state = record.state;
     if (state.processedEvents[eventId]) return;
     const beforeXp = state.totalXp;
-    const legacyProgress = await getProgressSnapshot();
+    const legacyProgress = await getProgressSnapshot(actionContext);
+    assertAccount(actionContext);
     const uniqueQuestions = legacyProgress.questions.length
       + summarizeGrammarCourseProgress().uniqueQuestions;
     state.processedEvents[eventId] = true;
@@ -944,7 +989,7 @@ export async function recordGrammarSessionEngagement(
       accuracy: percentage,
       uniqueQuestions,
       bestAnswerStreak,
-    });
+    }, rewards);
     if (
       meta?.kind === "grammar_practice" &&
       percentage >= 80 &&
@@ -967,14 +1012,9 @@ export async function recordGrammarSessionEngagement(
       };
     }
     deltaXp = state.totalXp - beforeXp;
+    grantActiveDayCoinsIfNew(activeDayResult, sessionDate, rewards);
+    if (pendingCoinReward) rewards.push(pendingCoinReward);
   }, completedAt);
-  if (sessionDate) {
-    grantActiveDayCoinsIfNew(activeDayResult, sessionDate);
-  }
-  const rewardToGrant = pendingCoinReward as { eventId: string; amount: number } | null;
-  if (rewardToGrant) {
-    void grantCoins(rewardToGrant.eventId, rewardToGrant.amount);
-  }
   if (deltaXp > 0) {
     void enqueueLeaderboardSync(snapshot, { eventId, deltaXp });
   }
@@ -991,7 +1031,7 @@ export async function recordFlashcardReveal(
   const eventId = `flashcard:${date}:${cardId}`;
   let deltaXp = 0;
   let activeDayResult: ActiveDayResult | null = null;
-  const snapshot = await mutate((record) => {
+  const snapshot = await mutate((record, rewards) => {
     const state = record.state;
     if (state.processedEvents[eventId]) return;
     const beforeXp = state.totalXp;
@@ -1008,8 +1048,8 @@ export async function recordFlashcardReveal(
     }
     completeMissionIfReady(state, date, revealedAt.getTime());
     deltaXp = state.totalXp - beforeXp;
+    grantActiveDayCoinsIfNew(activeDayResult, date, rewards);
   }, revealedAt);
-  grantActiveDayCoinsIfNew(activeDayResult, date);
   if (deltaXp > 0) {
     void enqueueLeaderboardSync(snapshot, { eventId, deltaXp });
   }
@@ -1039,7 +1079,7 @@ export async function recordFlashcardCompletion(
 ): Promise<EngagementSnapshot> {
   const eventId = `flashcard-completion:${completionId}`;
   let deltaXp = 0;
-  const snapshot = await mutate((record) => {
+  const snapshot = await mutate((record, rewards) => {
     const state = record.state;
     if (state.processedEvents[eventId] || revealedCount < 24) return;
     const beforeXp = state.totalXp;
@@ -1051,7 +1091,7 @@ export async function recordFlashcardCompletion(
     incrementActivityCompletion(state, activityKey, sp.monthKey);
     updateDerivedAchievements(state, completedAt.toISOString(), {
       vocabularyCompleted: true,
-    });
+    }, rewards);
     deltaXp = state.totalXp - beforeXp;
   }, completedAt);
   if (deltaXp > 0) {
@@ -1075,13 +1115,11 @@ export async function recordGameRoundEngagement(
 ): Promise<EngagementSnapshot> {
   const eventId = `game-round:${sessionId}`;
   let deltaXp = 0;
-  let processed = false;
   let activeDayResult: ActiveDayResult | null = null;
   let sessionDate = "";
-  const snapshot = await mutate((record) => {
+  const snapshot = await mutate((record, rewards) => {
     const state = record.state;
     if (state.processedEvents[eventId]) return;
-    processed = true;
     const beforeXp = state.totalXp;
     state.processedEvents[eventId] = true;
     const sp = getSaoPauloDateParts(completedAt);
@@ -1100,13 +1138,9 @@ export async function recordGameRoundEngagement(
     }
     completeMissionIfReady(state, date, completedAt.getTime());
     deltaXp = state.totalXp - beforeXp;
+    grantActiveDayCoinsIfNew(activeDayResult, sessionDate, rewards);
+    if (totalChallenges >= 1) rewards.push({ eventId: `coin:memory:${sessionId}`, amount: 1 });
   }, completedAt);
-  if (sessionDate) {
-    grantActiveDayCoinsIfNew(activeDayResult, sessionDate);
-  }
-  if (processed && totalChallenges >= 1) {
-    void grantCoins(`coin:memory:${sessionId}`, 1);
-  }
   if (deltaXp > 0) {
     void enqueueLeaderboardSync(snapshot, { eventId, deltaXp });
   }
@@ -1207,7 +1241,7 @@ export function getMonthRemaining(now = new Date()): string {
 
 export async function resetAllLocalData(): Promise<void> {
   const database = await getProgressDatabase();
-  const transaction = database.transaction(
+  const transaction = progressTransaction(database,
     [
       "questions",
       "sessions",
@@ -1226,8 +1260,8 @@ export async function resetAllLocalData(): Promise<void> {
   transaction.objectStore(WALLET_STORE).clear();
   await transactionDone(transaction);
   try {
-    localStorage.removeItem("speakup-past-v1");
-    localStorage.removeItem("speakup-onboarding-v1-done");
+    localStorage.removeItem(accountStorageKey("speakup-past-v1"));
+    localStorage.removeItem(accountStorageKey("speakup-onboarding-v1-done"));
   } catch { /* Storage can be disabled independently of IndexedDB. */ }
   window.dispatchEvent(new CustomEvent("past-progress"));
   window.dispatchEvent(new CustomEvent("speakup-srs-updated"));

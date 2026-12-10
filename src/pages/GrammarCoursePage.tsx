@@ -1,3 +1,4 @@
+import { accountAction, runAccountAction, accountContextForRender, reportPersistenceError } from "../services/progress/accountSession";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import AppIcon from "../components/AppIcon";
@@ -218,6 +219,7 @@ function PracticeStage({
   onReview: () => void;
   questions: GrammarCourseQuestion[];
 }) {
+  const accountContext = accountContextForRender();
   const { snapshot } = useEngagement();
   const [questionIndex, setQuestionIndex] = useState(0);
   const [selected, setSelected] = useState("");
@@ -244,51 +246,55 @@ function PracticeStage({
   }
 
   function submit() {
-    if (!selected || submitted) return;
-    const correct = isAnswerCorrect(question, selected);
-    const nextStreak = correct ? streak + 1 : 0;
-    setSubmitted(true);
-    if (correct) setCorrectCount((current) => current + 1);
-    setStreak(nextStreak);
-    setBestStreak((current) => Math.max(current, nextStreak));
-    recordCourseAnswer(courseId, question.id, correct);
-    engagementWriteRef.current = engagementWriteRef.current
-      .then(() =>
-        recordGrammarAnswerEngagement(
-          `course-answer:${sessionId}:${question.id}`,
-          correct,
-          new Date(),
-          `course:${courseId}:level-${level}`,
-        ),
-      )
-      .then(() => undefined)
-      .catch(() => undefined);
+    return runAccountAction(accountContext, (accountContext) => {
+      if (!selected || submitted) return;
+      const correct = isAnswerCorrect(question, selected);
+      const nextStreak = correct ? streak + 1 : 0;
+      setSubmitted(true);
+      if (correct) setCorrectCount((current) => current + 1);
+      setStreak(nextStreak);
+      setBestStreak((current) => Math.max(current, nextStreak));
+      const courseWrite = accountAction(accountContext, () => recordCourseAnswer(courseId, question.id, correct));
+      engagementWriteRef.current = Promise.all([engagementWriteRef.current, courseWrite])
+        .then(() =>
+          accountAction(accountContext, () => recordGrammarAnswerEngagement(
+            `course-answer:${sessionId}:${question.id}`,
+            correct,
+            new Date(),
+            `course:${courseId}:level-${level}`,
+          )),
+        )
+        .then(() => undefined)
+        .catch(reportPersistenceError);
+      return engagementWriteRef.current;
+    });
   }
 
   function next() {
-    if (questionIndex === questions.length - 1) {
-      const percentage = Math.round((correctCount / questions.length) * 100);
-      recordCourseCompletion(courseId, `level-${level}`, percentage);
-      setComplete(true);
-      void engagementWriteRef.current.then(async () => {
-        await recordGrammarSessionEngagement(
-          sessionId,
-          percentage,
-          bestStreak,
-          new Date(),
-          {
-            kind: "grammar_practice",
-            topicId: courseId,
-            mode: `level-${level}`,
-            activityKey: `course:${courseId}:level-${level}`,
-          },
-        );
-      }).catch(() => undefined);
-      return;
-    }
-    setQuestionIndex((current) => current + 1);
-    setSelected("");
-    setSubmitted(false);
+    return runAccountAction(accountContext, (accountContext) => {
+      if (questionIndex === questions.length - 1) {
+        const percentage = Math.round((correctCount / questions.length) * 100);
+        const courseWrite = accountAction(accountContext, () => recordCourseCompletion(courseId, `level-${level}`, percentage));
+        setComplete(true);
+        return Promise.all([engagementWriteRef.current, courseWrite]).then(async () => {
+          await accountAction(accountContext, () => recordGrammarSessionEngagement(
+            sessionId,
+            percentage,
+            bestStreak,
+            new Date(),
+            {
+              kind: "grammar_practice",
+              topicId: courseId,
+              mode: `level-${level}`,
+              activityKey: `course:${courseId}:level-${level}`,
+            },
+          ));
+        }).catch(reportPersistenceError);
+      }
+      setQuestionIndex((current) => current + 1);
+      setSelected("");
+      setSubmitted(false);
+    });
   }
 
   const levelMeta = levels.find((item) => item.level === level)!;
@@ -456,6 +462,7 @@ function ReviewStage({
   onStudy: () => void;
   questions: GrammarCourseQuestion[];
 }) {
+  const accountContext = accountContextForRender();
   const [started, setStarted] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [index, setIndex] = useState(0);
@@ -489,51 +496,55 @@ function ReviewStage({
   }
 
   function submit() {
-    if (!selected || submitted) return;
-    const correct = isAnswerCorrect(question, selected);
-    const nextStreak = correct ? streak + 1 : 0;
-    setSubmitted(true);
-    if (correct) setCorrectCount((current) => current + 1);
-    setStreak(nextStreak);
-    setBestStreak((current) => Math.max(current, nextStreak));
-    recordCourseAnswer(courseId, question.id, correct);
-    engagementWriteRef.current = engagementWriteRef.current
-      .then(() =>
-        recordGrammarAnswerEngagement(
-          `course-review-answer:${sessionId}:${question.id}`,
-          correct,
-          new Date(),
-          `course:${courseId}:review`,
-        ),
-      )
-      .then(() => undefined)
-      .catch(() => undefined);
+    return runAccountAction(accountContext, (accountContext) => {
+      if (!selected || submitted) return;
+      const correct = isAnswerCorrect(question, selected);
+      const nextStreak = correct ? streak + 1 : 0;
+      setSubmitted(true);
+      if (correct) setCorrectCount((current) => current + 1);
+      setStreak(nextStreak);
+      setBestStreak((current) => Math.max(current, nextStreak));
+      const courseWrite = accountAction(accountContext, () => recordCourseAnswer(courseId, question.id, correct));
+      engagementWriteRef.current = Promise.all([engagementWriteRef.current, courseWrite])
+        .then(() =>
+          accountAction(accountContext, () => recordGrammarAnswerEngagement(
+            `course-review-answer:${sessionId}:${question.id}`,
+            correct,
+            new Date(),
+            `course:${courseId}:review`,
+          )),
+        )
+        .then(() => undefined)
+        .catch(reportPersistenceError);
+      return engagementWriteRef.current;
+    });
   }
 
   function next() {
-    if (index === reviewQuestions.length - 1) {
-      const percentage = Math.round((correctCount / reviewQuestions.length) * 100);
-      recordCourseCompletion(courseId, "review", percentage);
-      setFinished(true);
-      void engagementWriteRef.current.then(async () => {
-        await recordGrammarSessionEngagement(
-          sessionId,
-          percentage,
-          bestStreak,
-          new Date(),
-          {
-            kind: "grammar_practice",
-            topicId: courseId,
-            mode: "review",
-            activityKey: `course:${courseId}:review`,
-          },
-        );
-      }).catch(() => undefined);
-      return;
-    }
-    setIndex((current) => current + 1);
-    setSelected("");
-    setSubmitted(false);
+    return runAccountAction(accountContext, (accountContext) => {
+      if (index === reviewQuestions.length - 1) {
+        const percentage = Math.round((correctCount / reviewQuestions.length) * 100);
+        const courseWrite = accountAction(accountContext, () => recordCourseCompletion(courseId, "review", percentage));
+        setFinished(true);
+        return Promise.all([engagementWriteRef.current, courseWrite]).then(async () => {
+          await accountAction(accountContext, () => recordGrammarSessionEngagement(
+            sessionId,
+            percentage,
+            bestStreak,
+            new Date(),
+            {
+              kind: "grammar_practice",
+              topicId: courseId,
+              mode: "review",
+              activityKey: `course:${courseId}:review`,
+            },
+          ));
+        }).catch(reportPersistenceError);
+      }
+      setIndex((current) => current + 1);
+      setSelected("");
+      setSubmitted(false);
+    });
   }
 
   return (

@@ -1,3 +1,4 @@
+import { accountAction, accountContextForRender } from "../services/progress/accountSession";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import AppIcon from "../components/AppIcon";
@@ -72,6 +73,7 @@ function SpeakerFilledIcon() {
 }
 
 export default function BookVocabularyFlashcardsPage() {
+  const accountContext = accountContextForRender();
   const navigate = useNavigate();
   const { setId, packId } = useParams();
   const isSeasonal = Boolean(packId);
@@ -137,7 +139,7 @@ export default function BookVocabularyFlashcardsPage() {
     if (!current) return;
     playSfx("flip");
     if (!flipped) {
-      void recordFlashcardReveal(current.id, new Date(), activityKey);
+      void accountAction(accountContext, () => recordFlashcardReveal(current.id, new Date(), activityKey));
       if (!revealedIdsRef.current.has(current.id)) {
         revealedIdsRef.current.add(current.id);
         setRevealedCount(revealedIdsRef.current.size);
@@ -172,10 +174,10 @@ export default function BookVocabularyFlashcardsPage() {
         revealedIdsRef.current.size >= items.length
       ) {
         deckCompletedRef.current = true;
-        void recordFlashcardDeckCompletion(
+        void accountAction(accountContext, () => recordFlashcardDeckCompletion(
           deckSessionIdRef.current,
           activityKey,
-        );
+        ));
       }
       return;
     }
@@ -191,12 +193,12 @@ export default function BookVocabularyFlashcardsPage() {
       if (index < items.length - 1) {
         playSfx(remembered ? "correct" : "wrong");
       }
-      void recordSrsReview({
+      void accountAction(accountContext, () => recordSrsReview({
         itemId: current.id,
         kind: "vocabulary",
         topicOrSetId: vocabSet.id,
         correct: remembered,
-      }).catch(() => undefined);
+      })).catch(() => undefined);
       goNext();
     },
     [current, vocabSet, isSeasonal, index, items.length, goNext],

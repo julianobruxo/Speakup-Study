@@ -1,0 +1,28 @@
+﻿@font-face {
+  font-family: 'Login Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/ui/login/login-font-0.ttf) format('truetype');
+}
+@font-face {
+  font-family: 'Login Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(/ui/login/login-font-1.ttf) format('truetype');
+}
+@font-face {
+  font-family: 'Login Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(/ui/login/login-font-2.ttf) format('truetype');
+}
+@font-face {
+  font-family: 'Login Pixelify';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(/ui/login/login-font-3.ttf) format('truetype');
+}

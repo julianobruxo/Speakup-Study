@@ -22,7 +22,7 @@ import OnboardingWizard from "./OnboardingWizard";
 import { useEngagement } from "../services/progress/useEngagement";
 import { useAvatarWallet } from "../services/progress/useAvatarWallet";
 import { WALLET_LOCAL_MUTATED_EVENT, type AvatarWalletRecord } from "../services/progress/avatarWallet";
-import { ensureAnonymousSession, subscribeAuthStatus } from "../services/firebase/auth";
+
 import {
   enqueueLeaderboardSync,
   flushPendingLeaderboardAvatarSync,
@@ -116,19 +116,11 @@ export function AppShell({
   const { wallet } = useAvatarWallet();
   const latestSnapshotRef = useRef<EngagementSnapshot | null>(null);
   const initialSyncTriggeredRef = useRef(false);
-  const lastHydratedUidRef = useRef<string | null>(null);
+
 
   latestSnapshotRef.current = snapshot;
 
   useEffect(() => {
-    void ensureAnonymousSession();
-    const unsubscribeAuth = subscribeAuthStatus((status) => {
-      if (status.ready && status.uid && status.uid !== lastHydratedUidRef.current) {
-        lastHydratedUidRef.current = status.uid;
-        void syncSrsWithCloud(status.uid);
-        void syncWalletWithCloud(status.uid);
-      }
-    });
     const handleOnline = () => {
       if (latestSnapshotRef.current) {
         void enqueueLeaderboardSync(latestSnapshotRef.current);
@@ -155,7 +147,6 @@ export function AppShell({
     window.addEventListener(WALLET_LOCAL_MUTATED_EVENT, handleLocalWalletMutated);
     document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => {
-      unsubscribeAuth();
       window.removeEventListener("online", handleOnline);
       window.removeEventListener(SRS_LOCAL_MUTATED_EVENT, handleLocalSrsMutated);
       window.removeEventListener(

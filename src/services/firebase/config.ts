@@ -1,6 +1,6 @@
 import { initializeApp, getApps, type FirebaseApp } from "firebase/app";
-import { getAuth, type Auth } from "firebase/auth";
-import { getFirestore, type Firestore } from "firebase/firestore";
+import { connectAuthEmulator, getAuth, type Auth } from "firebase/auth";
+import { connectFirestoreEmulator, getFirestore, type Firestore } from "firebase/firestore";
 
 export interface FirebaseServices {
   app: FirebaseApp;
@@ -48,6 +48,11 @@ export function getFirebaseServices(): FirebaseServices | null {
   const app = getApps()[0] ?? initializeApp(config);
   const auth = getAuth(app);
   const db = getFirestore(app);
+  // Local integration checks use a demo project and never inherit production credentials.
+  if (import.meta.env.DEV && config.projectId.startsWith("demo-") && import.meta.env.VITE_AUTH_FIRST_EMULATORS === "true") {
+    connectAuthEmulator(auth, "http://127.0.0.1:19098", { disableWarnings: true });
+    connectFirestoreEmulator(db, "127.0.0.1", 18081);
+  }
   cachedServices = { app, auth, db };
   return cachedServices;
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { accountContextForRender, assertAccount, getAccountStatus } from "./accountSession";
 import {
   ENGAGEMENT_UPDATED_EVENT,
   getEngagementSnapshot,
@@ -6,20 +7,24 @@ import {
 } from "./engagement";
 
 export function useEngagement() {
+  const context = accountContextForRender();
   const [snapshot, setSnapshot] = useState<EngagementSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
   const reload = useCallback(async () => {
     try {
-      setSnapshot(await getEngagementSnapshot());
+      assertAccount(context);
+      const next = await getEngagementSnapshot();
+      assertAccount(context);
+      setSnapshot(next);
       setError(false);
     } catch {
-      setError(true);
+      if (getAccountStatus().context === context) setError(true);
     } finally {
-      setLoading(false);
+      if (getAccountStatus().context === context) setLoading(false);
     }
-  }, []);
+  }, [context]);
 
   useEffect(() => {
     void reload();

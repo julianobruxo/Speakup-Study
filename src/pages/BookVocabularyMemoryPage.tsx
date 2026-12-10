@@ -1,3 +1,4 @@
+import { accountAction, runAccountAction, accountContextForRender } from "../services/progress/accountSession";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import AppIcon from "../components/AppIcon";
@@ -156,6 +157,7 @@ function createInitialRoundState(
 }
 
 export default function BookVocabularyMemoryPage() {
+  const accountContext = accountContextForRender();
   const navigate = useNavigate();
   const { setId } = useParams();
   const vocabSet = getIntroVocabularySet(setId);
@@ -300,71 +302,73 @@ export default function BookVocabularyMemoryPage() {
         : `${remainingUnusedCount} ${remainingWordsLabel} neste grupo (${seenInCycle}/${totalItems} vistas).`;
 
   function handleCardClick(index: number) {
-    if (lockedRef.current || done) return;
-    const card = cards[index];
-    if (!card) return;
-    if (matchedIds.includes(card.pairId) || openIndices.includes(index)) return;
+    return runAccountAction(accountContext, (accountContext) => {
+      if (lockedRef.current || done) return;
+      const card = cards[index];
+      if (!card) return;
+      if (matchedIds.includes(card.pairId) || openIndices.includes(index)) return;
 
-    const nextOpen = [...openIndices, index];
-    setOpenIndices(nextOpen);
+      const nextOpen = [...openIndices, index];
+      setOpenIndices(nextOpen);
 
-    if (nextOpen.length < 2) {
-      playSfx("flip");
-      return;
-    }
-
-    lockedRef.current = true;
-    setLocked(true);
-    setMoves((prev) => prev + 1);
-
-    const [firstIdx, secondIdx] = nextOpen;
-    const first = cards[firstIdx];
-    const second = cards[secondIdx];
-
-    if (
-      first &&
-      second &&
-      first.pairId === second.pairId &&
-      first.side !== second.side
-    ) {
-      const nextMatched = [...matchedIds, first.pairId];
-      setMatchedIds(nextMatched);
-      setOpenIndices([]);
-      setCombo((prev) => prev + 1);
-      setFeedbackFx({ id: Date.now(), kind: "match" });
-      lockedRef.current = false;
-      setLocked(false);
-
-      if (nextMatched.length === totalPairs) {
-        playSfx("complete");
-        if (!completionRecordedRef.current) {
-          completionRecordedRef.current = true;
-          void recordGameRoundEngagement(
-            sessionIdRef.current,
-            "vocabulary",
-            ROUND_XP,
-            totalPairs,
-            new Date(),
-            `vocab:${setId ?? "unknown"}:memory`,
-          );
-        }
-      } else {
-        playSfx("correct");
+      if (nextOpen.length < 2) {
+        playSfx("flip");
+        return;
       }
-      return;
-    }
 
-    playSfx("wrong");
-    setCombo(0);
-    setFeedbackFx({ id: Date.now(), kind: "mismatch" });
-    clearPendingTimer();
-    mismatchTimerRef.current = setTimeout(() => {
-      mismatchTimerRef.current = null;
-      setOpenIndices([]);
-      setFeedbackFx(null);
-      lockedRef.current = false;
-      setLocked(false);
-    }, MISMATCH_DELAY_MS);
+      lockedRef.current = true;
+      setLocked(true);
+      setMoves((prev) => prev + 1);
+
+      const [firstIdx, secondIdx] = nextOpen;
+      const first = cards[firstIdx];
+      const second = cards[secondIdx];
+
+      if (
+        first &&
+        second &&
+        first.pairId === second.pairId &&
+        first.side !== second.side
+      ) {
+        const nextMatched = [...matchedIds, first.pairId];
+        setMatchedIds(nextMatched);
+        setOpenIndices([]);
+        setCombo((prev) => prev + 1);
+        setFeedbackFx({ id: Date.now(), kind: "match" });
+        lockedRef.current = false;
+        setLocked(false);
+
+        if (nextMatched.length === totalPairs) {
+          playSfx("complete");
+          if (!completionRecordedRef.current) {
+            completionRecordedRef.current = true;
+            void accountAction(accountContext, () => recordGameRoundEngagement(
+              sessionIdRef.current,
+              "vocabulary",
+              ROUND_XP,
+              totalPairs,
+              new Date(),
+              `vocab:${setId ?? "unknown"}:memory`,
+            ));
+          }
+        } else {
+          playSfx("correct");
+        }
+        return;
+      }
+
+      playSfx("wrong");
+      setCombo(0);
+      setFeedbackFx({ id: Date.now(), kind: "mismatch" });
+      clearPendingTimer();
+      mismatchTimerRef.current = setTimeout(() => {
+        mismatchTimerRef.current = null;
+        setOpenIndices([]);
+        setFeedbackFx(null);
+        lockedRef.current = false;
+        setLocked(false);
+      }, MISMATCH_DELAY_MS);
+    });
   }
 
   return (

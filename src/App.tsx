@@ -1,5 +1,9 @@
+import AccountGate from "./components/AccountGate";
+import LoginPage from "./pages/LoginPage";
+import TermsPage from "./pages/TermsPage";
+import PrivacyPage from "./pages/PrivacyPage";
 import { Navigate, Route, Routes, useParams } from "react-router-dom";
-import AudioNotice from "./components/AudioNotice";
+
 import GrammarTopicsPage from "./pages/GrammarTopicsPage";
 import GrammarCoursePage from "./pages/GrammarCoursePage";
 import HomePage from "./pages/HomePage";
@@ -23,8 +27,12 @@ import { getGrammarCourse } from "./content/data/grammarCourses";
 export default function App() {
   return (
     <>
-    <AudioNotice />
+
     <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/termos" element={<TermsPage />} />
+      <Route path="/privacidade" element={<PrivacyPage />} />
+      <Route element={<AccountGate />}>
       <Route path="/" element={<HomePage />} />
       <Route path="/estudar" element={<BookIntroPage section="gramatica" />} />
       <Route path="/praticar" element={<Navigate to="/estudar" replace />} />
@@ -88,6 +96,7 @@ export default function App() {
         element={<LegacyTopicRedirect />}
       />
       <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
     </Routes>
     </>
   );

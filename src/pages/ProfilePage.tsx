@@ -1,3 +1,4 @@
+import { accountAction, runAccountAction, accountContextForRender } from "../services/progress/accountSession";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppDialog from "../components/AppDialog";
@@ -10,7 +11,6 @@ import {
   getLevelSummary,
   getPreferredDisplayName,
   isDefaultDisplayName,
-  mergeRemoteUserState,
   PRESET_AVATARS,
   resetAllLocalData,
   sanitizeAvatarTone,
@@ -28,25 +28,10 @@ import {
   setSoundEnabled,
 } from "../services/audio/sound";
 import {
-  connectGoogleAccount,
-  signOutToAnonymous,
+  signOutAccount,
   subscribeAuthStatus,
   type AuthStatus,
 } from "../services/firebase/auth";
-import {
-  enqueueLeaderboardSync,
-  pullRemoteUserState,
-} from "../services/firebase/leaderboardSync";
-import {
-  flushPendingSrsCloudSync,
-  isolateLocalSrsOnSignOut,
-  syncSrsWithCloud,
-} from "../services/firebase/srsSync";
-import {
-  flushPendingWalletCloudSync,
-  isolateLocalWalletOnSignOut,
-  syncWalletWithCloud,
-} from "../services/firebase/walletSync";
 import "../styles/dashboard.css";
 
 const AVATAR_TONE_OPTIONS: { id: string; label: string }[] = [
@@ -130,6 +115,7 @@ function AvatarEmblem({
 }
 
 export default function ProfilePage() {
+  const accountContext = accountContextForRender();
   const navigate = useNavigate();
   const { snapshot, reload } = useEngagement();
   const { wallet } = useAvatarWallet();
@@ -149,7 +135,7 @@ export default function ProfilePage() {
     ready: false,
     uid: null,
     isAnonymous: false,
-    isGoogleLinked: false,
+    isAccountConnected: false,
   });
   const [googleBusy, setGoogleBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -208,66 +194,38 @@ export default function ProfilePage() {
   }
 
   async function saveProfile() {
-    await updateLocalProfile(name, tone, avatarId, learnerName);
-    const effectiveName = name.trim() || learnerName.trim();
-    if (!isDefaultDisplayName(effectiveName)) {
-      await completeStarterMission("mission-profile-complete");
-    }
-    await reload();
-    setEditing(false);
-    showNotice("Perfil atualizado.");
+    return runAccountAction(accountContext, async (accountContext) => {
+      await accountAction(accountContext, () => updateLocalProfile(name, tone, avatarId, learnerName));
+      const effectiveName = name.trim() || learnerName.trim();
+      if (!isDefaultDisplayName(effectiveName)) {
+        await accountAction(accountContext, () => completeStarterMission("mission-profile-complete"));
+      }
+      await reload();
+      setEditing(false);
+      showNotice("Perfil atualizado.");
+    });
   }
 
   async function handleGoogleConnect() {
-    if (googleBusy) return;
-    setGoogleBusy(true);
-    try {
-      const result = await connectGoogleAccount();
-      if (result.status === "signed_in_existing" && result.uid) {
-        const remote = await pullRemoteUserState(result.uid);
-        if (remote) {
-          const merged = await mergeRemoteUserState(remote);
-          await enqueueLeaderboardSync(merged);
-        } else if (snapshot) {
-          await enqueueLeaderboardSync(snapshot);
-        }
-        await syncSrsWithCloud(result.uid);
-        await syncWalletWithCloud(result.uid);
-        await completeStarterMission("mission-google-signin");
-        await flushPendingWalletCloudSync(result.uid);
-        await reload();
-      } else if (result.status === "linked") {
-        if (snapshot) {
-          await enqueueLeaderboardSync(snapshot);
-        }
-        await flushPendingSrsCloudSync(result.uid);
-        await completeStarterMission("mission-google-signin");
-        await flushPendingWalletCloudSync(result.uid);
-      }
-      showNotice(result.message);
-    } finally {
-      setGoogleBusy(false);
-    }
+    navigate("/login");
   }
 
   async function handleGoogleSignOut() {
     if (googleBusy) return;
     setGoogleBusy(true);
     try {
-      await isolateLocalSrsOnSignOut();
-      await isolateLocalWalletOnSignOut();
-      await signOutToAnonymous();
-      showNotice("Sessão Google desconectada. Você continua no modo anônimo.");
-    } finally {
-      setGoogleBusy(false);
-    }
+      const result = await signOutAccount();
+      if (result.status === "failed") showNotice(result.message ?? "N?o foi poss?vel sair. Tente novamente.");
+    } finally { setGoogleBusy(false); }
   }
 
   async function resetData() {
-    await resetAllLocalData();
-    setConfirmReset(false);
-    await reload();
-    showNotice("Dados locais apagados.");
+    return runAccountAction(accountContext, async (accountContext) => {
+      await accountAction(accountContext, () => resetAllLocalData());
+      setConfirmReset(false);
+      await reload();
+      showNotice("Dados locais apagados.");
+    });
   }
 
   return (
@@ -292,8 +250,8 @@ export default function ProfilePage() {
           </span>
 
           <p className="dash-profile-sub">
-            {authStatus.isGoogleLinked
-              ? "Conta Google conectada · progresso sincronizado."
+            {authStatus.isAccountConnected
+              ? "Conta conectada."
               : "Seu progresso funciona offline e sincroniza na liga semanal."}
           </p>
 
@@ -365,27 +323,27 @@ export default function ProfilePage() {
           <div className="dash-google-card">
             <div className="dash-google-card__copy">
               <strong>
-                {authStatus.isGoogleLinked
-                  ? "Conta Google conectada"
-                  : "Salvar progresso com Google (opcional)"}
+                {authStatus.isAccountConnected
+                  ? "Conta conectada"
+                  : "Entre para salvar seu progresso"}
               </strong>
               <small>
                 {!authStatus.configured
                   ? "Sincronização em nuvem desativada neste ambiente local."
-                  : authStatus.isGoogleLinked
-                    ? "Seu apelido e avatar continuam privados — seu e-mail e foto do Google nunca aparecem no ranking."
-                    : "O app funciona sem login. Vincule o Google só se quiser recuperar seu XP em outro celular ou computador."}
+                  : authStatus.isAccountConnected
+                    ? "O ranking mostra seu apelido, avatar, XP e posição. Seu e-mail e sua foto não são exibidos."
+                    : "Entre com Google ou e-mail e senha para recuperar seu progresso em outro aparelho."}
               </small>
             </div>
             {authStatus.configured &&
-              (authStatus.isGoogleLinked ? (
+              (authStatus.isAccountConnected ? (
                 <button
                   className="btn-pill-outline"
                   disabled={googleBusy}
                   onClick={handleGoogleSignOut}
                   type="button"
                 >
-                  Desconectar Google
+                  Sair da conta
                 </button>
               ) : (
                 <button
@@ -396,7 +354,7 @@ export default function ProfilePage() {
                 >
                   {googleBusy
                     ? "Conectando..."
-                    : "Entrar / Vincular com Google"}
+                    : "Entrar na conta"}
                 </button>
               ))}
           </div>
@@ -451,8 +409,8 @@ export default function ProfilePage() {
               <span className="dash-setting-row__copy">
                 <strong>Privacidade no ranking</strong>
                 <small>
-                  Apenas seu apelido e avatar escolhido aparecem na liga
-                  semanal.
+                  As classificações semanal e mensal mostram apelido, avatar,
+                  XP e posição.
                 </small>
               </span>
             </div>

@@ -75,25 +75,17 @@ assert(configSrc.includes("isFirebaseConfigured"), "config.ts must export isFire
 assert(configSrc.includes("return null"), "config.ts must gracefully return null when unconfigured");
 
 const authSrc = readFileSync("src/services/firebase/auth.ts", "utf8");
-assert(authSrc.includes("signInAnonymously"), "auth.ts must support silent anonymous auth");
-assert(authSrc.includes("linkWithPopup"), "auth.ts must support anonymous -> Google linking");
-assert(
-  authSrc.includes("auth/credential-already-in-use"),
-  "auth.ts must handle auth/credential-already-in-use fallback",
-);
-assert(
-  authSrc.includes("GoogleAuthProvider.credentialFromError") &&
-    authSrc.includes("signInWithCredential"),
-  "F4: auth.ts must sign in via credentialFromError + signInWithCredential on credential-already-in-use",
-);
-assert(
-  authSrc.includes("auth/popup-blocked"),
-  "F4: auth.ts must handle auth/popup-blocked with a clear user message",
-);
+assert(!authSrc.includes("signInAnonymously") && !authSrc.includes("linkWithPopup"), "Auth-First must not admit anonymous sessions or anonymous linking");
+assert(authSrc.includes("signInWithPopup") && authSrc.includes("signInWithRedirect"), "Auth-First must expose click-initiated Google popup/redirect");
+assert(authSrc.includes("getRedirectResult") && authSrc.includes("authStateReady"), "Auth-First must resolve redirect and persisted authentication before hydration");
+assert(["signInWithEmailAndPassword", "createUserWithEmailAndPassword", "sendPasswordResetEmail"].every(api => authSrc.includes(api)), "Auth-First must support email signin, signup and password reset");
+assert(authSrc.includes('info.providerId === "google.com"') && authSrc.includes('info.providerId === "password"'), "Auth-First must admit Google and password providers through the shared account gate");
+assert(authSrc.includes('auth/popup-blocked'), "Popup failure must return a recoverable result");
 assert(!authSrc.includes(".email"), "auth.ts must not expose user email");
 assert(!authSrc.includes(".photoURL"), "auth.ts must not expose Google photoURL");
 
-const syncSrc = readFileSync("src/services/firebase/leaderboardSync.ts", "utf8");
+const accountSyncSrc = readFileSync("src/services/firebase/accountSync.ts", "utf8");
+const syncSrc = readFileSync("src/services/firebase/leaderboardSync.ts", "utf8") + "\n" + accountSyncSrc;
 const stripComments = (src) =>
   src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
 const syncCode = stripComments(syncSrc);
@@ -104,11 +96,11 @@ assert(
   "F2/F3: leaderboardSync.ts must use atomic runTransaction instead of sequential setDoc writes",
 );
 assert(
-  syncCode.includes("effectiveWeekKey") && syncCode.includes("remoteWeekKey > localWeekKey"),
+  syncCode.includes("effectiveWeek") && syncCode.includes("user.weekKey > weekKey"),
   "F2/F3: leaderboardSync.ts must guard forward-only effectiveWeekKey against clock skew",
 );
 assert(
-  syncCode.includes("MAX_CATCHUP_CHUNKS") && syncCode.includes("MAX_INITIAL_TOTAL_XP"),
+  /chunk < 5/.test(syncCode) && syncCode.includes("MAX_INITIAL_TOTAL_XP"),
   "F2/F3: leaderboardSync.ts must reconcile bounded offline/merge XP chunks and align create caps",
 );
 assert(
@@ -157,7 +149,7 @@ assert(
   'F5: HomePage LeagueCard must display "25+" when outside Top 25',
 );
 const profileSrc = readFileSync("src/pages/ProfilePage.tsx", "utf8");
-assert(profileSrc.includes("connectGoogleAccount"), "ProfilePage must offer optional Google linking");
+assert(profileSrc.includes("signOutAccount"), "ProfilePage must use the coordinated Auth-First logout");
 assert(profileSrc.includes("PRESET_AVATARS"), "ProfilePage must offer preset avatar selection");
 assert(
   profileSrc.includes("noticeTimerRef") && profileSrc.includes("clearTimeout("),
@@ -176,14 +168,14 @@ assert(
   "Slice 7A: firestore.rules must validate SRS bookId, schema, and bounded map size <= 700",
 );
 const srsSyncSrc = readFileSync("src/services/firebase/srsSync.ts", "utf8");
-const srsSyncCode = stripComments(srsSyncSrc);
+const srsSyncCode = stripComments(srsSyncSrc + "\n" + accountSyncSrc);
 assert(
   srsSyncCode.includes("runTransaction(") && srsSyncCode.includes("mergeSrsMaps("),
   "Slice 7A: srsSync.ts must merge SRS state atomically via runTransaction",
 );
 assert(
-  srsSyncCode.includes("isolateLocalSrsOnSignOut"),
-  "Slice 7A: srsSync.ts must export isolateLocalSrsOnSignOut",
+  srsSyncCode.includes("SyncResult") && !srsSyncCode.includes("clearLocalSrsItems"),
+  "Auth-First: SRS sync must return explicit results and preserve pending data",
 );
 assert(!/\bphotoURL\b/.test(srsSyncCode), "srsSync.ts must never write photoURL");
 assert(!/\bemail\b/.test(srsSyncCode), "srsSync.ts must never write email");
@@ -194,8 +186,8 @@ assert(
   "Slice 7A: AppShell must hydrate and schedule SRS cloud sync",
 );
 assert(
-  profileSrc.includes("isolateLocalSrsOnSignOut("),
-  "Slice 7A: ProfilePage must isolate local SRS state on sign-out",
+  profileSrc.includes("signOutAccount("),
+  "Auth-First: ProfilePage must use coordinated logout without clearing account data",
 );
 assert(
   engagementSrc.includes("SRS_STORE"),
@@ -212,14 +204,14 @@ assert(
   "Slice 8A: firestore.rules must validate avatar wallet schema and coins == lifetimeCoinsEarned - lifetimeCoinsSpent",
 );
 const walletSyncSrc = readFileSync("src/services/firebase/walletSync.ts", "utf8");
-const walletSyncCode = stripComments(walletSyncSrc);
+const walletSyncCode = stripComments(walletSyncSrc + "\n" + accountSyncSrc);
 assert(
   walletSyncCode.includes("runTransaction("),
   "Slice 8A: walletSync.ts must sync wallet state atomically via runTransaction",
 );
 assert(
-  walletSyncCode.includes("isolateLocalWalletOnSignOut"),
-  "Slice 8A: walletSync.ts must export isolateLocalWalletOnSignOut",
+  walletSyncCode.includes("SyncResult") && !walletSyncCode.includes("clearLocalAvatarWallet"),
+  "Auth-First: wallet sync must return explicit results and preserve pending data",
 );
 assert(!/\bemail\b/.test(walletSyncCode), "walletSync.ts must never write email");
 assert(!/\bphotoURL\b/.test(walletSyncCode), "walletSync.ts must never write photoURL");
@@ -314,7 +306,7 @@ assert(
 );
 assert(
   syncCode.includes("sanitizePublicAvatarLoadout") &&
-    syncCode.includes("isAvatarCustomized") &&
+    syncCode.includes("resolveVisual") &&
     syncCode.includes("scheduleLeaderboardAvatarSync") &&
     syncCode.includes("flushPendingLeaderboardAvatarSync"),
   "Liga avatars: leaderboardSync.ts must sanitize public loadouts, gate writes via isAvatarCustomized, and expose debounced avatar sync",
@@ -332,7 +324,7 @@ console.log(
       firestoreRulesNonPiiVerified: true,
       firestoreRulesAntiCheatF1Verified: true,
       acidTransactionSyncF2F3Verified: true,
-      credentialFromErrorAuthF4Verified: true,
+      authFirstProvidersGateVerified: true,
       avatarToneAndUiHardeningF5Verified: true,
       globalWeeklyLeagueNoClassCode: true,
       crossDeviceSrsSlice7AVerified: true,

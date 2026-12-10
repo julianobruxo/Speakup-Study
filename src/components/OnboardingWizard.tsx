@@ -1,3 +1,5 @@
+import { accountAction, runAccountAction, accountContextForRender } from "../services/progress/accountSession";
+import { accountStorageKey } from "../services/progress/accountSession";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppDialog from "./AppDialog";
@@ -20,7 +22,7 @@ export function openOnboardingWizard() {
 
 function readOnboardingDone(): boolean {
   try {
-    return localStorage.getItem(ONBOARDING_DONE_KEY) === "true";
+    return localStorage.getItem(accountStorageKey(ONBOARDING_DONE_KEY)) === "true";
   } catch {
     return true;
   }
@@ -28,7 +30,7 @@ function readOnboardingDone(): boolean {
 
 function markOnboardingDone() {
   try {
-    localStorage.setItem(ONBOARDING_DONE_KEY, "true");
+    localStorage.setItem(accountStorageKey(ONBOARDING_DONE_KEY), "true");
   } catch {
     // Continue seamlessly when localStorage is unavailable.
   }
@@ -41,6 +43,7 @@ export default function OnboardingWizard({
 }: {
   snapshot: EngagementSnapshot | null;
 }) {
+  const accountContext = accountContextForRender();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
@@ -84,56 +87,64 @@ export default function OnboardingWizard({
   }, [snapshot]);
 
   async function persistIdentityIfProvided() {
-    const cleanLearner = learnerName.trim();
-    const cleanNick = nickname.trim();
-    if (!cleanLearner && !cleanNick) return;
-    const firstWord = cleanLearner.split(/\s+/).filter(Boolean)[0] ?? "";
-    const chosenDisplay = cleanNick || firstWord;
-    if (!chosenDisplay) return;
-    const tone = sanitizeAvatarTone(snapshot?.profile.avatarTone);
-    const avatarId = snapshot?.profile.avatarId ?? "fox";
-    await updateLocalProfile(chosenDisplay, tone, avatarId, cleanLearner);
-    if (!isDefaultDisplayName(chosenDisplay)) {
-      void completeStarterMission("mission-profile-complete").catch(
-        () => undefined,
-      );
-    }
+    return runAccountAction(accountContext, async (accountContext) => {
+      const cleanLearner = learnerName.trim();
+      const cleanNick = nickname.trim();
+      if (!cleanLearner && !cleanNick) return;
+      const firstWord = cleanLearner.split(/\s+/).filter(Boolean)[0] ?? "";
+      const chosenDisplay = cleanNick || firstWord;
+      if (!chosenDisplay) return;
+      const tone = sanitizeAvatarTone(snapshot?.profile.avatarTone);
+      const avatarId = snapshot?.profile.avatarId ?? "fox";
+      await accountAction(accountContext, () => updateLocalProfile(chosenDisplay, tone, avatarId, cleanLearner));
+      if (!isDefaultDisplayName(chosenDisplay)) {
+        void accountAction(accountContext, () => completeStarterMission("mission-profile-complete")).catch(
+          () => undefined,
+        );
+      }
+    });
   }
 
   function handleSkip() {
-    markOnboardingDone();
-    setOpen(false);
+    return runAccountAction(accountContext, (accountContext) => {
+      accountAction(accountContext, () => markOnboardingDone());
+      setOpen(false);
+    });
   }
 
   async function handleNext() {
-    if (step === 0) {
+    return runAccountAction(accountContext, async (accountContext) => {
+      if (step === 0) {
+        setSaving(true);
+        try {
+          await persistIdentityIfProvided();
+        } finally {
+          setSaving(false);
+        }
+        setStep(1);
+        return;
+      }
+      if (step < TOTAL_STEPS - 1) {
+        setStep((prev) => prev + 1);
+        return;
+      }
+      accountAction(accountContext, () => markOnboardingDone());
+      setOpen(false);
+    });
+  }
+
+  async function handleFinishAndGoProfile() {
+    return runAccountAction(accountContext, async (accountContext) => {
       setSaving(true);
       try {
         await persistIdentityIfProvided();
       } finally {
         setSaving(false);
       }
-      setStep(1);
-      return;
-    }
-    if (step < TOTAL_STEPS - 1) {
-      setStep((prev) => prev + 1);
-      return;
-    }
-    markOnboardingDone();
-    setOpen(false);
-  }
-
-  async function handleFinishAndGoProfile() {
-    setSaving(true);
-    try {
-      await persistIdentityIfProvided();
-    } finally {
-      setSaving(false);
-    }
-    markOnboardingDone();
-    setOpen(false);
-    navigate("/perfil");
+      accountAction(accountContext, () => markOnboardingDone());
+      setOpen(false);
+      navigate("/perfil");
+    });
   }
 
   const previewGreeting =

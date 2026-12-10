@@ -1,3 +1,4 @@
+import { accountAction, runAccountAction, accountContextForRender, reportPersistenceError } from "../services/progress/accountSession";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import AppDialog from "../components/AppDialog";
@@ -599,6 +600,7 @@ function GrammarActivityRunner({
   onBackToGrammar: () => void;
   onBackToPractice: () => void;
 }) {
+  const accountContext = accountContextForRender();
   const { snapshot } = useEngagement();
   const activityKey = `grammar:${topic.id}:${mode}`;
   const xpYield = getActivityXpYield(snapshot, activityKey);
@@ -678,51 +680,52 @@ function GrammarActivityRunner({
   }
 
   function handleSubmit() {
-    if (!canSubmit()) return;
-    let right = false;
-    let itemId = "";
+    return runAccountAction(accountContext, (accountContext) => {
+      if (!canSubmit()) return;
+      let right = false;
+      let itemId = "";
 
-    if (mode === "fill_in_gaps" && gapItem) {
-      right = selectedGapOption === gapItem.answer;
-      itemId = gapItem.id;
-    } else if (mode === "multiple_choice" && mcItem) {
-      right = selectedMcIndex === mcItem.correctIndex;
-      itemId = mcItem.id;
-    } else if (mode === "word_scramble" && scrambleItem) {
-      right = placedTokens.map((t) => t.word).join(" ") === scrambleItem.target;
-      itemId = scrambleItem.id;
-    }
+      if (mode === "fill_in_gaps" && gapItem) {
+        right = selectedGapOption === gapItem.answer;
+        itemId = gapItem.id;
+      } else if (mode === "multiple_choice" && mcItem) {
+        right = selectedMcIndex === mcItem.correctIndex;
+        itemId = mcItem.id;
+      } else if (mode === "word_scramble" && scrambleItem) {
+        right = placedTokens.map((t) => t.word).join(" ") === scrambleItem.target;
+        itemId = scrambleItem.id;
+      }
 
-    const nextStreak = right ? streak + 1 : 0;
-    playSfx(right ? "correct" : "wrong");
-    setIsCorrect(right);
-    setSubmitted(true);
-    if (right) {
-      setCorrectCount((prev) => prev + 1);
-    }
-    setXpFloat({
-      id: Date.now(),
-      text: formatXpToast(right ? 10 : 2, xpYield.multiplier),
+      const nextStreak = right ? streak + 1 : 0;
+      playSfx(right ? "correct" : "wrong");
+      setIsCorrect(right);
+      setSubmitted(true);
+      if (right) {
+        setCorrectCount((prev) => prev + 1);
+      }
+      setXpFloat({
+        id: Date.now(),
+        text: formatXpToast(right ? 10 : 2, xpYield.multiplier),
+      });
+      setStreak(nextStreak);
+      setBestStreak((prev) => Math.max(prev, nextStreak));
+
+      const eventId = `book-intro:${sessionId}:${itemId}`;
+      engagementWriteRef.current = engagementWriteRef.current
+        .then(() =>
+          accountAction(accountContext, () => recordGrammarAnswerEngagement(eventId, right, new Date(), activityKey)),
+        )
+        .then(() => undefined)
+        .catch(reportPersistenceError);
+
+      const srsWrite = itemId ? accountAction(accountContext, () => recordSrsReview({
+          itemId,
+          kind: "grammar",
+          topicOrSetId: topic.id,
+          correct: right,
+        })).catch(reportPersistenceError) : Promise.resolve();
+      return Promise.all([engagementWriteRef.current, srsWrite]);
     });
-    setStreak(nextStreak);
-    setBestStreak((prev) => Math.max(prev, nextStreak));
-
-    const eventId = `book-intro:${sessionId}:${itemId}`;
-    engagementWriteRef.current = engagementWriteRef.current
-      .then(() =>
-        recordGrammarAnswerEngagement(eventId, right, new Date(), activityKey),
-      )
-      .then(() => undefined)
-      .catch(() => undefined);
-
-    if (itemId) {
-      void recordSrsReview({
-        itemId,
-        kind: "grammar",
-        topicOrSetId: topic.id,
-        correct: right,
-      }).catch(() => undefined);
-    }
   }
 
   function handleRestart() {
@@ -742,35 +745,37 @@ function GrammarActivityRunner({
   }
 
   function handleNext() {
-    if (index >= total - 1) {
-      setFinished(true);
-      if (!completedRef.current) {
-        completedRef.current = true;
-        playSfx("complete");
-        const percentage = total > 0 ? Math.round((correctCount / total) * 100) : 0;
-        const finalBestStreak = bestStreak;
-        const sid = sessionId;
-        engagementWriteRef.current = engagementWriteRef.current
-          .then(() =>
-            recordGrammarSessionEngagement(sid, percentage, finalBestStreak, new Date(), {
-              kind: "grammar_practice",
-              topicId: topic.id,
-              mode,
-              activityKey,
-            }),
-          )
-          .then(() => undefined)
-          .catch(() => undefined);
+    return runAccountAction(accountContext, (accountContext) => {
+      if (index >= total - 1) {
+        setFinished(true);
+        if (!completedRef.current) {
+          completedRef.current = true;
+          playSfx("complete");
+          const percentage = total > 0 ? Math.round((correctCount / total) * 100) : 0;
+          const finalBestStreak = bestStreak;
+          const sid = sessionId;
+          engagementWriteRef.current = engagementWriteRef.current
+            .then(() =>
+              accountAction(accountContext, () => recordGrammarSessionEngagement(sid, percentage, finalBestStreak, new Date(), {
+                kind: "grammar_practice",
+                topicId: topic.id,
+                mode,
+                activityKey,
+              })),
+            )
+            .then(() => undefined)
+            .catch(reportPersistenceError);
+        }
+        return engagementWriteRef.current;
       }
-      return;
-    }
-    setIndex((prev) => prev + 1);
-    setSubmitted(false);
-    setIsCorrect(false);
-    setXpFloat(null);
-    setSelectedGapOption(null);
-    setSelectedMcIndex(null);
-    setPlacedTokens([]);
+      setIndex((prev) => prev + 1);
+      setSubmitted(false);
+      setIsCorrect(false);
+      setXpFloat(null);
+      setSelectedGapOption(null);
+      setSelectedMcIndex(null);
+      setPlacedTokens([]);
+    });
   }
 
   if (finished) {

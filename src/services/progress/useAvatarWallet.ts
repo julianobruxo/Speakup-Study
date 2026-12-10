@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { accountContextForRender, assertAccount, getAccountStatus } from "./accountSession";
 import {
   createDefaultAvatarWallet,
   readAvatarWallet,
@@ -7,6 +8,7 @@ import {
 } from "./avatarWallet";
 
 export function useAvatarWallet() {
+  const context = accountContextForRender();
   const [wallet, setWallet] = useState<AvatarWalletRecord>(() =>
     createDefaultAvatarWallet(),
   );
@@ -14,14 +16,16 @@ export function useAvatarWallet() {
 
   const reload = useCallback(async () => {
     try {
+      assertAccount(context);
       const next = await readAvatarWallet();
+      assertAccount(context);
       setWallet(next);
     } catch {
       // Keep previous state if IndexedDB is temporarily unavailable.
     } finally {
-      setLoading(false);
+      if (getAccountStatus().context === context) setLoading(false);
     }
-  }, []);
+  }, [context]);
 
   useEffect(() => {
     void reload();

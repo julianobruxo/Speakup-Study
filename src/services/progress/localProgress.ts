@@ -1,3 +1,5 @@
+import { assertAccount, captureAccount, onAccountInvalidated, type AccountContext } from "./accountSession";
+import { progressTransaction, SYNC_STORE } from "./syncMetadata";
 import type {
   AnswerProgressRecord,
   CompletedSessionProgress,
@@ -6,18 +8,26 @@ import type {
   QuestionProgress,
 } from "./progress";
 
-const DATABASE_NAME = "practice-progress";
-const DATABASE_VERSION = 5;
+const databaseHandles = new Map<string, { promise: Promise<IDBDatabase>; database?: IDBDatabase; abandoned: boolean; reject?: (error: Error) => void }>();
+onAccountInvalidated(() => {
+  for (const handle of databaseHandles.values()) {
+    handle.abandoned = true; handle.database?.close();
+    handle.reject?.(new Error("A abertura pertence a uma sessão encerrada."));
+  }
+  databaseHandles.clear();
+});
+const DATABASE_VERSION = 6;
 const QUESTION_STORE = "questions";
 const SESSION_STORE = "sessions";
 export const ENGAGEMENT_STORE = "engagement";
 export const GAME_SESSION_STORE = "gameSessions";
 export const SRS_STORE = "srsItems";
 export const WALLET_STORE = "avatarWallet";
+export const COURSE_STORE = "grammarCourses";
 
 export const PROGRESS_UPDATED_EVENT = "practice-progress-updated";
 
-let databasePromise: Promise<IDBDatabase> | null = null;
+
 
 function requestResult<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -36,58 +46,50 @@ function transactionDone(transaction: IDBTransaction): Promise<void> {
   });
 }
 
-function openDatabase(): Promise<IDBDatabase> {
-  if (!databasePromise) {
-    databasePromise = new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
-
-      request.onupgradeneeded = () => {
-        const database = request.result;
-
-        if (!database.objectStoreNames.contains(QUESTION_STORE)) {
-          database.createObjectStore(QUESTION_STORE, { keyPath: "questionId" });
-        }
-
-        if (!database.objectStoreNames.contains(SESSION_STORE)) {
-          database.createObjectStore(SESSION_STORE, { keyPath: "sessionId" });
-        }
-
-        if (!database.objectStoreNames.contains(ENGAGEMENT_STORE)) {
-          database.createObjectStore(ENGAGEMENT_STORE, { keyPath: "key" });
-        }
-
-        if (!database.objectStoreNames.contains(GAME_SESSION_STORE)) {
-          database.createObjectStore(GAME_SESSION_STORE, { keyPath: "sessionId" });
-        }
-
-        if (!database.objectStoreNames.contains(SRS_STORE)) {
-          database.createObjectStore(SRS_STORE, { keyPath: "itemId" });
-        }
-
-        if (!database.objectStoreNames.contains(WALLET_STORE)) {
-          database.createObjectStore(WALLET_STORE, { keyPath: "key" });
-        }
+export function getProgressDatabase(context: AccountContext = captureAccount()): Promise<IDBDatabase> {
+  assertAccount(context);
+  const cached = databaseHandles.get(context.uid);
+  if (cached) return cached.promise.then(database => { assertAccount(context); return database; });
+  const handle: { promise: Promise<IDBDatabase>; database?: IDBDatabase; abandoned: boolean; reject?: (error: Error) => void } = {
+    promise: Promise.resolve(null as unknown as IDBDatabase), abandoned: false,
+  };
+  handle.promise = new Promise<IDBDatabase>((resolve, reject) => {
+    handle.reject = reject;
+    const request = indexedDB.open('practice-progress:uid:' + context.uid, DATABASE_VERSION);
+    request.onupgradeneeded = () => {
+      const database = request.result;
+      for (const [name, keyPath] of [[QUESTION_STORE, "questionId"], [SESSION_STORE, "sessionId"],
+        [ENGAGEMENT_STORE, "key"], [GAME_SESSION_STORE, "sessionId"], [SRS_STORE, "itemId"],
+        [WALLET_STORE, "key"], [SYNC_STORE, "key"], [COURSE_STORE, "key"]]) {
+        if (!database.objectStoreNames.contains(name)) database.createObjectStore(name, { keyPath });
+      }
+    };
+    request.onsuccess = () => {
+      const database = request.result;
+      if (handle.abandoned || databaseHandles.get(context.uid) !== handle) {
+        database.close(); reject(new Error("A abertura pertence a uma sess?o encerrada.")); return;
+      }
+      try { assertAccount(context); } catch (error) { database.close(); reject(error); return; }
+      handle.database = database;
+      database.onversionchange = () => {
+        handle.abandoned = true; database.close();
+        if (databaseHandles.get(context.uid) === handle) databaseHandles.delete(context.uid);
       };
-
-      request.onsuccess = () => {
-        const database = request.result;
-        database.onversionchange = () => database.close();
-        resolve(database);
-      };
-      request.onerror = () => reject(request.error ?? new Error("Não foi possível abrir o progresso local."));
-      request.onblocked = () => reject(new Error("O progresso local está bloqueado por outra aba."));
-    }).catch((error) => {
-      databasePromise = null;
-      throw error;
-    });
-  }
-
-  return databasePromise!;
+      resolve(database);
+    };
+    const fail = (error: Error) => {
+      handle.abandoned = true;
+      if (databaseHandles.get(context.uid) === handle) databaseHandles.delete(context.uid);
+      reject(error);
+    };
+    request.onerror = () => fail(request.error ?? new Error("N?o foi poss?vel abrir o progresso local."));
+    request.onblocked = () => fail(new Error("O progresso local est? bloqueado por outra aba. Feche as outras abas e tente novamente."));
+  });
+  databaseHandles.set(context.uid, handle);
+  return handle.promise;
 }
 
-export async function getProgressDatabase(): Promise<IDBDatabase> {
-  return openDatabase();
-}
+async function openDatabase() { return getProgressDatabase(); }
 
 function announceProgressUpdate() {
   window.dispatchEvent(new CustomEvent(PROGRESS_UPDATED_EVENT));
@@ -95,7 +97,7 @@ function announceProgressUpdate() {
 
 export async function recordQuestionAnswer(record: AnswerProgressRecord): Promise<void> {
   const database = await openDatabase();
-  const transaction = database.transaction(QUESTION_STORE, "readwrite");
+  const transaction = progressTransaction(database, QUESTION_STORE, "readwrite");
   const store = transaction.objectStore(QUESTION_STORE);
   const existing = (await requestResult(
     store.get(record.questionId),
@@ -121,7 +123,7 @@ export async function saveCompletedSession(
   session: CompletedSessionProgress,
 ): Promise<void> {
   const database = await openDatabase();
-  const transaction = database.transaction(SESSION_STORE, "readwrite");
+  const transaction = progressTransaction(database, SESSION_STORE, "readwrite");
   transaction.objectStore(SESSION_STORE).put(session);
   await transactionDone(transaction);
   announceProgressUpdate();
@@ -140,7 +142,7 @@ export interface GameSessionRecord {
 
 export async function saveGameSession(session: GameSessionRecord): Promise<void> {
   const database = await openDatabase();
-  const transaction = database.transaction(GAME_SESSION_STORE, "readwrite");
+  const transaction = progressTransaction(database, GAME_SESSION_STORE, "readwrite");
   transaction.objectStore(GAME_SESSION_STORE).put(session);
   await transactionDone(transaction);
   announceProgressUpdate();
@@ -148,7 +150,7 @@ export async function saveGameSession(session: GameSessionRecord): Promise<void>
 
 export async function getGameSessions(): Promise<GameSessionRecord[]> {
   const database = await openDatabase();
-  const transaction = database.transaction(GAME_SESSION_STORE, "readonly");
+  const transaction = progressTransaction(database, GAME_SESSION_STORE, "readonly");
   const result = (await requestResult(
     transaction.objectStore(GAME_SESSION_STORE).getAll(),
   )) as GameSessionRecord[];
@@ -156,9 +158,9 @@ export async function getGameSessions(): Promise<GameSessionRecord[]> {
   return result;
 }
 
-export async function getProgressSnapshot(): Promise<ProgressSnapshot> {
-  const database = await openDatabase();
-  const transaction = database.transaction([QUESTION_STORE, SESSION_STORE], "readonly");
+export async function getProgressSnapshot(context = captureAccount()): Promise<ProgressSnapshot> {
+  const database = await getProgressDatabase(context);
+  const transaction = progressTransaction(database, [QUESTION_STORE, SESSION_STORE], "readonly");
   const questionsRequest = transaction.objectStore(QUESTION_STORE).getAll();
   const sessionsRequest = transaction.objectStore(SESSION_STORE).getAll();
   const [questions, sessions] = await Promise.all([
@@ -215,7 +217,7 @@ export async function getProgressSummary(): Promise<ProgressSummary> {
 
 export async function clearLocalProgress(): Promise<void> {
   const database = await openDatabase();
-  const transaction = database.transaction(
+  const transaction = progressTransaction(database,
     [QUESTION_STORE, SESSION_STORE, GAME_SESSION_STORE],
     "readwrite",
   );
