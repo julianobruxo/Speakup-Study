@@ -8,6 +8,8 @@ export interface FirebaseServices {
   db: Firestore;
 }
 
+let warnedMissingConfig = false;
+
 function readEnvConfig() {
   const apiKey = import.meta.env.VITE_FIREBASE_API_KEY?.trim() ?? "";
   const authDomain = import.meta.env.VITE_FIREBASE_AUTH_DOMAIN?.trim() ?? "";
@@ -19,6 +21,16 @@ function readEnvConfig() {
   const appId = import.meta.env.VITE_FIREBASE_APP_ID?.trim() ?? "";
 
   if (!apiKey || !authDomain || !projectId || !appId) {
+    if (import.meta.env.DEV && !warnedMissingConfig) {
+      warnedMissingConfig = true;
+      const missing = [
+        !apiKey && "VITE_FIREBASE_API_KEY",
+        !authDomain && "VITE_FIREBASE_AUTH_DOMAIN",
+        !projectId && "VITE_FIREBASE_PROJECT_ID",
+        !appId && "VITE_FIREBASE_APP_ID",
+      ].filter((key): key is string => Boolean(key));
+      console.warn(`[firebase] Missing required env keys: ${missing.join(", ")}`);
+    }
     return null;
   }
 

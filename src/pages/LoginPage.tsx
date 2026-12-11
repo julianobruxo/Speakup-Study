@@ -20,12 +20,21 @@ export default function LoginPage() {
   const [params] = useSearchParams();
   const policy = browserLoginPolicy();
   useEffect(() => {
-    if (browserLoginPolicy().blocked) return;
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setBusy(false);
+    };
+    window.addEventListener("pageshow", onPageShow);
+    if (browserLoginPolicy().blocked) {
+      return () => window.removeEventListener("pageshow", onPageShow);
+    }
     void startAccountAuth().catch(() => setMessage("Não foi possível iniciar o login. Tente novamente."));
     const onError = (event: Event) => setMessage((event as CustomEvent<string>).detail);
     window.addEventListener("speakup-auth-error", onError);
     try { sessionStorage.removeItem("speakup-logout-notice"); } catch { /* Optional notice storage. */ }
-    return () => window.removeEventListener("speakup-auth-error", onError);
+    return () => {
+      window.removeEventListener("pageshow", onPageShow);
+      window.removeEventListener("speakup-auth-error", onError);
+    };
   }, []);
   const next = params.get("next") ?? "/";
   if (account.phase === "ready") return <Navigate to={next.startsWith("/") && !next.startsWith("//") && !/^\/(login|termos|privacidade)(?:[/?#]|$)/.test(next) ? next : "/"} replace />;
@@ -90,7 +99,7 @@ export default function LoginPage() {
       <div className="login-welcome">
         <div className="login-welcome__icons" aria-hidden="true"><img src="/ui/home/icon-coffee.png" alt="" /><img src="/ui/home/icon-gamepad.png" alt="" /></div>
         <h2 id="login-title">Bora estudar?</h2>
-        <p>Entre para salvar seu progresso e continuar sua jornada.</p>
+        {state !== "error" && <p>Entre para salvar seu progresso e continuar sua jornada.</p>}
         {policy.blocked ? <div className="login-browser-help">
           <p role="alert">Para entrar com segurança, abra este link no Chrome ou Safari. Se precisar, peça ajuda a um responsável.</p>
           <button className="login-retry" type="button" onClick={() => void copyLink()}>Copiar link</button>
@@ -100,6 +109,9 @@ export default function LoginPage() {
             <button className="login-google" type="button" onClick={() => void login()} disabled={busy || retrying || cancelling || state === "loading_cloud"} aria-label="Continuar com o Google">
               <img src="/ui/login/google-signin.svg" alt="Continuar com o Google" />
             </button>
+          </div>
+          <div className="login-status" role="status" aria-live="polite">
+            {cancelling ? "Encerrando a sessão…" : state === "authenticating" ? "Conectando com segurança…" : state === "loading_cloud" ? "Carregando sua conta com segurança…" : account.message || message}
           </div>
           {!account.context && <>
             <div className="login-or"><span>ou</span></div>
@@ -122,9 +134,6 @@ export default function LoginPage() {
             </form>
             {showEmailHelp && <p id="login-email-help" className="login-email-help">Não lembra qual e-mail usou? Tente entrar com o botão do Google ou fale com a Speak UP em <a href="mailto:speakuprs@gmail.com">speakuprs@gmail.com</a> para ajudarmos a localizar sua conta.</p>}
           </>}
-          <div className="login-status" role="status" aria-live="polite">
-            {cancelling ? "Encerrando a sessão…" : state === "authenticating" ? "Conectando com segurança…" : state === "loading_cloud" ? "Carregando sua conta com segurança…" : account.message || message}
-          </div>
           {account.phase === "error" && <button className="login-retry" type="button" onClick={() => void login()} disabled={busy || retrying || cancelling}>Tentar carregar novamente</button>}
           {account.context && (account.phase === "error" || account.phase === "loading_cloud") && <button className="login-retry" type="button" disabled={cancelling} onClick={() => {
             setCancelling(true); setRetrying(false);

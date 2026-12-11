@@ -788,6 +788,8 @@ async def main():
             await run_case(13,"Email signup, reset, signin and gate",lambda: email_flow(browser,BASE,PROJECT,out,allow_local))
             await run_case(14,"Email validation and provider errors",lambda: email_errors(browser,BASE,allow_local))
             await run_case(15,"Anonymous and unsupported providers rejected",lambda: rejected_providers(browser,BASE,allow_local))
+            from v1_login import v1_login_checks
+            await v1_login_checks(browser,run_case,BASE,PROJECT,out,allow_local)
             from regressions import contract_checks
             await contract_checks(browser,account,run_case,BASE,PROJECT,allow_local)
             from review_regressions import review_regressions

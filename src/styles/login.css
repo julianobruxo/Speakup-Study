@@ -32,5 +32,6 @@
 /* Keep the artwork framed while the authentication panel grows. */
 @media(min-width:1024px){.login-panel{padding-top:20px;padding-bottom:20px}.login-brand{font-size:36px}.login-brand img{width:44px;height:38px}.login-welcome{padding-top:14px}.login-welcome__icons{margin-bottom:8px}.login-welcome__icons img{width:32px;height:32px}.login-welcome h2{font-size:44px;margin-bottom:12px}.login-welcome>p{font-size:16px;line-height:1.5;margin-bottom:16px}.login-google-frame{padding:9px}.login-or{margin-top:14px;margin-bottom:8px}.login-email label{margin-top:8px}.login-email-submit{margin-top:12px}.login-email-actions{margin-top:6px}.login-footer small{margin-top:12px}.login-scene__art{object-position:85% bottom}}
 .login-status:empty{display:none}
+[data-login-state="error"] .login-status{color:#8f1d2c;font-weight:600}
 @media(max-width:1023px){.login-scene{display:flex;flex-direction:column;height:auto;min-height:0;aspect-ratio:auto}.login-scene__copy{order:-1;background:#bec3ef;padding:20px 24px}.login-scene__art{position:relative;inset:auto;display:block;width:100%;height:auto;aspect-ratio:1.4;object-fit:cover;object-position:center bottom}.login-scene__eyebrow{font-size:20px;margin-bottom:8px}.login-scene p{line-height:1.5}.login-panel{min-height:0}}
 @media(max-height:500px) and (max-width:1023px){.login-scene__art{aspect-ratio:1;object-fit:contain}}
