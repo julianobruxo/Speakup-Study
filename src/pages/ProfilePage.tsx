@@ -51,7 +51,6 @@ function AvatarEmblem({
 }) {
   switch (avatarId) {
     case "fox":
-    case "cat":
       return (
         <svg aria-hidden="true" fill="none" height={size} viewBox="0 0 24 24" width={size}>
           <path d="M5 10L7 4L11 7.5H13L17 4L19 10C19 15 16 19 12 19C8 19 5 15 5 10Z" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.9" />
@@ -60,7 +59,6 @@ function AvatarEmblem({
         </svg>
       );
     case "owl":
-    case "eagle":
       return (
         <svg aria-hidden="true" fill="none" height={size} viewBox="0 0 24 24" width={size}>
           <path d="M4 13C4 8.5 7.5 5 12 5C16.5 5 20 8.5 20 13C20 16.5 17 19 12 19C7 19 4 16.5 4 13Z" stroke="currentColor" strokeWidth="1.9" />
@@ -70,7 +68,6 @@ function AvatarEmblem({
         </svg>
       );
     case "lion":
-    case "tiger":
       return (
         <svg aria-hidden="true" fill="none" height={size} viewBox="0 0 24 24" width={size}>
           <circle cx="12" cy="12" r="7.5" stroke="currentColor" strokeWidth="1.9" />
@@ -78,7 +75,6 @@ function AvatarEmblem({
         </svg>
       );
     case "panda":
-    case "koala":
       return (
         <svg aria-hidden="true" fill="none" height={size} viewBox="0 0 24 24" width={size}>
           <circle cx="6.5" cy="7.5" r="2.2" stroke="currentColor" strokeWidth="1.8" />
@@ -89,13 +85,22 @@ function AvatarEmblem({
         </svg>
       );
     case "dolphin":
-    case "dog":
       return (
         <svg aria-hidden="true" fill="none" height={size} viewBox="0 0 24 24" width={size}>
           <path d="M4 14C6.5 9 11 6.5 16.5 7.5C18.5 7.9 19.8 9.2 20 11C17 11.5 15 13 13.5 15.5C12.2 17.6 9.5 18.2 7 17.2L4 14Z" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.9" />
           <circle cx="15" cy="10.2" fill="currentColor" r="1" />
         </svg>
       );
+    case "cat":
+      return <svg aria-hidden="true" fill="none" height={size} viewBox="0 0 24 24" width={size}><path d="M5 12V4L10 8H14L19 4V12C19 17 16 20 12 20S5 17 5 12Z M3 12L8 13 M3 16L8 15 M21 12L16 13 M21 16L16 15" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /><path d="M10 14L12 16L14 14Z" fill="currentColor" /></svg>;
+    case "eagle":
+      return <svg aria-hidden="true" fill="none" height={size} viewBox="0 0 24 24" width={size}><path d="M6 20L7 9C8 4 14 3 18 6L21 11H16L13 17L14 20 M10 9L15 10" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /><circle cx="14" cy="8" r="1" fill="currentColor" /></svg>;
+    case "tiger":
+      return <svg aria-hidden="true" fill="none" height={size} viewBox="0 0 24 24" width={size}><path d="M6 8L4 5L8 4L10 6H14L16 4L20 5L18 8C22 16 17 20 12 20S2 16 6 8Z M12 6V10 M5 11L8 12 M19 11L16 12 M5 15L8 15 M19 15L16 15 M10 16L12 18L14 16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+    case "koala":
+      return <svg aria-hidden="true" fill="none" height={size} viewBox="0 0 24 24" width={size}><circle cx="5" cy="8" r="4" stroke="currentColor" strokeWidth="1.8" /><circle cx="19" cy="8" r="4" stroke="currentColor" strokeWidth="1.8" /><path d="M5 12C5 5 19 5 19 12V14C19 22 5 22 5 14Z" stroke="currentColor" strokeWidth="1.8" /><ellipse cx="12" cy="13" rx="2.2" ry="3.4" fill="currentColor" /><circle cx="8" cy="11" r="1" fill="currentColor" /><circle cx="16" cy="11" r="1" fill="currentColor" /></svg>;
+    case "dog":
+      return <svg aria-hidden="true" fill="none" height={size} viewBox="0 0 24 24" width={size}><path d="M7 7L4 5L2 14L6 16 M17 7L20 5L22 14L18 16 M7 7C10 4 14 4 17 7L18 15C18 22 6 22 6 15Z M9 15L12 17L15 15 M12 17V20" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /><circle cx="9" cy="11" r="1" fill="currentColor" /><circle cx="15" cy="11" r="1" fill="currentColor" /></svg>;
     case "rocket":
       return (
         <svg aria-hidden="true" fill="none" height={size} viewBox="0 0 24 24" width={size}>
@@ -118,7 +123,7 @@ export default function ProfilePage() {
   const accountContext = accountContextForRender();
   const navigate = useNavigate();
   const { snapshot, reload } = useEngagement();
-  const { wallet } = useAvatarWallet();
+  const { wallet, loading: avatarLoading, error: avatarError, reload: reloadAvatar } = useAvatarWallet();
   const { summary } = useProgressSummary();
   const [sound, setSound] = useState(isSoundEnabled);
   const [animations, setAnimations] = useState(
@@ -474,10 +479,17 @@ export default function ProfilePage() {
           </button>
         }
         description="Escolha seu apelido, emblema e cor para aparecer no ranking semanal."
+        className="dash-profile-edit-dialog"
         onClose={() => setEditing(false)}
         open={editing}
         title="Editar perfil e avatar"
       >
+        <div className="dash-profile-avatar-preview">
+          {avatarLoading ? <p role="status">Carregando seu avatar…</p> : avatarError ? (
+            <div role="status"><p>Não foi possível carregar seu avatar.</p><button className="btn-pill-outline" type="button" onClick={() => void reloadAvatar()}>Tentar novamente</button></div>
+          ) : <div role="img" aria-label="Seu avatar equipado"><PixelAvatar headshot loadout={wallet.equipped} size={88} /></div>}
+          <span>Avatar equipado na Loja</span>
+        </div>
         <label className="dash-field">
           <span className="dash-field__label">Seu nome (só neste aparelho)</span>
           <input

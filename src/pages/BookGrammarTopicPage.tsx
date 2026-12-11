@@ -1,7 +1,9 @@
 import { accountAction, runAccountAction, accountContextForRender, reportPersistenceError } from "../services/progress/accountSession";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useQuestionAdvance } from "../hooks/useQuestionAdvance";
 import AppDialog from "../components/AppDialog";
+import IrregularVerbsDialog from "../components/IrregularVerbsDialog";
 import AppIcon from "../components/AppIcon";
 import { AppShell, PageHeader } from "../components/AppShell";
 import {
@@ -158,12 +160,20 @@ export default function BookGrammarTopicPage() {
     resolveInitialMode(queryMode),
   );
   const [visualAidOpen, setVisualAidOpen] = useState(false);
+  const [irregularVerbsOpen, setIrregularVerbsOpen] = useState(false);
+  const irregularVerbsTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [playingExample, setPlayingExample] = useState<string | null>(null);
   const playTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const modalDialogRef = useRef<HTMLDivElement | null>(null);
   const triggerElementRef = useRef<HTMLElement | null>(null);
   const visualAidTriggerRef = useRef<HTMLButtonElement | null>(null);
   const isModalOpen = activeMode !== null;
+  const closeIrregularVerbs = useCallback(() => {
+    setIrregularVerbsOpen(false);
+    requestAnimationFrame(() => {
+      if (irregularVerbsTriggerRef.current?.isConnected) irregularVerbsTriggerRef.current.focus();
+    });
+  }, []);
 
   const handleCloseVisualAid = useCallback(() => {
     setVisualAidOpen(false);
@@ -187,6 +197,7 @@ export default function BookGrammarTopicPage() {
     setActiveMode(resolveInitialMode(queryMode));
     setVisualAidOpen(false);
     setPlayingExample(null);
+    setIrregularVerbsOpen(false);
     if (playTimerRef.current !== null) {
       clearTimeout(playTimerRef.current);
       playTimerRef.current = null;
@@ -204,6 +215,7 @@ export default function BookGrammarTopicPage() {
   useEffect(() => {
     if (activeMode !== null) {
       setVisualAidOpen(false);
+      setIrregularVerbsOpen(false);
     }
     cancelPronunciation();
   }, [activeMode]);
@@ -325,7 +337,7 @@ export default function BookGrammarTopicPage() {
     <AppShell
       activeNav="study"
       className="standard-page"
-      dialogOpen={activeMode !== null}
+      dialogOpen={activeMode !== null || irregularVerbsOpen}
     >
       <PageHeader
         backTo="/livro/intro/gramatica"
@@ -344,6 +356,12 @@ export default function BookGrammarTopicPage() {
           {topic.explanation.map((paragraph) => (
             <p key={paragraph}>{paragraph}</p>
           ))}
+          {topic.id === "simple-past" && (
+            <button className="btn-pill-outline irregular-verbs-trigger" type="button" ref={irregularVerbsTriggerRef}
+              disabled={isModalOpen || visualAidOpen} onClick={() => setIrregularVerbsOpen(true)}>
+              Consultar os 104 verbos irregulares
+            </button>
+          )}
 
           {topic.visualAid && (
             <div className="grammar-visual-aid">
@@ -516,6 +534,8 @@ export default function BookGrammarTopicPage() {
         </section>
       </div>
 
+      {irregularVerbsOpen && topic.id === "simple-past" && <IrregularVerbsDialog onClose={closeIrregularVerbs} />}
+
       {topic.visualAid && (
         <AppDialog
           actions={
@@ -601,6 +621,7 @@ function GrammarActivityRunner({
   onBackToPractice: () => void;
 }) {
   const accountContext = accountContextForRender();
+  const route = useLocation();
   const { snapshot } = useEngagement();
   const activityKey = `grammar:${topic.id}:${mode}`;
   const xpYield = getActivityXpYield(snapshot, activityKey);
@@ -641,6 +662,12 @@ function GrammarActivityRunner({
   const gapItem = mode === "fill_in_gaps" ? topic.fill_in_gaps[index] : undefined;
   const mcItem = mode === "multiple_choice" ? mcItems[index] : undefined;
   const scrambleItem = mode === "word_scramble" ? topic.word_scramble[index] : undefined;
+  const { advance, cancel: cancelAdvance } = useQuestionAdvance({
+    account: accountContext, sessionId, activityId: activityKey, routeKey: route.key,
+    questionId: gapItem?.id ?? mcItem?.id ?? scrambleItem?.id ?? String(index),
+    confirmed: submitted, correct: isCorrect, finished,
+    onAdvance: handleNext,
+  });
 
   const orderedGapOptions = useMemo(() => {
     if (!gapItem) return [];
@@ -729,6 +756,7 @@ function GrammarActivityRunner({
   }
 
   function handleRestart() {
+    cancelAdvance();
     setIndex(0);
     setSubmitted(false);
     setIsCorrect(false);
@@ -744,8 +772,9 @@ function GrammarActivityRunner({
     completedRef.current = false;
   }
 
-  function handleNext() {
+  function handleNext(isCurrent: () => boolean) {
     return runAccountAction(accountContext, (accountContext) => {
+      if (!isCurrent() || !submitted || finished) return;
       if (index >= total - 1) {
         setFinished(true);
         if (!completedRef.current) {
@@ -1046,6 +1075,7 @@ function GrammarActivityRunner({
               {isCorrect ? "Correto!" : `Resposta: ${correctDisplay}`}
             </strong>{" "}
             <span>{feedbackText}</span>
+            {isCorrect && <p className="grammar-auto-advance-note">Próxima questão em 3 segundos. Você também pode continuar pelo botão.</p>}
           </div>
         </div>
       )}
@@ -1054,7 +1084,7 @@ function GrammarActivityRunner({
         <button
           className="btn-3d-primary btn-3d-primary--sm btn-tactile"
           disabled={!submitted && !canSubmit()}
-          onClick={submitted ? handleNext : handleSubmit}
+          onClick={submitted ? advance : handleSubmit}
           type="button"
         >
           {submitted

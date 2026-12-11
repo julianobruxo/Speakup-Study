@@ -792,6 +792,8 @@ async def main():
             await contract_checks(browser,account,run_case,BASE,PROJECT,allow_local)
             from review_regressions import review_regressions
             await review_regressions(browser,account,run_case,BASE,PROJECT)
+            from ux_slices import ux_slices
+            await ux_slices(browser, account, run_case, out)
         finally:
             write_error = None
             try:

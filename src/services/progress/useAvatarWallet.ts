@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { accountContextForRender, assertAccount, getAccountStatus } from "./accountSession";
 import {
   createDefaultAvatarWallet,
@@ -13,17 +13,22 @@ export function useAvatarWallet() {
     createDefaultAvatarWallet(),
   );
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const request = useRef(0);
 
   const reload = useCallback(async () => {
+    const version = ++request.current;
     try {
       assertAccount(context);
       const next = await readAvatarWallet();
       assertAccount(context);
+      if (version !== request.current) return;
       setWallet(next);
+      setError(false);
     } catch {
-      // Keep previous state if IndexedDB is temporarily unavailable.
+      if (version === request.current && getAccountStatus().context === context) setError(true);
     } finally {
-      if (getAccountStatus().context === context) setLoading(false);
+      if (version === request.current && getAccountStatus().context === context) setLoading(false);
     }
   }, [context]);
 
@@ -33,10 +38,11 @@ export function useAvatarWallet() {
     window.addEventListener(WALLET_UPDATED_EVENT, handleUpdate);
     window.addEventListener("focus", handleUpdate);
     return () => {
+      request.current++;
       window.removeEventListener(WALLET_UPDATED_EVENT, handleUpdate);
       window.removeEventListener("focus", handleUpdate);
     };
   }, [reload]);
 
-  return { wallet, loading, reload };
+  return { wallet, loading, error, reload };
 }

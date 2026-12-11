@@ -2709,6 +2709,27 @@ html[data-animations="off"] .fc-audio-btn.is-playing::after {
   opacity: 0.52;
 }
 
+.grammar-auto-advance-note { font: 400 14px/1.5 var(--font-sans); margin: 8px 0; }
+.irregular-verbs-trigger { margin: 12px 0; white-space: normal; }
+.app-dialog.irregular-verbs-dialog { max-width: min(860px, calc(100vw - 24px)); }
+.irregular-verbs-dialog .dialog-panel { max-height: calc(100dvh - 32px); overflow: hidden; }
+.irregular-verbs-dialog .dialog-header { flex-shrink: 0; }
+.irregular-verbs-dialog .dialog-content { min-height: 0; overflow: hidden; }
+.irregular-verbs-dialog__count { margin: 0; font-size: 14px; }
+.irregular-verbs-dialog__scroll { overflow: auto; min-height: 0; max-height: 56dvh; border: 1px solid var(--border-ink); border-radius: 8px; }
+.irregular-verbs-dialog table { width: 100%; min-width: 540px; border-collapse: collapse; font: 400 14px/1.5 var(--font-sans); text-align: left; }
+.irregular-verbs-dialog th, .irregular-verbs-dialog td { padding: 10px 12px; border-bottom: 1px solid var(--border-ink); }
+.irregular-verbs-dialog thead th { position: sticky; top: 0; background: var(--surface-card); z-index: 1; }
+.irregular-verbs-dialog tbody th { font-weight: 600; }
+.irregular-verbs-dialog__empty { padding: 24px 0; text-align: center; }
+
+/* Short screens scroll the whole reference instead of squeezing the table below its header. */
+@media (max-height: 500px) {
+  .irregular-verbs-dialog .dialog-panel { overflow-y: auto; }
+  .irregular-verbs-dialog .dialog-content { flex-shrink: 0; overflow: visible; }
+  .irregular-verbs-dialog__scroll { flex-shrink: 0; max-height: none; }
+}
+
 .correct-transition-bar {
   width: 100%;
   height: 12px;
@@ -2725,7 +2746,7 @@ html[data-animations="off"] .fc-audio-btn.is-playing::after {
   height: 100%;
   border-radius: 9999px;
   background: var(--progress-fill-gradient);
-  animation: auto-advance-fill 2000ms linear forwards;
+  animation: auto-advance-fill 3000ms linear forwards;
 }
 
 .wrong-feedback-box {

@@ -12,12 +12,14 @@ import {
 import { fetchGlobalWeeklyStandings } from "../services/firebase/leaderboardSync";
 import {
   computeActiveDayCoinReward,
+  getEngagementSnapshot,
   getLeagueStandings,
   getLevelSummary,
   getPreferredDisplayName,
   getSaoPauloDateParts,
   getWeeklyGoal,
   type EngagementSnapshot,
+  type DailyMission,
   type LeagueStanding,
 } from "../services/progress/engagement";
 import {
@@ -75,9 +77,49 @@ function HeroAmbientParticles({ kind }: { kind: HeroParticleKind }) {
 export default function HomePage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { snapshot } = useEngagement();
+  const { snapshot, reload: reloadEngagement } = useEngagement();
   const { wallet } = useAvatarWallet();
-  const { dueCount } = useSpacedRepetition();
+  const { dueCount, reload: reloadReviews } = useSpacedRepetition();
+  const [missionDate, setMissionDate] = useState(() => getSaoPauloDateParts().dateKey);
+  const [refreshedMission, setRefreshedMission] = useState<DailyMission | null>(null);
+  useEffect(() => {
+    let live = true;
+    let date = getSaoPauloDateParts().dateKey;
+    let request = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    const checkDay = async (refresh = false) => {
+      const nextDate = getSaoPauloDateParts().dateKey;
+      if (nextDate !== date) {
+        date = nextDate;
+        setMissionDate(nextDate);
+        setRefreshedMission(null);
+        refresh = true;
+      }
+      if (!refresh) return;
+      const version = ++request;
+      try {
+        const [fresh] = await Promise.all([
+          getEngagementSnapshot(), reloadEngagement(), reloadReviews(),
+        ]);
+        if (live && version === request && fresh.state.dailyMission.date === getSaoPauloDateParts().dateKey) {
+          setRefreshedMission(fresh.state.dailyMission);
+        }
+      } catch { /* A failed refresh must not turn yesterday's mission into today's success. */ }
+    };
+    const tick = () => {
+      void checkDay();
+      timer = setTimeout(tick, 60_000 - Date.now() % 60_000 + 25);
+    };
+    const visible = () => { if (!document.hidden) void checkDay(true); };
+    timer = setTimeout(tick, 60_000 - Date.now() % 60_000 + 25);
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      live = false;
+      request++;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, [reloadEngagement, reloadReviews]);
   const [memoryPickerOpen, setMemoryPickerOpen] = useState(false);
 
   const seasonQuery = searchParams.get("season");
@@ -143,7 +185,12 @@ export default function HomePage() {
 
   const coins = wallet?.coins ?? 0;
   const preferredName = getPreferredDisplayName(snapshot?.profile);
-  const mission = snapshot?.state.dailyMission;
+  const persistedMission = snapshot?.state.dailyMission;
+  const currentMissionDate = getSaoPauloDateParts().dateKey;
+  const mission = persistedMission?.date === currentMissionDate
+    ? persistedMission
+    : refreshedMission?.date === currentMissionDate ? refreshedMission : undefined;
+  const missionComplete = missionDate === currentMissionDate && Boolean(mission?.completed);
   const weeklyGoal = snapshot
     ? getWeeklyGoal(snapshot)
     : { activeDays: 0, percentage: 0, percentageOfSeven: 0 };
@@ -370,7 +417,7 @@ export default function HomePage() {
             <div className="home-mission-card__title-wrap">
               <h2 className="home-card-title">Missão de hoje</h2>
               <p className="home-card-subtitle">
-                Conclua as atividades e ganhe <strong>moedas</strong>!
+                {missionComplete ? "Missão concluída. Continue no seu ritmo!" : <>Conclua as atividades e ganhe <strong>moedas</strong>!</>}
               </p>
             </div>
           </div>
@@ -409,6 +456,18 @@ export default function HomePage() {
               title="Prática guiada"
             />
           </div>
+          {missionComplete && (
+            <div className="home-mission-complete">
+              <p role="status"><AppIcon name="check" size={20} /> <strong>Tudo certo por hoje</strong></p>
+              <p>Seu próximo passo pode ser uma revisão ou um novo conteúdo.</p>
+              <div className="home-mission-complete__actions">
+                <button className="btn-pill-outline" type="button" onClick={() => navigate(dueCount > 0 ? "/livro/intro/revisao" : "/livro/intro/vocabulario")}>
+                  {dueCount > 0 ? `Revisar ${dueCount} ${dueCount === 1 ? "item" : "itens"}` : "Explorar vocabulário"}
+                </button>
+                <button className="btn-pill-outline" type="button" onClick={() => navigate("/livro/intro/gramatica")}>Explorar gramática</button>
+              </div>
+            </div>
+          )}
         </article>
 
         <div className="home-side-stack">

@@ -1,6 +1,7 @@
 import { accountAction, runAccountAction, accountContextForRender, reportPersistenceError } from "../services/progress/accountSession";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useQuestionAdvance } from "../hooks/useQuestionAdvance";
 import AppIcon from "../components/AppIcon";
 import { AppShell, PageHeader } from "../components/AppShell";
 import XpYieldBadge from "../components/XpYieldBadge";
@@ -220,6 +221,7 @@ function PracticeStage({
   questions: GrammarCourseQuestion[];
 }) {
   const accountContext = accountContextForRender();
+  const route = useLocation();
   const { snapshot } = useEngagement();
   const [questionIndex, setQuestionIndex] = useState(0);
   const [selected, setSelected] = useState("");
@@ -231,8 +233,15 @@ function PracticeStage({
   const [sessionId, setSessionId] = useState(() => crypto.randomUUID());
   const engagementWriteRef = useRef<Promise<void>>(Promise.resolve());
   const question = questions[questionIndex];
+  const { advance, cancel: cancelAdvance } = useQuestionAdvance({
+    account: accountContext, sessionId, activityId: `course:${courseId}:level-${level}`, routeKey: route.key,
+    questionId: question?.id ?? String(questionIndex), confirmed: submitted,
+    correct: submitted && isAnswerCorrect(question, selected), finished: complete,
+    onAdvance: next,
+  });
 
   function chooseLevel(nextLevel: CourseLevel) {
+    cancelAdvance();
     onLevelChange(nextLevel);
     setQuestionIndex(0);
     setSelected("");
@@ -270,8 +279,9 @@ function PracticeStage({
     });
   }
 
-  function next() {
+  function next(isCurrent: () => boolean) {
     return runAccountAction(accountContext, (accountContext) => {
+      if (!isCurrent() || !submitted || complete) return;
       if (questionIndex === questions.length - 1) {
         const percentage = Math.round((correctCount / questions.length) * 100);
         const courseWrite = accountAction(accountContext, () => recordCourseCompletion(courseId, `level-${level}`, percentage));
@@ -432,10 +442,11 @@ function PracticeStage({
           )}
 
           <div className="grammar-runner__actions">
+            {answerIsCorrect && <p role="status" className="grammar-auto-advance-note">Avanço automático em 3 segundos. Você também pode continuar pelo botão.</p>}
             <button
               className="btn-3d-primary btn-3d-primary--sm"
               disabled={!selected.trim()}
-              onClick={submitted ? next : submit}
+              onClick={submitted ? advance : submit}
               type="button"
             >
               {submitted
@@ -463,6 +474,7 @@ function ReviewStage({
   questions: GrammarCourseQuestion[];
 }) {
   const accountContext = accountContextForRender();
+  const route = useLocation();
   const [started, setStarted] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [index, setIndex] = useState(0);
@@ -481,7 +493,15 @@ function ReviewStage({
   const question = reviewQuestions[index];
   const answerIsCorrect = submitted && isAnswerCorrect(question, selected);
 
+  const { advance, cancel: cancelAdvance } = useQuestionAdvance({
+    account: accountContext, sessionId, activityId: `course:${courseId}:review`, routeKey: route.key,
+    questionId: question?.id ?? String(index), confirmed: submitted,
+    correct: answerIsCorrect, finished,
+    onAdvance: next,
+  });
+
   function restart() {
+    cancelAdvance();
     setAttempt((current) => current + 1);
     setStarted(true);
     setIndex(0);
@@ -520,8 +540,9 @@ function ReviewStage({
     });
   }
 
-  function next() {
+  function next(isCurrent: () => boolean) {
     return runAccountAction(accountContext, (accountContext) => {
+      if (!isCurrent() || !submitted || finished) return;
       if (index === reviewQuestions.length - 1) {
         const percentage = Math.round((correctCount / reviewQuestions.length) * 100);
         const courseWrite = accountAction(accountContext, () => recordCourseCompletion(courseId, "review", percentage));
@@ -673,10 +694,11 @@ function ReviewStage({
           )}
 
           <div className="grammar-runner__actions">
+            {answerIsCorrect && <p role="status" className="grammar-auto-advance-note">Avanço automático em 3 segundos. Você também pode continuar pelo botão.</p>}
             <button
               className="btn-3d-primary btn-3d-primary--sm"
               disabled={!selected.trim()}
-              onClick={submitted ? next : submit}
+              onClick={submitted ? advance : submit}
               type="button"
             >
               {submitted

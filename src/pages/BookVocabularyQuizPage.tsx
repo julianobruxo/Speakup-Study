@@ -25,7 +25,7 @@ import { recordSrsReview } from "../services/progress/spacedRepetition";
 import "../styles/activities.css";
 
 const MAX_QUESTIONS = 8;
-const QUESTION_TIME_MS = 3000;
+const QUESTION_TIME_MS = 5000;
 const FEEDBACK_DELAY_MS = 1000;
 const TIMER_TICK_MS = 50;
 

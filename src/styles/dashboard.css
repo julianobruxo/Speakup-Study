@@ -1,3 +1,18 @@
+.dash-home .home-mission-complete {
+  margin-top: 18px;
+  padding: 16px;
+  border: 2px solid var(--border-ink);
+  border-radius: 12px;
+  background: var(--surface-card);
+}
+.dash-home .home-mission-complete p { margin: 0 0 10px; }
+.dash-home .home-mission-complete [role="status"] { display: flex; align-items: center; gap: 8px; }
+.dash-home .home-mission-complete__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.dash-home .home-mission-complete__actions button { white-space: normal; }
+.dash-profile .dash-profile-avatar-preview { display: flex; align-items: center; gap: 16px; padding: 12px; border-radius: 12px; background: var(--surface-card); }
+.dash-profile .dash-profile-avatar-preview > span { font-size: 14px; }
+.dash-profile .dash-profile-edit-dialog .dialog-panel { max-height: calc(100dvh - 24px); overflow-y: auto; }
+
 /* ==========================================================================
    Speak UP Study — Dashboard Domain Stylesheet (Home, Progress, Profile)
    16-bit Indie Retro Theme (Cool Palette ONLY). Consumes tokens.css.

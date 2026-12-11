@@ -8,7 +8,8 @@ import {
   type MouseEvent,
 } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { CORRECT_TRANSITION_MS, useQuestionAdvance } from "../hooks/useQuestionAdvance";
 import AppDialog from "../components/AppDialog";
 import AppIcon from "../components/AppIcon";
 import PresentTobeStudyDialog from "../components/PresentTobeStudyDialog";
@@ -40,10 +41,9 @@ import {
 } from "../services/progress/engagement";
 import "../styles/activities.css";
 
-const CORRECT_TRANSITION_MS = 2000;
-
 export default function PracticeSessionPage() {
   const accountContext = accountContextForRender();
+  const route = useLocation();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const reduceMotion = useReducedMotion();
@@ -174,28 +174,18 @@ export default function PracticeSessionPage() {
     feedbackRef.current?.focus();
   }, [confirmed, currentIndex]);
 
-  useEffect(() => {
-    if (!isCorrect || finished || showExit || !questions) return;
-
-    const timer = window.setTimeout(async () => {
-      await Promise.allSettled(answerWritesRef.current);
-      if (currentIndex === questions.length - 1) {
-        historyActionRef.current = () => {
-          setFinished(true);
-          setSessionCompleted(true);
-          playSound("complete");
-        };
-        window.history.back();
-        return;
-      }
-
-      setCurrentIndex((index) => index + 1);
-      setSelectedOption(null);
-      setConfirmed(false);
-    }, CORRECT_TRANSITION_MS);
-
-    return () => window.clearTimeout(timer);
-  }, [currentIndex, finished, isCorrect, questions, showExit]);
+  const { advance, cancel: cancelAdvance, animationKey } = useQuestionAdvance({
+    account: accountContext, sessionId: sessionIdRef.current,
+    routeKey: route.key,
+    activityId: `practice:present_tobe:${difficulty}`,
+    questionId: currentQuestion?.id ?? String(currentIndex),
+    confirmed, correct: isCorrect, finished, paused: showExit || showStudy,
+    onAdvance: async (isCurrent) => {
+      if (isCorrect) await Promise.allSettled(answerWritesRef.current);
+      if (!isCurrent()) return;
+      advanceQuestion();
+    },
+  });
 
   async function persistCompletedSession(admitted: AccountContext, finalAnswers: boolean[], finalBestStreak: number) {
     if (!questions || sessionSavedRef.current) return;
@@ -272,8 +262,8 @@ export default function PracticeSessionPage() {
     });
   }
 
-  function advanceIncorrect() {
-    if (!confirmed || isCorrect || !questions) return;
+  function advanceQuestion() {
+    if (!confirmed || !questions) return;
     if (currentIndex === questions.length - 1) {
       historyActionRef.current = () => {
         setFinished(true);
@@ -289,6 +279,7 @@ export default function PracticeSessionPage() {
   }
 
   function leaveSession(destination: string) {
+    cancelAdvance();
     setShowExit(false);
     setShowStudy(false);
     historyActionRef.current = () => {
@@ -299,6 +290,7 @@ export default function PracticeSessionPage() {
   }
 
   function restart() {
+    cancelAdvance();
     setCurrentIndex(0);
     setSelectedOption(null);
     setConfirmed(false);
@@ -505,7 +497,7 @@ export default function PracticeSessionPage() {
               {isCorrect && (
                 <motion.div
                   animate={{ opacity: 1, y: 0 }}
-                  aria-label="Resposta correta. Próxima questão em 2 segundos."
+                  aria-label="Resposta correta. Próxima questão em 3 segundos."
                   aria-live="polite"
                   className="status-banner status-banner--success"
                   initial={{ opacity: 0, y: reduceMotion ? 0 : 8 }}
@@ -518,14 +510,14 @@ export default function PracticeSessionPage() {
                   <div style={{ flex: 1 }}>
                     <strong>Correto!</strong>
                     <div
-                      aria-label="Avanço automático em 2 segundos"
+                      aria-label="Avanço automático em 3 segundos"
                       aria-valuemax={100}
                       aria-valuemin={0}
-                      aria-valuetext="Próxima questão em 2 segundos"
+                      aria-valuetext="Próxima questão em 3 segundos"
                       className="correct-transition-bar"
                       role="progressbar"
                     >
-                      <i key={currentQuestion.id} />
+                      <i key={animationKey} style={{ animationDuration: `${CORRECT_TRANSITION_MS}ms` }} />
                     </div>
                   </div>
                 </motion.div>
@@ -540,7 +532,7 @@ export default function PracticeSessionPage() {
                   key="wrong"
                   onClick={(event) => {
                     if ((event.target as HTMLElement).closest("button")) return;
-                    advanceIncorrect();
+                    advance();
                   }}
                   ref={feedbackRef}
                   role="status"
@@ -586,7 +578,7 @@ export default function PracticeSessionPage() {
                 ) : (
                   <button
                     className="btn-3d-primary"
-                    onClick={advanceIncorrect}
+                    onClick={advance}
                     style={{ width: "100%" }}
                     type="button"
                   >
