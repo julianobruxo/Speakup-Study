@@ -242,7 +242,12 @@ export default function ProfilePage() {
       <div className="dash-profile-grid">
         <section className="surface-card dash-profile-card">
           <div className="pixel-avatar-frame pixel-avatar-frame--stage">
-            <PixelAvatar loadout={wallet?.equipped} showStage size={112} />
+            <PixelAvatar
+              className={avatarLoading ? "pixel-avatar--pending" : undefined}
+              loadout={wallet?.equipped}
+              showStage
+              size={112}
+            />
           </div>
 
           <h1 className="dash-profile-name">{preferredName}</h1>

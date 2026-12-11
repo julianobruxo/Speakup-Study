@@ -78,7 +78,7 @@ export default function HomePage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { snapshot, reload: reloadEngagement } = useEngagement();
-  const { wallet } = useAvatarWallet();
+  const { wallet, loading: walletLoading } = useAvatarWallet();
   const { dueCount, reload: reloadReviews } = useSpacedRepetition();
   const [missionDate, setMissionDate] = useState(() => getSaoPauloDateParts().dateKey);
   const [refreshedMission, setRefreshedMission] = useState<DailyMission | null>(null);
@@ -257,7 +257,7 @@ export default function HomePage() {
           >
             <span aria-hidden="true" className="home-user-block__avatar">
               <PixelAvatar
-                className="pixel-avatar-frame"
+                className={`pixel-avatar-frame${walletLoading ? " pixel-avatar--pending" : ""}`}
                 headshot
                 loadout={wallet?.equipped}
                 size={48}

@@ -796,6 +796,8 @@ async def main():
             await review_regressions(browser,account,run_case,BASE,PROJECT)
             from ux_slices import ux_slices
             await ux_slices(browser, account, run_case, out)
+            from onboarding_checks import onboarding_checks
+            await onboarding_checks(browser, account, run_case, BASE, out)
         finally:
             write_error = None
             try:

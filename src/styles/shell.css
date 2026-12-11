@@ -1210,6 +1210,11 @@ html[data-animations="off"] .coin-sprite-anim {
   image-rendering: crisp-edges;
 }
 
+/* Equipped avatar before the wallet's first local read: keep its box, never paint the default loadout. */
+.pixel-avatar--pending {
+  visibility: hidden;
+}
+
 .pixel-avatar-frame--circle {
   border-radius: 9999px;
   border: 2px solid var(--border-pixel);

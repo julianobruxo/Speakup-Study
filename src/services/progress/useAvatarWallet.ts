@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { accountContextForRender, assertAccount, getAccountStatus } from "./accountSession";
+import { accountContextForRender, assertAccount, getAccountStatus, type AccountContext } from "./accountSession";
 import {
   createDefaultAvatarWallet,
   readAvatarWallet,
@@ -7,12 +7,22 @@ import {
   type AvatarWalletRecord,
 } from "./avatarWallet";
 
+// Every page mounts its own AppShell, so this hook remounts on each navigation. Starting from the
+// account session's last read (never another session's) keeps the default avatar from flashing.
+let lastRead: { context: AccountContext; wallet: AvatarWalletRecord } | null = null;
+const lastReadFor = (context: AccountContext) =>
+  lastRead?.context === context ? lastRead.wallet : null;
+
+/**
+ * `loading` stays true only until the session's first local read: while it is true `wallet` is a
+ * placeholder default, so consumers must not paint its avatar (see `.pixel-avatar--pending`).
+ */
 export function useAvatarWallet() {
   const context = accountContextForRender();
   const [wallet, setWallet] = useState<AvatarWalletRecord>(() =>
-    createDefaultAvatarWallet(),
+    lastReadFor(context) ?? createDefaultAvatarWallet(),
   );
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !lastReadFor(context));
   const [error, setError] = useState(false);
   const request = useRef(0);
 
@@ -23,6 +33,7 @@ export function useAvatarWallet() {
       const next = await readAvatarWallet();
       assertAccount(context);
       if (version !== request.current) return;
+      lastRead = { context, wallet: next };
       setWallet(next);
       setError(false);
     } catch {

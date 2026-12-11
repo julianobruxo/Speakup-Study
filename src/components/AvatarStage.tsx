@@ -21,6 +21,8 @@ export interface AvatarStageProps {
   onPrimaryAction: (item: AvatarCatalogItem) => void;
   onEmptyAction?: () => void;
   onClearPreview: () => void;
+  /** The wallet is still on its first read: keep the stage box, hide the placeholder avatar. */
+  pending?: boolean;
 }
 
 /* SoT stage sparkles, positioned in the 345x445 arena (SoT px, rendered 1:1). */
@@ -60,6 +62,7 @@ export default function AvatarStage({
   onPrimaryAction,
   onEmptyAction,
   onClearPreview,
+  pending = false,
 }: AvatarStageProps) {
   const compactStage = useSyncExternalStore(subscribeCompactStage, isCompactStage, () => false);
   const displayPrice = effectivePrice ?? selectedItem?.price ?? 0;
@@ -162,7 +165,7 @@ export default function AvatarStage({
         />
         <div className="shop-stage__avatar-clip">
           <PixelAvatar
-            className="shop-stage__avatar"
+            className={`shop-stage__avatar${pending ? " pixel-avatar--pending" : ""}`}
             hairHeadroom
             loadout={loadout}
             showStage={false}

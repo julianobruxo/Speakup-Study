@@ -113,7 +113,7 @@ export function AppShell({
   const actionHostRef = useRef<HTMLDivElement | null>(null);
 
   const { snapshot } = useEngagement();
-  const { wallet } = useAvatarWallet();
+  const { wallet, loading: walletLoading, error: walletError } = useAvatarWallet();
   const latestSnapshotRef = useRef<EngagementSnapshot | null>(null);
   const initialSyncTriggeredRef = useRef(false);
 
@@ -202,6 +202,7 @@ export function AppShell({
               shopChrome={false}
               snapshot={snapshot}
               wallet={wallet}
+              walletLoading={walletLoading}
             />
           )}
           <div
@@ -226,6 +227,7 @@ export function AppShell({
                   override={headerOverride}
                   snapshot={snapshot}
                   wallet={wallet}
+                  walletLoading={walletLoading}
                 />
               )}
               <main className={`app-content ${className}`}>{children}</main>
@@ -238,7 +240,11 @@ export function AppShell({
               homeChrome={useUnifiedMobileTabs}
             />
           )}
-          <OnboardingWizard snapshot={snapshot} />
+          <OnboardingWizard
+            snapshot={snapshot}
+            wallet={walletError ? null : wallet}
+            walletLoading={walletLoading}
+          />
         </div>
       </div>
     </CanvasHeaderContext.Provider>
@@ -367,12 +373,14 @@ function AppTopbar({
   shopChrome = false,
   snapshot,
   wallet,
+  walletLoading,
 }: {
   hidden?: boolean;
   homeChrome?: boolean;
   shopChrome?: boolean;
   snapshot: EngagementSnapshot | null;
   wallet: AvatarWalletRecord;
+  walletLoading: boolean;
 }) {
   const navigate = useNavigate();
   const profile = snapshot?.profile ?? {
@@ -468,7 +476,7 @@ function AppTopbar({
         >
           <span className="topbar-profile__avatar" aria-hidden="true">
             <PixelAvatar
-              className="pixel-avatar-frame"
+              className={`pixel-avatar-frame${walletLoading ? " pixel-avatar--pending" : ""}`}
               headshot
               loadout={wallet?.equipped}
               size={shopChrome ? 44 : 34}
@@ -492,12 +500,14 @@ function UnifiedCanvasHeader({
   override,
   snapshot,
   wallet,
+  walletLoading,
 }: {
   actionHostRef: MutableRefObject<HTMLDivElement | null>;
   active?: NavId;
   override: CanvasHeaderOverride | null;
   snapshot: EngagementSnapshot | null;
   wallet: AvatarWalletRecord;
+  walletLoading: boolean;
 }) {
   const navigate = useNavigate();
   const profile = snapshot?.profile ?? {
@@ -597,7 +607,7 @@ function UnifiedCanvasHeader({
           >
             <span aria-hidden="true" className="home-user-block__avatar">
               <PixelAvatar
-                className="pixel-avatar-frame"
+                className={`pixel-avatar-frame${walletLoading ? " pixel-avatar--pending" : ""}`}
                 headshot
                 loadout={wallet?.equipped}
                 size={40}

@@ -36,9 +36,12 @@ type LeagueTab = "semanal" | "mensal";
 function LeagueAvatarChip({
   item,
   playerEquipped,
+  playerPending = false,
 }: {
   item: LeagueStanding;
   playerEquipped?: AvatarLoadout | null;
+  /** The player's wallet is still on its first read: keep the box, hide the placeholder avatar. */
+  playerPending?: boolean;
 }) {
   const loadout = resolveLeagueParticipantAvatar(item, playerEquipped);
   const backdrop = getLeagueAvatarBackdrop(item);
@@ -50,7 +53,7 @@ function LeagueAvatarChip({
       style={{ backgroundColor: backdrop }}
     >
       <PixelAvatar
-        className="pixel-avatar-frame"
+        className={`pixel-avatar-frame${item.isPlayer && playerPending ? " pixel-avatar--pending" : ""}`}
         headshot
         loadout={loadout}
         size={36}
@@ -66,7 +69,7 @@ export default function LeaguePage() {
   const [activeTab, setActiveTab] = useState<LeagueTab>(initialTab);
 
   const { snapshot } = useEngagement();
-  const { wallet } = useAvatarWallet();
+  const { wallet, loading: walletLoading } = useAvatarWallet();
   const localStandings = snapshot ? getLeagueStandings(snapshot) : [];
   const [liveState, setLiveState] = useState<{
     standings: LeagueStanding[];
@@ -290,6 +293,7 @@ export default function LeaguePage() {
                     <LeagueAvatarChip
                       item={item}
                       playerEquipped={wallet?.equipped}
+                      playerPending={walletLoading}
                     />
                     <span className="dash-league__name">
                       <span className="dash-league__name-text">{item.name}</span>
@@ -377,6 +381,7 @@ export default function LeaguePage() {
                       <LeagueAvatarChip
                         item={item}
                         playerEquipped={wallet?.equipped}
+                        playerPending={walletLoading}
                       />
                       <span className="dash-league__name">
                         <span className="dash-league__name-text">{item.name}</span>
@@ -448,6 +453,7 @@ export default function LeaguePage() {
                       <LeagueAvatarChip
                         item={item}
                         playerEquipped={wallet?.equipped}
+                        playerPending={walletLoading}
                       />
                       <span className="dash-league__name">
                         <span className="dash-league__name-text">{item.name}</span>

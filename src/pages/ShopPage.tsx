@@ -38,7 +38,7 @@ import "../styles/shop.css";
 export default function ShopPage() {
   const accountContext = accountContextForRender();
   const navigate = useNavigate();
-  const { wallet } = useAvatarWallet();
+  const { wallet, loading: walletLoading } = useAvatarWallet();
   const [activeTab, setActiveTab] = useState<ShopTab>("outfit");
   const [activeFilter, setActiveFilter] = useState<ShopFilter>("all");
   // Resting state (SoT): the stage shows the equipped look; nothing is previewed.
@@ -338,6 +338,7 @@ export default function ShopPage() {
             showToast("Selecione um item do catálogo para equipar.")
           }
           onPrimaryAction={(item) => void handlePrimaryAction(item)}
+          pending={walletLoading}
           selectedItem={selectedItem}
         />
 

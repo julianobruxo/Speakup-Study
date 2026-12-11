@@ -24,7 +24,8 @@ export async function rejectedProvider(kind: "anonymous" | "custom") {
     await signInWithCustomToken(service.auth, `${encode({ alg: "RS256", typ: "JWT" })}.${encode({ uid: "custom-provider-rejected", aud: "https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit", iss: "local@example.test", sub: "local@example.test", iat: Math.floor(Date.now()/1000), exp: Math.floor(Date.now()/1000)+3600 })}.local-signature`);
   }
 }
-export async function setup(uid: string, seed = true, coins = 500) {
+type SeedOverrides = { user?: Record<string, unknown>; wallet?: Record<string, unknown> };
+export async function setup(uid: string, seed = true, coins = 500, overrides: SeedOverrides = {}) {
   const services = getFirebaseServices()!;
   const encode = (value: unknown) => btoa(JSON.stringify(value)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
   const token = `${encode({ alg: "none" })}.${encode({ sub: uid, aud: "demo-speakup-auth-first", iss: "https://accounts.google.com", email: `${uid}@example.test`, email_verified: true, iat: Math.floor(Date.now()/1000), exp: Math.floor(Date.now()/1000)+3600 })}.`;
@@ -40,11 +41,12 @@ export async function setup(uid: string, seed = true, coins = 500) {
   const context = session.beginAccount(uid);
   if (seed) {
     const base = wallet.createDefaultAvatarWallet();
+    const user = { displayName: "Perfil PC", avatarId: "owl", avatarTone: "green", totalXp: 1000, weeklyXp: 1000, ...overrides.user };
     await Promise.all([
-      setDoc(doc(services.db, "users", uid), { displayName: "Perfil PC", avatarId: "owl", avatarTone: "green", totalXp: 1000, weeklyXp: 1000, weekKey: engagement.getWeekKey(), processedEventIds: [], updatedAt: serverTimestamp() }),
-      setDoc(doc(services.db, "users", uid, "wallet", "avatar"), { schemaVersion: 1, coins, lifetimeCoinsEarned: coins, lifetimeCoinsSpent: 0, ownedItemIds: [], equipped: { ...base.equipped, skinTone: "tan" }, processedCoinEventIds: [], updatedAt: serverTimestamp() }),
+      setDoc(doc(services.db, "users", uid), { ...user, weekKey: engagement.getWeekKey(), processedEventIds: [], updatedAt: serverTimestamp() }),
+      setDoc(doc(services.db, "users", uid, "wallet", "avatar"), { schemaVersion: 1, coins, lifetimeCoinsEarned: coins, lifetimeCoinsSpent: 0, ownedItemIds: [], equipped: { ...base.equipped, skinTone: "tan" }, processedCoinEventIds: [], ...overrides.wallet, updatedAt: serverTimestamp() }),
       setDoc(doc(services.db, "users", uid, "srs", "intro"), { schemaVersion: 1, items: {}, updatedAt: serverTimestamp() }),
-      setDoc(doc(services.db, "leaderboard_monthly", engagement.getMonthKey(), "entries", uid), { displayName: "Perfil PC", avatarId: "owl", avatarTone: "green", totalXp: 1000, monthlyXp: 1000, monthKey: engagement.getMonthKey(), xpUpdatedAt: serverTimestamp(), updatedAt: serverTimestamp() }),
+      setDoc(doc(services.db, "leaderboard_monthly", engagement.getMonthKey(), "entries", uid), { displayName: user.displayName, avatarId: user.avatarId, avatarTone: user.avatarTone, totalXp: user.totalXp, monthlyXp: user.totalXp, monthKey: engagement.getMonthKey(), xpUpdatedAt: serverTimestamp(), updatedAt: serverTimestamp() }),
     ]);
   }
   return { uid: services.auth.currentUser!.uid, context };

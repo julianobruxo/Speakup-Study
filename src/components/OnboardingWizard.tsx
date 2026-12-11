@@ -10,7 +10,12 @@ import {
   updateLocalProfile,
   type EngagementSnapshot,
 } from "../services/progress/engagement";
-import { completeStarterMission } from "../services/progress/avatarWallet";
+import {
+  completeStarterMission,
+  loadoutsEqual,
+  type AvatarWalletRecord,
+} from "../services/progress/avatarWallet";
+import { DEFAULT_AVATAR_LOADOUT } from "../content/avatars/catalog";
 
 export const ONBOARDING_DONE_KEY = "speakup-onboarding-v1-done";
 export const OPEN_ONBOARDING_EVENT = "speakup-open-onboarding";
@@ -36,12 +41,34 @@ function markOnboardingDone() {
   }
 }
 
+/**
+ * Hydrated signals that the account is already in use (e.g. set up on another device). A `null`
+ * wallet (its read failed) leaves the decision to the profile and XP signals.
+ */
+function isExistingAccount(
+  snapshot: EngagementSnapshot,
+  wallet: AvatarWalletRecord | null,
+): boolean {
+  return (
+    !isDefaultDisplayName(snapshot.profile.displayName) ||
+    snapshot.state.totalXp > 0 ||
+    (wallet !== null &&
+      (wallet.ownedItemIds.length > 0 ||
+        !loadoutsEqual(wallet.equipped, DEFAULT_AVATAR_LOADOUT)))
+  );
+}
+
 const TOTAL_STEPS = 3;
 
 export default function OnboardingWizard({
   snapshot,
+  wallet,
+  walletLoading,
 }: {
   snapshot: EngagementSnapshot | null;
+  /** `null` when the wallet read failed. */
+  wallet: AvatarWalletRecord | null;
+  walletLoading: boolean;
 }) {
   const accountContext = accountContextForRender();
   const navigate = useNavigate();
@@ -52,21 +79,29 @@ export default function OnboardingWizard({
   const [saving, setSaving] = useState(false);
   const [autoChecked, setAutoChecked] = useState(false);
 
-  // Auto-open on first run once snapshot is loaded
+  // Auto-open on first run, decided once the hydrated snapshot and the wallet's first read settle
   useEffect(() => {
-    if (!snapshot || autoChecked) return;
+    if (!snapshot || walletLoading || autoChecked) return;
     setAutoChecked(true);
-    if (!readOnboardingDone()) {
-      const existingName = snapshot.profile.learnerName ?? "";
-      const existingAlias = isDefaultDisplayName(snapshot.profile.displayName)
-        ? ""
-        : snapshot.profile.displayName;
-      setLearnerName(existingName);
-      setNickname(existingAlias);
-      setStep(0);
-      setOpen(true);
+    if (readOnboardingDone()) return;
+    if (isExistingAccount(snapshot, wallet)) {
+      // Never re-run onboarding over an account's cloud identity: it would record profile intents.
+      try {
+        accountAction(accountContext, () => markOnboardingDone());
+      } catch {
+        // The session ended meanwhile; the next session decides again.
+      }
+      return;
     }
-  }, [snapshot, autoChecked]);
+    const existingName = snapshot.profile.learnerName ?? "";
+    const existingAlias = isDefaultDisplayName(snapshot.profile.displayName)
+      ? ""
+      : snapshot.profile.displayName;
+    setLearnerName(existingName);
+    setNickname(existingAlias);
+    setStep(0);
+    setOpen(true);
+  }, [snapshot, wallet, walletLoading, autoChecked, accountContext]);
 
   // Allow reopening from ProfilePage or settings at any time
   useEffect(() => {
