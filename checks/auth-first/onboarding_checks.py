@@ -72,6 +72,42 @@ HOLD_WALLET_READS = """(() => {
   requestAnimationFrame(tick);
 })()"""
 
+# Same-tab account switch. Installed with evaluate (no reload), so the module's session cache from
+# account A survives into B. Holds readAvatarWallet while __holdWalletReads and, in every frame where
+# a signed-in account other than __uidA is active, records each painted equipped-avatar skin with
+# the test's __phase. __bFrames proves the sampler ran under B (so an empty record is not vacuous).
+CROSS_ACCOUNT_SAMPLER = """(() => {
+  window.__holdWalletReads = false; window.__heldWalletReads = 0; window.__phase = 'A'; window.__underB = {}; window.__bFrames = 0;
+  const original = IDBDatabase.prototype.transaction;
+  IDBDatabase.prototype.transaction = function (stores, mode, ...rest) {
+    const tx = original.call(this, stores, mode, ...rest);
+    const names = [].concat(stores);
+    if (window.__holdWalletReads && mode === 'readonly' && names.length === 1 && names[0] === 'avatarWallet') {
+      window.__heldWalletReads++;
+      const keep = () => { const request = tx.objectStore('avatarWallet').get('local-player'); request.onsuccess = () => { if (window.__holdWalletReads) keep(); }; };
+      keep();
+    }
+    return tx;
+  };
+  const SITES = '.topbar-profile__avatar svg, .home-user-block__avatar svg, .dash-profile-card .pixel-avatar-frame--stage svg, svg.shop-stage__avatar, .league-avatar-chip.is-player svg';
+  const tick = () => {
+    const uid = window.fixtures.api.session.getAccountStatus().context?.uid;
+    if (uid && uid !== window.__uidA) {
+      window.__bFrames++;
+      for (const svg of document.querySelectorAll(SITES)) {
+        const r = svg.getBoundingClientRect();
+        if (!r.width || getComputedStyle(svg).visibility !== 'visible') continue;
+        for (const image of svg.querySelectorAll('image')) {
+          const skin = ((image.getAttribute('href') || '').match(/base-body\\/[^/]+\\/([a-z]+)\\./) || [])[1];
+          if (skin) window.__underB[[window.__phase, skin, location.pathname, svg.getAttribute('class') || svg.parentElement.className].join('|')] = true;
+        }
+      }
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+})()"""
+
 
 async def onboarding_checks(browser, account, run_case, base, out):
     async def device(name, overrides=None, default_equipped=False, seed=True):
@@ -342,6 +378,62 @@ async def onboarding_checks(browser, account, run_case, base, out):
         finally:
             await context.close()
 
+    async def a3_cross_account():
+        # B exists in the cloud with its own 'deep' skin, seeded from another device first.
+        context_b, page_b, _, _ = await device('onb-iso-b', seed=False)
+        try:
+            await page_b.evaluate("""() => fixtures.setup('onb-iso-b', true, 500, { user: { displayName: 'Conta B' },
+              wallet: { equipped: { ...fixtures.api.wallet.createDefaultAvatarWallet().equipped, skinTone: 'deep' } } })""")
+        finally:
+            await context_b.close()
+        context, page, uid_a, errors = await device('onb-iso-a')  # A: tan, Perfil PC
+        try:
+            # A's Shop mount makes A's wallet the session's last read.
+            await open_app(page, '/loja')
+            await page.wait_for_function(f"() => {{ const p = ({PROBE})(); return p.header.painted.includes('tan') && p.shop.painted.includes('tan'); }}", timeout=20000)
+            await page.evaluate("uid => { window.__uidA = uid; }", uid_a)
+            await page.evaluate(CROSS_ACCOUNT_SAMPLER)
+            logout = await page.evaluate("async () => fixtures.api.auth.signOutAccount()")
+            phase = await page.evaluate("() => fixtures.api.session.getAccountStatus().phase")
+            assert logout['status'] == 'synced' and phase == 'signed_out', (logout, phase)
+            # B signs in, same tab, with every one of B's wallet reads held.
+            await page.evaluate("() => { window.__phase = 'held'; window.__holdWalletReads = true; }")
+            uid_b = await page.evaluate("async () => (await fixtures.setup('onb-iso-b', false)).uid")
+            assert uid_b != uid_a, uid_b
+            await page.wait_for_function("uid => { const s = fixtures.api.session.getAccountStatus(); return s.phase === 'ready' && s.context?.uid === uid; }", arg=uid_b, timeout=20000)
+            await page.wait_for_function("() => window.__heldWalletReads > 0 && document.querySelector('svg.shop-stage__avatar') && document.querySelector('.topbar-profile__avatar svg, .canvas-header .home-user-block__avatar svg')", timeout=15000)
+            await asyncio.sleep(.8)
+            held = await page.evaluate(PROBE)
+            path = await page.evaluate('location.pathname')
+            seen = [key.split('|') for key in await page.evaluate('Object.keys(window.__underB)')]
+            assert not [s for s in seen if s[1] == 'tan'], ("A's tan painted under B", seen)
+            assert path == '/loja' and held['header']['pending'] >= 1 and held['shop']['pending'] >= 1, (path, held['header'], held['shop'])
+            assert not any(held[site]['painted'] for site in held), ('B painted before its own first read', held)
+            # Release: B's own read paints deep in the header and the Shop stage.
+            await page.evaluate("() => { window.__holdWalletReads = false; window.__phase = 'released'; }")
+            await page.wait_for_function(f"() => {{ const p = ({PROBE})(); return p.header.painted.includes('deep') && p.shop.painted.includes('deep'); }}", timeout=15000)
+            # Client-side remounts under B with reads held again: only B's cached wallet can paint.
+            for click, site in [(page.locator('.canvas-header .home-user-block'), 'profile'),
+                                (page.locator('.desktop-sidebar button').filter(has_text='Início').first, 'home')]:
+                await page.evaluate("() => { window.__holdWalletReads = true; window.__phase = 'remount'; }")
+                held_before = await page.evaluate('window.__heldWalletReads')
+                await click.click()
+                await page.wait_for_function('n => window.__heldWalletReads > n', arg=held_before, timeout=15000)
+                await page.wait_for_function(f"site => ({PROBE})()[site].painted.length > 0", arg=site, timeout=15000)
+                probe = await page.evaluate(PROBE)
+                await page.evaluate("() => { window.__holdWalletReads = false; window.__phase = 'released'; }")
+                # Home shows its own user block instead of the topbar avatar, so the header may be empty there.
+                assert set(probe[site]['painted']) == {'deep'} and set(probe['header']['painted']) <= {'deep'}, (site, probe)
+            frames = await page.evaluate('window.__bFrames')
+            seen = [key.split('|') for key in await page.evaluate('Object.keys(window.__underB)')]
+            assert frames > 0, 'sampler never ran under B (page reloaded?)'
+            assert not [s for s in seen if s[0] == 'held'], ('painted while B\'s first read was held', seen)
+            assert {s[1] for s in seen} == {'deep'}, ('non-B skin painted under B (A or default flash)', seen)
+            assert {s[0] for s in seen} == {'released', 'remount'} and not errors, (seen, errors)
+            return f"logout synced; B's first mount on /loja held: header {held['header']['pending']} + shop {held['shop']['pending']} pending, 0 painted; tan never under B in {frames} frames; deep after release; Profile/Home remounts paint deep from B's cache."
+        finally:
+            await context.close()
+
     for number, name, operation in [(42, 'T1 second device keeps cloud identity, no onboarding', t1_second_device),
                                     (43, 'T2 brand-new account onboarding and single reward', t2_brand_new),
                                     (44, 'T3 0 XP with custom avatar suppresses onboarding', t3_custom_avatar),
@@ -350,5 +442,6 @@ async def onboarding_checks(browser, account, run_case, base, out):
                                     (47, 'T6 wallet read error falls back to engagement signals', t6_wallet_read_error),
                                     (48, 'T7 manual reopen from Profile', t7_manual_reopen),
                                     (49, 'T8 cloud profile receipt pays nothing again', t8_cloud_receipt),
-                                    (50, 'A3 no default avatar during first wallet read', a3_first_read)]:
+                                    (50, 'A3 no default avatar during first wallet read', a3_first_read),
+                                    (51, 'A3 wallet cache isolated across same-tab account switch', a3_cross_account)]:
         await run_case(number, name, operation)
