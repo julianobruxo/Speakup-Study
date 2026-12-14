@@ -4,7 +4,7 @@ import { startAccountAuth } from "../services/firebase/auth";
 import { getAccountStatus, subscribeAccountStatus } from "../services/progress/accountSession";
 import LoginPage from "../pages/LoginPage";
 import { browserLoginPolicy } from "../services/firebase/browserGuard";
-import { flushAccount, resolveAccountConflict } from "../services/firebase/accountSync";
+import { dismissQuarantineNotice, flushAccount, resolveAccountConflict } from "../services/firebase/accountSync";
 import AudioNotice from "./AudioNotice";
 export default function AccountGate() {
   const status = useSyncExternalStore(subscribeAccountStatus, getAccountStatus);
@@ -38,7 +38,8 @@ export default function AccountGate() {
   if (status.phase !== "ready" && status.phase !== "draining") return <LoginPage />;
   return <div key={`${status.context.uid}:${status.context.generation}`} aria-busy={status.phase === "draining"}>
     {legacy && <aside className="account-notice" role="status">Encontramos progresso antigo neste aparelho. Ele foi preservado separadamente e não foi associado à sua conta. <button type="button" onClick={() => setLegacy(false)}>Entendi</button></aside>}
-    {status.message && <aside className="account-notice" role="alert">{status.message}
+    {status.message && status.issue === "quarantine" && <aside className="account-notice" role="status">{status.message} <button type="button" onClick={() => { if (status.context) void dismissQuarantineNotice(status.context).catch(error => setResolutionError(error instanceof Error ? error.message : "Tente novamente.")); }}>Entendi</button></aside>}
+    {status.message && status.issue !== "quarantine" && <aside className="account-notice" role="alert">{status.message}
       {status.issue === "visual_conflict" ? <>
         <button type="button" disabled={resolving} onClick={() => void resolve("cloud")}>Usar perfil da conta</button>
         <button type="button" disabled={resolving} onClick={() => void resolve("local")}>Manter minhas alterações</button>

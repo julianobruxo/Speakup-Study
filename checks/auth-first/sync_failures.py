@@ -15,14 +15,18 @@ async def failure_checks(browser, account, run_case, project):
                 advanced=await peer.evaluate("""async()=>{await fixtures.hydrate();await fixtures.offline();for(let n=0;n<501;n++)await fixtures.api.engagement.recordGrammarAnswerEngagement('peer-rotate:'+n,true);await fixtures.api.sync.flushAccount();await fixtures.online();await fixtures.settle();return await fixtures.remote()}""")
                 assert advanced['totalXp']==6020 and 'crash-original' not in advanced['processedEventIds'],advanced['totalXp']
             finally: await peer_context.close()
-            stopped=await page.evaluate("async()=>{const result=await fixtures.api.sync.flushAccount();return {result,local:await fixtures.local(),remote:await fixtures.remote()}}")
-            assert stopped['result']['status']=='failed' and 'recibo' in stopped['result']['message'],stopped['result']
-            assert stopped['remote']['totalXp']==6020 and 'crash-original' in stopped['local']['metadata']['xpEvents']
+            stopped=await page.evaluate("async()=>{const result=await fixtures.api.sync.flushAccount();return {result,status:fixtures.api.session.getAccountStatus(),local:await fixtures.local(),remote:await fixtures.remote()}}")
+            assert stopped['result']['status']=='synced' and stopped['status'].get('issue')=='quarantine',stopped
+            assert stopped['remote']['totalXp']==6020 and stopped['local']['engagement']['state']['totalXp']==6020 and stopped['local']['engagement']['state']['monthlyXp']==6020,stopped
+            assert 'crash-original' not in (stopped['local']['metadata'].get('xpEvents') or {}),stopped
+            assert any(item['id']=='crash-original' and item['kind']=='xp' for item in (stopped['local']['metadata'].get('quarantined') or [])),stopped['local']['metadata']
             await page.reload()
             await page.evaluate("async()=>{window.fixtures=await import('/checks/auth-first/fixtures.ts');await fixtures.setup('contract-crash',false)}")
-            blocked=await page.evaluate("async()=>{try{await fixtures.hydrate();return false}catch{return fixtures.api.session.getAccountStatus().phase==='error'}}")
-            assert blocked
-            return 'Real commit plus aborted local ACK leaves durable attempt; another device rotates receipts; replay and reload preserve the ambiguous journal without re-credit.'
+            recovered=await page.evaluate("async()=>{await fixtures.hydrate();const status=fixtures.api.session.getAccountStatus();await fixtures.api.engagement.recordGrammarAnswerEngagement('after-rotation',true);const next=await fixtures.settle();return {status,next,local:await fixtures.local(),remote:await fixtures.remote()}}")
+            assert recovered['status']['phase']=='ready',recovered['status']
+            assert recovered['next']['status']=='synced' and recovered['remote']['totalXp']==6030 and recovered['local']['engagement']['state']['totalXp']==6030,recovered
+            assert any(item['id']=='crash-original' for item in (recovered['local']['metadata'].get('quarantined') or [])),recovered['local']['metadata']
+            return 'Real commit plus aborted local ACK leaves durable attempt; after receipt rotation, ambiguous op is quarantined without re-credit, account hydrates to ready, and new XP syncs cleanly.'
         finally: await context.close()
 
     async def projections():

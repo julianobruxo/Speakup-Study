@@ -7,6 +7,15 @@ export interface WalletOperation {
   purchase?: { itemId: string; componentIds: string[] };
 }
 export interface ProjectionTarget { totalXp: number; periodXp: number }
+export type QuarantineReason = "ambiguous_commit" | "permanent_rejection";
+export interface QuarantinedOperation {
+  id: string;
+  kind: "xp" | "wallet";
+  reason: QuarantineReason;
+  quarantinedAt: number;
+  payload: XpEvent | WalletOperation;
+  errorCode?: string;
+}
 export interface SyncMetadata {
   key: "active";
   revision: string;
@@ -16,6 +25,8 @@ export interface SyncMetadata {
   xpEvents?: Record<string, XpEvent>;
   walletOps?: Record<string, WalletOperation>;
   attempted?: { xp: Record<string, string>; wallet: Record<string, string> };
+  quarantined?: QuarantinedOperation[];
+  quarantineNotice?: boolean;
   projections?: Record<string, ProjectionTarget>;
   oneTimePolicy?: 1;
   historicalRewardIds?: string[];

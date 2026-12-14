@@ -800,6 +800,8 @@ async def main():
             await onboarding_checks(browser, account, run_case, BASE, out)
             from batch1a_checks import batch1a_checks
             await batch1a_checks(browser, account, run_case, BASE, allow_local)
+            from batch1b_checks import batch1b_checks
+            await batch1b_checks(browser, account, run_case, BASE, PROJECT)
         finally:
             write_error = None
             try:

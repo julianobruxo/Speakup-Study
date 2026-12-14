@@ -1,6 +1,6 @@
 export interface AccountContext { readonly uid: string; readonly generation: number; readonly admissionId?: string }
 export type AccountPhase = "signed_out" | "loading_cloud" | "ready" | "draining" | "error";
-export interface AccountStatus { context: AccountContext | null; phase: AccountPhase; message?: string; issue?: "sync" | "visual_conflict" }
+export interface AccountStatus { context: AccountContext | null; phase: AccountPhase; message?: string; issue?: "sync" | "visual_conflict" | "quarantine" }
 let status: AccountStatus = { context: null, phase: "signed_out" };
 let generation = 0;
 const listeners = new Set<() => void>();

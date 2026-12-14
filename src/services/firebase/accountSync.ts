@@ -5,7 +5,7 @@ import { ENGAGEMENT_STORE, getProgressDatabase, SRS_STORE, WALLET_STORE } from "
 import { DEFAULT_PROFILE, getMonthKey, getWeekKey, newState, ALLOWED_AVATAR_IDS, ALLOWED_AVATAR_TONES, type EngagementRecord } from "../progress/engagement";
 import { createDefaultAvatarWallet, sanitizeAvatarLoadout, reconcileWalletOperations, retainCoinEventIds, PERMANENT_COIN_EVENT_IDS, WALLET_RECEIPT_CHUNK, type AvatarWalletRecord } from "../progress/avatarWallet";
 import { mergeSrsMaps, sanitizeSrsRecord, type SrsItemRecord } from "../progress/spacedRepetition";
-import { emptySyncMetadata, SYNC_STORE, type SyncMetadata, type ProjectionTarget } from "../progress/syncMetadata";
+import { emptySyncMetadata, SYNC_STORE, type SyncMetadata, type ProjectionTarget, type QuarantinedOperation, type XpEvent } from "../progress/syncMetadata";
 import { refreshGrammarCourseCache } from "../progress/grammarCourseProgress";
 
 export type ServerRead = { status: "found"; value: DocumentData } | { status: "missing" } | { status: "error"; cause: unknown };
@@ -13,6 +13,44 @@ export type SyncResult = { status: "synced" | "partial_pending" | "failed"; mess
 type RemoteState = { user: DocumentData | null; wallet: DocumentData | null; srs: DocumentData | null; monthly: DocumentData | null; weekly: DocumentData | null };
 class VisualConflictError extends Error {}
 class CapacityError extends Error {}
+class AmbiguousOperationError extends Error {}
+const MAX_QUARANTINED_OPERATIONS = 50;
+const QUARANTINE_NOTICE = "Algumas alterações pendentes não puderam ser confirmadas na nuvem e foram isoladas com segurança neste aparelho para evitar duplicidade.";
+const NON_COMMITTED_RETRYABLE_CODES = new Set(["aborted", "failed-precondition", "unauthenticated"]);
+const PERMANENT_REJECTION_CODES = new Set(["permission-denied", "invalid-argument", "out-of-range"]);
+function firestoreErrorCode(error: unknown): string {
+  const raw = typeof (error as { code?: unknown })?.code === "string" ? (error as { code: string }).code : "";
+  return raw.replace(/^firestore\//, "");
+}
+function classifyTransactionFailure(error: unknown, wroteInCallback: boolean): "non_committed_retryable" | "permanent_rejection" | "ambiguous" {
+  if (error instanceof AmbiguousOperationError) return "ambiguous";
+  if (!wroteInCallback) return "non_committed_retryable";
+  const code = firestoreErrorCode(error);
+  if (NON_COMMITTED_RETRYABLE_CODES.has(code)) return "non_committed_retryable";
+  if (PERMANENT_REJECTION_CODES.has(code)) return "permanent_rejection";
+  return "ambiguous";
+}
+function appendQuarantined(metadata: SyncMetadata, entry: QuarantinedOperation) {
+  const existing = metadata.quarantined ?? [];
+  const next = existing.filter(item => !(item.kind === entry.kind && item.id === entry.id));
+  next.push(entry);
+  metadata.quarantined = next.slice(-MAX_QUARANTINED_OPERATIONS);
+  metadata.quarantineNotice = true;
+}
+function dispatchSyncUiEvents() {
+  window.dispatchEvent(new Event("practice-progress-updated"));
+  window.dispatchEvent(new Event("ingles-em-jogo-engagement-updated"));
+  window.dispatchEvent(new Event("speakup-wallet-updated"));
+}
+function hasUnsettledAttemptedOps(local: LocalAccountState): boolean {
+  for (const [id, event] of Object.entries(local.metadata.xpEvents ?? {})) {
+    if (!event.recorded || local.metadata.attempted?.xp[id]) return true;
+  }
+  for (const [id, operation] of Object.entries(local.metadata.walletOps ?? {})) {
+    if (!operation.recorded || local.metadata.attempted?.wallet[id]) return true;
+  }
+  return false;
+}
 export interface LocalAccountState {
   engagement: EngagementRecord;
   wallet: AvatarWalletRecord;
@@ -104,45 +142,215 @@ export async function readLocalAccount(context: AccountContext): Promise<LocalAc
   return { engagement: engagement ?? { key: "local-player", profile: { ...DEFAULT_PROFILE }, state: { ...newState(), migrationVersion: 1 } },
     wallet: wallet ?? createDefaultAvatarWallet(), srs: Object.fromEntries(items.map(item => [item.itemId, item])), metadata: metadata ?? emptySyncMetadata() };
 }
+type PreparedProjectionDelta = { existed: boolean; deltaTotal: number; deltaPeriod: number; target: ProjectionTarget };
+const emptyRemoteWallet = () => ({
+  lifetimeCoinsEarned: 0,
+  lifetimeCoinsSpent: 0,
+  ownedItemIds: [] as string[],
+  processedCoinEventIds: [] as string[],
+  equipped: createDefaultAvatarWallet().equipped,
+});
+function revertPreparedProjections(
+  current: SyncMetadata,
+  preparedRevision: string,
+  previousProjections: Record<string, ProjectionTarget> | undefined,
+  addedProjections: Record<string, PreparedProjectionDelta>,
+) {
+  if (current.revision === preparedRevision) {
+    if (previousProjections) current.projections = structuredClone(previousProjections);
+    else delete current.projections;
+    return;
+  }
+  if (!current.projections) return;
+  for (const [period, info] of Object.entries(addedProjections)) {
+    const existing = current.projections[period];
+    if (!existing) continue;
+    if (!info.existed && same(existing, info.target)) {
+      delete current.projections[period];
+      continue;
+    }
+    const nextTotal = Math.max(0, existing.totalXp - info.deltaTotal);
+    const nextPeriod = Math.min(nextTotal, Math.max(0, existing.periodXp - info.deltaPeriod));
+    current.projections[period] = { totalXp: nextTotal, periodXp: nextPeriod };
+  }
+}
+function cascadeQuarantineUnaffordableWalletOps(
+  metadata: SyncMetadata,
+  remoteWallet: RemoteState["wallet"],
+  reason: "ambiguous_commit" | "permanent_rejection",
+  errorCode?: string,
+) {
+  const baseline = remoteWallet ?? emptyRemoteWallet();
+  let walletState = {
+    lifetimeCoinsEarned: baseline.lifetimeCoinsEarned,
+    lifetimeCoinsSpent: baseline.lifetimeCoinsSpent,
+    ownedItemIds: [...baseline.ownedItemIds],
+    processedCoinEventIds: [...baseline.processedCoinEventIds],
+  };
+  const quarantinedOwned = new Set<string>();
+  let cascaded = false;
+  for (const [id, operation] of Object.entries(metadata.walletOps ?? {})) {
+    try {
+      const next = reconcileWalletOperations(walletState, { [id]: operation });
+      walletState = {
+        lifetimeCoinsEarned: next.earned,
+        lifetimeCoinsSpent: next.spent,
+        ownedItemIds: next.owned,
+        processedCoinEventIds: walletState.processedCoinEventIds,
+      };
+    } catch {
+      appendQuarantined(metadata, { id, kind: "wallet", reason, quarantinedAt: Date.now(), payload: operation, ...(errorCode ? { errorCode } : {}) });
+      operation.owned.forEach(itemId => quarantinedOwned.add(itemId));
+      delete metadata.walletOps![id];
+      if (metadata.attempted?.wallet) delete metadata.attempted.wallet[id];
+      cascaded = true;
+    }
+  }
+  return { cascaded, quarantinedOwned };
+}
+function reconcileJournaledOperations(result: LocalAccountState, remote: RemoteState, weekKey: string, monthKey: string) {
+  const quarantinedXp: XpEvent[] = [];
+  const attemptedQuarantinedXp: XpEvent[] = [];
+  let clearedAnyXp = false;
+  for (const [id, event] of Object.entries(result.metadata.xpEvents ?? {})) {
+    const confirmed = !!remote.user?.processedEventIds.includes(id);
+    const wasAttempted = !!result.metadata.attempted?.xp[id];
+    const attemptedOrUnrecorded = !event.recorded || wasAttempted;
+    if (!attemptedOrUnrecorded) continue;
+    if (confirmed) {
+      if (event.monthKey !== monthKey || event.weekKey !== weekKey) {
+        result.metadata.deferredPeriods ??= {};
+        result.metadata.deferredPeriods[id] = event;
+      }
+      delete result.metadata.xpEvents![id];
+      if (result.metadata.attempted?.xp) delete result.metadata.attempted.xp[id];
+      clearedAnyXp = true;
+      continue;
+    }
+    appendQuarantined(result.metadata, { id, kind: "xp", reason: "ambiguous_commit", quarantinedAt: Date.now(), payload: event });
+    quarantinedXp.push(event);
+    if (wasAttempted) attemptedQuarantinedXp.push(event);
+    delete result.metadata.xpEvents![id];
+    if (result.metadata.attempted?.xp) delete result.metadata.attempted.xp[id];
+    clearedAnyXp = true;
+  }
+  if (result.metadata.attempted?.xp) {
+    for (const id of Object.keys(result.metadata.attempted.xp)) {
+      if (!result.metadata.xpEvents?.[id]) delete result.metadata.attempted.xp[id];
+    }
+  }
+  if (clearedAnyXp && !Object.keys(result.metadata.xpEvents ?? {}).length) delete result.metadata.pending.engagement;
+  if (quarantinedXp.length) {
+    const quarantinedTotal = quarantinedXp.reduce((sum, event) => sum + event.amount, 0);
+    const state = result.engagement.state;
+    state.totalXp = Math.max(0, state.totalXp - quarantinedTotal);
+    if (state.league.weekKey === weekKey) {
+      const quarantinedWeek = quarantinedXp.filter(event => event.weekKey === weekKey).reduce((sum, event) => sum + event.amount, 0);
+      state.weeklyXp = Math.max(0, state.weeklyXp - quarantinedWeek);
+    }
+    if (state.monthKey === monthKey) {
+      const quarantinedMonth = quarantinedXp.filter(event => event.monthKey === monthKey).reduce((sum, event) => sum + event.amount, 0);
+      state.monthlyXp = Math.max(0, (state.monthlyXp ?? 0) - quarantinedMonth);
+    }
+    if (attemptedQuarantinedXp.length && result.metadata.projections) {
+      const attemptedTotal = attemptedQuarantinedXp.reduce((sum, event) => sum + event.amount, 0);
+      const remoteTotal = remote.user?.totalXp ?? 0;
+      for (const [period, target] of Object.entries(result.metadata.projections)) {
+        const [kind, key] = period.split(":");
+        const attemptedPeriod = attemptedQuarantinedXp.filter(event => (kind === "weekly" ? event.weekKey : event.monthKey) === key).reduce((sum, event) => sum + event.amount, 0);
+        const remotePeriod = kind === "weekly"
+          ? (remote.user?.weekKey === key ? remote.user.weeklyXp : 0)
+          : (remote.monthly?.monthKey === key ? remote.monthly.monthlyXp : 0);
+        const adjustedTotal = Math.max(remoteTotal, target.totalXp - attemptedTotal);
+        const adjustedPeriod = Math.min(adjustedTotal, Math.max(remotePeriod, target.periodXp - attemptedPeriod));
+        result.metadata.projections[period] = { totalXp: adjustedTotal, periodXp: adjustedPeriod };
+      }
+    }
+  }
+  let quarantinedWallet = false;
+  let clearedAnyWallet = false;
+  for (const [id, operation] of Object.entries(result.metadata.walletOps ?? {})) {
+    const owned = !!operation.purchase?.componentIds.every(piece => remote.wallet?.ownedItemIds.includes(piece));
+    const confirmed = !!remote.wallet?.processedCoinEventIds.includes(id) || owned;
+    const attemptedOrUnrecorded = !operation.recorded || !!result.metadata.attempted?.wallet[id];
+    if (!attemptedOrUnrecorded) continue;
+    if (!confirmed) {
+      appendQuarantined(result.metadata, { id, kind: "wallet", reason: "ambiguous_commit", quarantinedAt: Date.now(), payload: operation });
+      quarantinedWallet = true;
+    }
+    delete result.metadata.walletOps![id];
+    if (result.metadata.attempted?.wallet) delete result.metadata.attempted.wallet[id];
+    clearedAnyWallet = true;
+  }
+  if (quarantinedWallet && Object.keys(result.metadata.walletOps ?? {}).length) {
+    const { cascaded } = cascadeQuarantineUnaffordableWalletOps(result.metadata, remote.wallet, "ambiguous_commit");
+    if (cascaded) clearedAnyWallet = true;
+  }
+  if (result.metadata.attempted?.wallet) {
+    for (const id of Object.keys(result.metadata.attempted.wallet)) {
+      if (!result.metadata.walletOps?.[id]) delete result.metadata.attempted.wallet[id];
+    }
+  }
+  if (clearedAnyWallet && !Object.keys(result.metadata.walletOps ?? {}).length) delete result.metadata.pending.wallet;
+  return { quarantinedXp, quarantinedWallet };
+}
 function reconcile(local: LocalAccountState, remote: RemoteState): LocalAccountState {
   const result = structuredClone(local);
   const state = result.engagement.state;
   const weekKey = getWeekKey(), monthKey = getMonthKey();
-  assertUnambiguous(local, remote);
-  const { effectiveWeek, weeklyTarget, monthlyTarget } = projectionTargets(local, remote, {}, weekKey, monthKey);
+  assertLegacyUnambiguous(local, remote);
+  const { quarantinedXp, quarantinedWallet } = reconcileJournaledOperations(result, remote, weekKey, monthKey);
+  const { effectiveWeek, weeklyTarget, monthlyTarget } = projectionTargets(result, remote, {}, weekKey, monthKey);
   if (state.league.weekKey !== weekKey) { state.league.weekKey = weekKey; state.weeklyXp = 0; }
   if (state.monthKey !== monthKey) { state.monthKey = monthKey; state.monthlyXp = 0; }
   state.migrationVersion = 1;
   if (remote.user) {
-    const pending = !!local.metadata.pending.engagement;
-    const events = Object.entries(local.metadata.xpEvents ?? {}).filter(([id]) => !remote.user!.processedEventIds.includes(id)).map(([, event]) => event);
-    state.totalXp = pending && local.metadata.xpEvents ? remote.user.totalXp + events.reduce((sum, event) => sum + event.amount, 0) : pending ? Math.max(state.totalXp, remote.user.totalXp) : remote.user.totalXp;
+    const pending = !!result.metadata.pending.engagement;
+    const events = Object.entries(result.metadata.xpEvents ?? {}).filter(([id]) => !remote.user!.processedEventIds.includes(id)).map(([, event]) => event);
+    state.totalXp = pending && result.metadata.xpEvents ? remote.user.totalXp + events.reduce((sum, event) => sum + event.amount, 0) : pending ? Math.max(state.totalXp, remote.user.totalXp) : remote.user.totalXp;
     const weekly = remote.user.weekKey === weekKey ? remote.user.weeklyXp : 0;
-    state.weeklyXp = pending && local.metadata.xpEvents ? weekly + events.filter(event => event.weekKey === weekKey).reduce((sum, event) => sum + event.amount, 0) : pending ? Math.max(state.weeklyXp, weekly) : weekly;
+    state.weeklyXp = pending && result.metadata.xpEvents ? weekly + events.filter(event => event.weekKey === weekKey).reduce((sum, event) => sum + event.amount, 0) : pending ? Math.max(state.weeklyXp, weekly) : weekly;
     const monthly = monthlyTarget.periodXp;
-    state.monthlyXp = pending && local.metadata.xpEvents ? monthly + events.filter(event => event.monthKey === monthKey).reduce((sum, event) => sum + event.amount, 0) : pending ? Math.max(state.monthlyXp ?? 0, monthly) : monthly;
+    state.monthlyXp = pending && result.metadata.xpEvents ? monthly + events.filter(event => event.monthKey === monthKey).reduce((sum, event) => sum + event.amount, 0) : pending ? Math.max(state.monthlyXp ?? 0, monthly) : monthly;
     for (const key of ["displayName", "avatarId", "avatarTone"] as const) {
-      if (!local.metadata.intents[`profile.${key}`]) Object.assign(result.engagement.profile, { [key]: remote.user[key] });
+      if (!result.metadata.intents[`profile.${key}`]) Object.assign(result.engagement.profile, { [key]: remote.user[key] });
     }
     result.engagement.profile.avatarInitial = result.engagement.profile.displayName.charAt(0).toLocaleUpperCase("pt-BR");
     state.processedEvents = { ...state.processedEvents, ...Object.fromEntries(remote.user.processedEventIds.map((id: string) => [id, true])) };
   }
-  if (remote.wallet) {
-    const incoming = remote.wallet;
+  if (remote.wallet || quarantinedWallet) {
+    const incoming = remote.wallet ?? emptyRemoteWallet();
     const wallet = result.wallet;
-    const reconciled = reconcileWalletOperations(incoming as Parameters<typeof reconcileWalletOperations>[0], local.metadata.walletOps ?? {});
+    const reconciled = reconcileWalletOperations(incoming as Parameters<typeof reconcileWalletOperations>[0], result.metadata.walletOps ?? {});
     wallet.lifetimeCoinsEarned = reconciled.earned;
     wallet.lifetimeCoinsSpent = reconciled.spent;
     wallet.coins = wallet.lifetimeCoinsEarned - wallet.lifetimeCoinsSpent;
     wallet.ownedItemIds = reconciled.owned;
     wallet.processedCoinEvents = Object.fromEntries(retainCoinEventIds([...Object.keys(wallet.processedCoinEvents), ...incoming.processedCoinEventIds]).map(id => [id, true]));
-    for (const key of Object.keys(incoming.equipped)) if (!local.metadata.intents[`equipped.${key}`]) Object.assign(wallet.equipped, { [key]: incoming.equipped[key] });
+    for (const key of Object.keys(incoming.equipped)) if (!result.metadata.intents[`equipped.${key}`]) Object.assign(wallet.equipped, { [key]: incoming.equipped[key] });
+    if (quarantinedWallet) {
+      const validOwned = new Set(wallet.ownedItemIds);
+      for (const [field, intent] of Object.entries(result.metadata.intents)) {
+        if (!field.startsWith("equipped.")) continue;
+        const slot = field.slice("equipped.".length) as keyof AvatarWalletRecord["equipped"];
+        const checked = sanitizeAvatarLoadout({ ...wallet.equipped, [slot]: intent.desiredValue }, validOwned);
+        if (!same(checked[slot], intent.desiredValue)) {
+          delete result.metadata.intents[field];
+          Object.assign(wallet.equipped, { [slot]: incoming.equipped[slot] });
+        }
+      }
+      wallet.equipped = sanitizeAvatarLoadout(wallet.equipped, validOwned);
+    }
   }
   if (remote.srs) result.srs = mergeSrsMaps(local.srs, remote.srs.items).merged;
   if (remote.user) {
     const incomplete: Record<string, ProjectionTarget> = {};
     if (effectiveWeek === weekKey && (!remote.weekly || remote.weekly.weekKey !== weekKey || remote.weekly.totalXp < weeklyTarget.totalXp || remote.weekly.weeklyXp < weeklyTarget.periodXp)) incomplete[`weekly:${weekKey}`] = weeklyTarget;
     if (!remote.monthly || remote.monthly.monthKey !== monthKey || remote.monthly.totalXp < monthlyTarget.totalXp || remote.monthly.monthlyXp < monthlyTarget.periodXp) incomplete[`monthly:${monthKey}`] = monthlyTarget;
+    if (quarantinedXp.length && result.metadata.projections) {
+      if (!(`weekly:${weekKey}` in incomplete)) delete result.metadata.projections[`weekly:${weekKey}`];
+      if (!(`monthly:${monthKey}` in incomplete)) delete result.metadata.projections[`monthly:${monthKey}`];
+    }
     retainProjectionTargets(result.metadata, incomplete);
   }
   if (!result.metadata.oneTimePolicy) {
@@ -186,8 +394,10 @@ export function hydrateAccount(context: AccountContext): Promise<void> {
   const previous = hydrations.get(key);
   if (previous) return previous;
   setAccountPhase(context, "loading_cloud");
-  const work = refreshAccount(context).then(() => refreshGrammarCourseCache(context)).then(() => {
-    assertAccount(context); setAccountPhase(context, "ready");
+  const work = refreshAccount(context).then(() => refreshGrammarCourseCache(context)).then(() => readLocalAccount(context)).then(local => {
+    assertAccount(context);
+    if (local.metadata.quarantineNotice) setAccountPhase(context, "ready", QUARANTINE_NOTICE, "quarantine");
+    else setAccountPhase(context, "ready");
   }).catch(error => {
     hydrations.delete(key);
     if (getAccountStatus().context === context) setAccountPhase(context, "error", error instanceof Error ? error.message : "Não foi possível carregar a conta. Tente novamente.");
@@ -226,9 +436,15 @@ export function flushAccount(context: AccountContext = captureAccount()): Promis
       setAccountPhase(context, "ready", message, error instanceof VisualConflictError ? "visual_conflict" : "sync");
     }
     return { status: error instanceof CapacityError ? "partial_pending" as const : "failed" as const, message };
-  }).then(result => {
+  }).then(async result => {
     if (getAccountStatus().context === context && getAccountStatus().phase === "ready") {
-      if (result.status === "synced" && getAccountStatus().issue) setAccountPhase(context, "ready");
+      if (result.status === "synced") {
+        const notice = await readLocalAccount(context).then(local => !!local.metadata.quarantineNotice, () => false);
+        if (getAccountStatus().context === context && getAccountStatus().phase === "ready") {
+          if (notice) setAccountPhase(context, "ready", QUARANTINE_NOTICE, "quarantine");
+          else if (getAccountStatus().issue) setAccountPhase(context, "ready");
+        }
+      }
       if (result.status === "partial_pending") setAccountPhase(context, "ready", result.message ?? "Parte do seu progresso ainda não foi confirmada na nuvem e continua salva neste aparelho.", "sync");
     }
     return result;
@@ -264,22 +480,31 @@ export async function resolveAccountConflict(context: AccountContext, choice: "c
   setAccountPhase(context, "ready");
   return flushAccount(context);
 }
+export async function dismissQuarantineNotice(context: AccountContext = captureAccount()): Promise<void> {
+  if (!navigator.locks) throw new Error("Este navegador não permite coordenar abas com segurança.");
+  await navigator.locks.request(`speakup-account:${context.uid}`, async () => {
+    const database = await getProgressDatabase(context);
+    const tx = database.transaction(SYNC_STORE, "readwrite");
+    const done = idbDone(tx);
+    const current = (await idbResult<SyncMetadata | undefined>(tx.objectStore(SYNC_STORE).get("active"))) ?? emptySyncMetadata();
+    delete current.quarantineNotice;
+    assertAccount(context);
+    tx.objectStore(SYNC_STORE).put(current);
+    await done;
+  });
+  if (getAccountStatus().context === context && getAccountStatus().phase === "ready" && getAccountStatus().issue === "quarantine") {
+    setAccountPhase(context, "ready");
+  }
+}
 const AMBIGUOUS = "Uma operação anterior pode ter sido confirmada, mas seu recibo não está disponível. O registro foi preservado para revisão; nenhum valor foi reaplicado.";
 const SRS_CAPACITY = "O limite de 700 itens SRS na nuvem foi atingido. Todos os itens continuam salvos neste aparelho; os demais dados foram sincronizados.";
-function assertUnambiguous(local: LocalAccountState, remote: RemoteState) {
+function assertLegacyUnambiguous(local: LocalAccountState, remote: RemoteState) {
   const state = local.engagement.state;
   if (local.metadata.pending.engagement && local.metadata.xpEvents === undefined &&
     (state.totalXp > (remote.user?.totalXp ?? 0) || state.league.weekKey === remote.user?.weekKey && state.weeklyXp > remote.user.weeklyXp)) throw new Error(AMBIGUOUS);
   if (local.metadata.pending.wallet && local.metadata.walletOps === undefined &&
     (local.wallet.lifetimeCoinsEarned > (remote.wallet?.lifetimeCoinsEarned ?? 0) || local.wallet.lifetimeCoinsSpent > (remote.wallet?.lifetimeCoinsSpent ?? 0) ||
       local.wallet.ownedItemIds.length <= 100 && local.wallet.ownedItemIds.some(id => !remote.wallet?.ownedItemIds.includes(id)))) throw new Error(AMBIGUOUS);
-  for (const [id, event] of Object.entries(local.metadata.xpEvents ?? {})) {
-    if (!remote.user?.processedEventIds.includes(id) && (!event.recorded || local.metadata.attempted?.xp[id])) throw new Error(AMBIGUOUS);
-  }
-  for (const [id, operation] of Object.entries(local.metadata.walletOps ?? {})) {
-    const owned = operation.purchase?.componentIds.every(piece => remote.wallet?.ownedItemIds.includes(piece));
-    if (!remote.wallet?.processedCoinEventIds.includes(id) && !owned && (!operation.recorded || local.metadata.attempted?.wallet[id])) throw new Error(AMBIGUOUS);
-  }
 }
 function selectChunk(local: LocalAccountState, remote: RemoteState) {
   let xpBudget = 500, coinBudget = 500, spentBudget = 2000;
@@ -348,17 +573,136 @@ async function prepareChunk(context: AccountContext, local: LocalAccountState, c
   if (current.revision !== local.metadata.revision) {
     tx.abort(); await done.catch(() => undefined); throw new Error("LOCAL_REVISION_CHANGED");
   }
+  const previousProjections = current.projections ? structuredClone(current.projections) : undefined;
   current.attempted ??= { xp: {}, wallet: {} };
   for (const [id, event] of Object.entries(chunk.xp)) current.attempted.xp[id] = JSON.stringify(event);
   for (const [id, operation] of Object.entries(chunk.wallet)) current.attempted.wallet[id] = JSON.stringify(operation);
+  const nextTargets: Record<string, ProjectionTarget> = {
+    [`monthly:${monthKey}`]: monthlyTarget,
+    ...(effectiveWeek === weekKey ? { [`weekly:${weekKey}`]: weeklyTarget } : {}),
+  };
   // Persist the complete known target before the remote chunk can commit. An
   // interrupted ACK must not turn a 1000-XP target into the 500-XP chunk result.
-  retainProjectionTargets(current, { [`monthly:${monthKey}`]: monthlyTarget,
-    ...(effectiveWeek === weekKey ? { [`weekly:${weekKey}`]: weeklyTarget } : {}) });
+  retainProjectionTargets(current, nextTargets);
+  const addedProjections: Record<string, PreparedProjectionDelta> = {};
+  for (const period of Object.keys(nextTargets)) {
+    const before = previousProjections?.[period];
+    const after = current.projections![period];
+    addedProjections[period] = {
+      existed: !!before,
+      deltaTotal: Math.max(0, after.totalXp - (before?.totalXp ?? 0)),
+      deltaPeriod: Math.max(0, after.periodXp - (before?.periodXp ?? 0)),
+      target: structuredClone(after),
+    };
+  }
   assertAccount(context);
   current.revision = crypto.randomUUID();
+  const preparedRevision = current.revision;
   tx.objectStore(SYNC_STORE).put(current);
   await done;
+  return { preparedRevision, previousProjections, addedProjections };
+}
+async function rollbackUncommittedAttempt(
+  context: AccountContext,
+  batch: ReturnType<typeof selectChunk>,
+  preparedRevision: string,
+  previousProjections: Record<string, ProjectionTarget> | undefined,
+  addedProjections: Record<string, PreparedProjectionDelta>,
+) {
+  if (!navigator.locks) return;
+  await navigator.locks.request(`speakup-account:${context.uid}`, async () => {
+    const database = await getProgressDatabase(context);
+    const tx = database.transaction(SYNC_STORE, "readwrite"), done = idbDone(tx);
+    const current = await idbResult<SyncMetadata | undefined>(tx.objectStore(SYNC_STORE).get("active"));
+    if (!current) { tx.abort(); await done.catch(() => undefined); return; }
+    for (const [id, event] of Object.entries(batch.xp)) {
+      if (current.attempted?.xp[id] === JSON.stringify(event)) delete current.attempted.xp[id];
+    }
+    for (const [id, operation] of Object.entries(batch.wallet)) {
+      if (current.attempted?.wallet[id] === JSON.stringify(operation)) delete current.attempted.wallet[id];
+    }
+    revertPreparedProjections(current, preparedRevision, previousProjections, addedProjections);
+    try { assertAccount(context); }
+    catch (error) { tx.abort(); await done.catch(() => undefined); throw error; }
+    current.revision = crypto.randomUUID();
+    tx.objectStore(SYNC_STORE).put(current);
+    await done;
+  });
+}
+async function quarantinePermanentRejection(
+  context: AccountContext,
+  batch: ReturnType<typeof selectChunk>,
+  remoteWallet: RemoteState["wallet"],
+  preparedRevision: string,
+  previousProjections: Record<string, ProjectionTarget> | undefined,
+  addedProjections: Record<string, PreparedProjectionDelta>,
+  errorCode?: string,
+): Promise<boolean> {
+  if (!navigator.locks) return false;
+  return navigator.locks.request(`speakup-account:${context.uid}`, async () => {
+    const database = await getProgressDatabase(context);
+    const tx = database.transaction([ENGAGEMENT_STORE, SYNC_STORE], "readwrite"), done = idbDone(tx);
+    const [engagement, current] = await Promise.all([
+      idbResult<EngagementRecord | undefined>(tx.objectStore(ENGAGEMENT_STORE).get("local-player")),
+      idbResult<SyncMetadata | undefined>(tx.objectStore(SYNC_STORE).get("active")),
+    ]);
+    if (!current) { tx.abort(); await done.catch(() => undefined); return false; }
+    let quarantinedAny = false;
+    let quarantinedWallet = false;
+    const quarantinedXp: XpEvent[] = [];
+    const quarantinedOwned = new Set<string>();
+    for (const [id, event] of Object.entries(batch.xp)) {
+      if (!same(current.xpEvents?.[id], event)) continue;
+      appendQuarantined(current, { id, kind: "xp", reason: "permanent_rejection", quarantinedAt: Date.now(), payload: event, ...(errorCode ? { errorCode } : {}) });
+      quarantinedXp.push(event);
+      delete current.xpEvents![id];
+      if (current.attempted?.xp) delete current.attempted.xp[id];
+      quarantinedAny = true;
+    }
+    for (const [id, operation] of Object.entries(batch.wallet)) {
+      if (!same(current.walletOps?.[id], operation)) continue;
+      appendQuarantined(current, { id, kind: "wallet", reason: "permanent_rejection", quarantinedAt: Date.now(), payload: operation, ...(errorCode ? { errorCode } : {}) });
+      operation.owned.forEach(itemId => quarantinedOwned.add(itemId));
+      delete current.walletOps![id];
+      if (current.attempted?.wallet) delete current.attempted.wallet[id];
+      quarantinedWallet = true;
+      quarantinedAny = true;
+    }
+    if (!quarantinedAny) {
+      tx.abort(); await done.catch(() => undefined);
+      return false;
+    }
+    if (quarantinedWallet && Object.keys(current.walletOps ?? {}).length) {
+      const { quarantinedOwned: cascadedOwned } = cascadeQuarantineUnaffordableWalletOps(current, remoteWallet, "permanent_rejection", errorCode);
+      cascadedOwned.forEach(itemId => quarantinedOwned.add(itemId));
+    }
+    if (quarantinedOwned.size) {
+      for (const [field, intent] of Object.entries(current.intents)) {
+        if (!field.startsWith("equipped.")) continue;
+        if (typeof intent.desiredValue === "string" && quarantinedOwned.has(intent.desiredValue.split(":")[0])) {
+          delete current.intents[field];
+        }
+      }
+    }
+    if (!Object.keys(current.xpEvents ?? {}).length) delete current.pending.engagement;
+    if (!Object.keys(current.walletOps ?? {}).length) delete current.pending.wallet;
+    revertPreparedProjections(current, preparedRevision, previousProjections, addedProjections);
+    try { assertAccount(context); }
+    catch (error) { tx.abort(); await done.catch(() => undefined); throw error; }
+    if (quarantinedXp.length && engagement) {
+      const quarantinedTotal = quarantinedXp.reduce((sum, event) => sum + event.amount, 0);
+      engagement.state.totalXp = Math.max(0, engagement.state.totalXp - quarantinedTotal);
+      const quarantinedWeek = quarantinedXp.filter(event => event.weekKey === engagement.state.league.weekKey).reduce((sum, event) => sum + event.amount, 0);
+      engagement.state.weeklyXp = Math.max(0, engagement.state.weeklyXp - quarantinedWeek);
+      const quarantinedMonth = quarantinedXp.filter(event => event.monthKey === engagement.state.monthKey).reduce((sum, event) => sum + event.amount, 0);
+      engagement.state.monthlyXp = Math.max(0, (engagement.state.monthlyXp ?? 0) - quarantinedMonth);
+      tx.objectStore(ENGAGEMENT_STORE).put(engagement);
+    }
+    current.revision = crypto.randomUUID();
+    tx.objectStore(SYNC_STORE).put(current);
+    await done;
+    return true;
+  });
 }
 async function syncAccount(context: AccountContext): Promise<SyncResult> {
   if (!navigator.locks) throw new Error("Este navegador não permite coordenar abas com segurança.");
@@ -367,6 +711,7 @@ async function syncAccount(context: AccountContext): Promise<SyncResult> {
 async function syncChunks(context: AccountContext): Promise<SyncResult> {
   let capacity = false;
   let revisionRetries = 0;
+  let unsettledRetries = 0;
   for (let chunk = 0; chunk < 5; chunk++) {
     assertAccount(context);
     const local = await readLocalAccount(context);
@@ -376,7 +721,13 @@ async function syncChunks(context: AccountContext): Promise<SyncResult> {
       return { status: Object.keys(metadata.deferredPeriods ?? {}).length ? "partial_pending" : "synced" };
     }
     const remote = await readCloudAccount(context);
-    assertUnambiguous(local, remote);
+    assertLegacyUnambiguous(local, remote);
+    if (hasUnsettledAttemptedOps(local)) {
+      await refreshAccount(context);
+      dispatchSyncUiEvents();
+      if (unsettledRetries++ < 3) { chunk--; continue; }
+      continue;
+    }
     const batch = selectChunk(local, remote);
     if (remote.user) resolveVisual(local, "profile", remote.user, { displayName: local.engagement.profile.displayName, avatarId: local.engagement.profile.avatarId, avatarTone: local.engagement.profile.avatarTone });
     if (remote.wallet) {
@@ -384,53 +735,103 @@ async function syncChunks(context: AccountContext): Promise<SyncResult> {
       reconcileWalletOperations(remote.wallet as Parameters<typeof reconcileWalletOperations>[0], batch.wallet);
     }
     const { services, refs, weekKey, monthKey } = references(context);
-    try { await prepareChunk(context, local, batch, remote, weekKey, monthKey); }
+    let prepared: { preparedRevision: string; previousProjections: Record<string, ProjectionTarget> | undefined; addedProjections: Record<string, PreparedProjectionDelta> };
+    try { prepared = await prepareChunk(context, local, batch, remote, weekKey, monthKey); }
     catch (error) {
       if (error instanceof Error && error.message === "LOCAL_REVISION_CHANGED" && revisionRetries++ < 3) { chunk--; continue; }
       throw error;
     }
-    const receipt = await runTransaction(services.db, async tx => {
-      const kinds = ["user", "wallet", "srs", "monthly", "weekly"] as const;
-      const snaps = await Promise.all(kinds.map(kind => tx.get(refs[kind])));
-      const cloud = Object.fromEntries(kinds.map((kind, index) => {
-        const snap = snaps[index];
-        if (snap.exists() && !validate(kind, snap.data())) throw new Error(`Dados inválidos: ${kind}`);
-        return [kind, snap.exists() ? snap.data() : null];
-      })) as RemoteState;
-      if (!cloud.user && kinds.some(kind => kind !== "user" && cloud[kind])) throw new Error("Conta parcial na nuvem; gravação bloqueada.");
-      // Prior attempts may only be acknowledged from proof, never inferred from totals.
-      for (const [id] of Object.entries(batch.xp)) if (metadata.attempted?.xp[id] && !cloud.user?.processedEventIds.includes(id)) throw new Error(AMBIGUOUS);
-      for (const [id, operation] of Object.entries(batch.wallet)) if (metadata.attempted?.wallet[id] && !cloud.wallet?.processedCoinEventIds.includes(id) && !operation.purchase?.componentIds.every(piece => cloud.wallet?.ownedItemIds.includes(piece))) throw new Error(AMBIGUOUS);
-      const user = cloud.user ?? {}, wallet = cloud.wallet ?? { lifetimeCoinsEarned: 0, lifetimeCoinsSpent: 0, ownedItemIds: [], processedCoinEventIds: [] };
-      const { totalXp, effectiveWeek, weeklyXp, weeklyTarget, monthlyTarget } = projectionTargets(local, cloud, batch.xp, weekKey, monthKey);
-      const reconciled = reconcileWalletOperations(wallet as Parameters<typeof reconcileWalletOperations>[0], batch.wallet);
-      if (reconciled.owned.length > 100 || local.wallet.ownedItemIds.length > 100) throw new CapacityError("O inventário excede 100 itens. Todos os itens foram preservados neste aparelho.");
-      const profile = resolveVisual(local, "profile", user, { displayName: local.engagement.profile.displayName, avatarId: local.engagement.profile.avatarId, avatarTone: local.engagement.profile.avatarTone }, !!cloud.user);
-      const equipped = resolveVisual(local, "equipped", wallet.equipped ?? { ...createDefaultAvatarWallet().equipped }, { ...local.wallet.equipped }, !!cloud.wallet);
-      const unpaid = new Set(Object.entries(metadata.walletOps ?? {}).filter(([id]) => !wallet.processedCoinEventIds.includes(id) && !(id in batch.wallet)).flatMap(([, operation]) => operation.owned));
-      for (const [slot, item] of Object.entries(equipped)) if (typeof item === "string" && unpaid.has(item.split(":")[0])) equipped[slot] = wallet.equipped?.[slot] ?? createDefaultAvatarWallet().equipped[slot as keyof AvatarWalletRecord["equipped"]];
-      const srs = mergeSrsMaps(local.srs, cloud.srs?.items ?? {}).merged;
-      const srsFits = Object.keys(srs).length <= 700;
-      const visuals = { displayName: profile.displayName, avatarId: profile.avatarId, avatarTone: profile.avatarTone };
-      const advance = (target: number, previous = 0, limit = 500) => Math.max(previous, Math.min(target, previous + limit));
-      const weeklyTotal = advance(totalXp, cloud.weekly?.totalXp, cloud.weekly ? 500 : 50000);
-      const weeklyPeriod = Math.min(weeklyTotal, advance(weeklyXp, cloud.weekly?.weeklyXp, cloud.weekly ? 500 : 5000));
-      const monthlyTotal = advance(totalXp, cloud.monthly?.totalXp, cloud.monthly ? 500 : 50000);
-      const monthlyPeriod = Math.min(monthlyTotal, advance(monthlyTarget.periodXp, cloud.monthly?.monthlyXp, cloud.monthly ? 500 : 15000));
-      assertAccount(context);
-      if (getMonthKey() !== monthKey || getWeekKey() !== weekKey || services.auth.currentUser?.uid !== context.uid) throw new Error("O período ou a sessão mudou durante a sincronização. Tente novamente.");
-      tx.set(refs.user, { ...visuals, totalXp, weeklyXp, weekKey: effectiveWeek, processedEventIds: [...new Set([...(user.processedEventIds ?? []), ...Object.keys(batch.xp)])].slice(-500), updatedAt: serverTimestamp() });
-      tx.set(refs.wallet, { schemaVersion: 1, coins: reconciled.earned - reconciled.spent, lifetimeCoinsEarned: reconciled.earned, lifetimeCoinsSpent: reconciled.spent,
-        ownedItemIds: reconciled.owned, equipped, processedCoinEventIds: retainCoinEventIds([...wallet.processedCoinEventIds, ...Object.keys(batch.wallet)]), updatedAt: serverTimestamp() });
-      if (srsFits) tx.set(refs.srs, { schemaVersion: 1, items: srs, updatedAt: serverTimestamp() });
-      const projection = { ...visuals, avatarLoadout: equipped, updatedAt: serverTimestamp() };
-      if (effectiveWeek === weekKey) tx.set(refs.weekly, { ...projection, weekKey, totalXp: weeklyTotal, weeklyXp: weeklyPeriod });
-      tx.set(refs.monthly, { ...projection, monthKey, monthlyXp: monthlyPeriod, totalXp: monthlyTotal,
-        xpUpdatedAt: !cloud.monthly || monthlyPeriod > cloud.monthly.monthlyXp ? serverTimestamp() : cloud.monthly.xpUpdatedAt });
-      return { weekKey, monthKey, srsFits, profile, equipped,
-        projections: { [`weekly:${weekKey}`]: { target: weeklyTarget, complete: effectiveWeek === weekKey && weeklyTotal >= totalXp && weeklyPeriod >= weeklyXp },
-          [`monthly:${monthKey}`]: { target: monthlyTarget, complete: monthlyTotal >= totalXp && monthlyPeriod >= monthlyTarget.periodXp } } };
-    });
+    let wroteThisAttempt = false;
+    let callbackRuns = 0;
+    let everWroteInRun = false;
+    let receipt!: {
+      weekKey: string;
+      monthKey: string;
+      srsFits: boolean;
+      profile: Record<string, unknown>;
+      equipped: Record<string, unknown>;
+      projections: Record<string, { target: ProjectionTarget; complete: boolean }>;
+    };
+    try {
+      for (let txAttempt = 0; txAttempt < 5; txAttempt++) {
+        wroteThisAttempt = false;
+        callbackRuns = 0;
+        everWroteInRun = false;
+        try {
+          receipt = await runTransaction(services.db, async tx => {
+            callbackRuns++;
+            const kinds = ["user", "wallet", "srs", "monthly", "weekly"] as const;
+            const snaps = await Promise.all(kinds.map(kind => tx.get(refs[kind])));
+            const cloud = Object.fromEntries(kinds.map((kind, index) => {
+              const snap = snaps[index];
+              if (snap.exists() && !validate(kind, snap.data())) throw new Error(`Dados inválidos: ${kind}`);
+              return [kind, snap.exists() ? snap.data() : null];
+            })) as RemoteState;
+            if (!cloud.user && kinds.some(kind => kind !== "user" && cloud[kind])) throw new Error("Conta parcial na nuvem; gravação bloqueada.");
+            // Prior attempts may only be acknowledged from proof, never inferred from totals.
+            for (const [id] of Object.entries(batch.xp)) if (metadata.attempted?.xp[id] && !cloud.user?.processedEventIds.includes(id)) throw new AmbiguousOperationError(AMBIGUOUS);
+            for (const [id, operation] of Object.entries(batch.wallet)) if (metadata.attempted?.wallet[id] && !cloud.wallet?.processedCoinEventIds.includes(id) && !operation.purchase?.componentIds.every(piece => cloud.wallet?.ownedItemIds.includes(piece))) throw new AmbiguousOperationError(AMBIGUOUS);
+            const user = cloud.user ?? {}, wallet = cloud.wallet ?? { lifetimeCoinsEarned: 0, lifetimeCoinsSpent: 0, ownedItemIds: [], processedCoinEventIds: [] };
+            const { totalXp, effectiveWeek, weeklyXp, weeklyTarget, monthlyTarget } = projectionTargets(local, cloud, batch.xp, weekKey, monthKey);
+            const reconciled = reconcileWalletOperations(wallet as Parameters<typeof reconcileWalletOperations>[0], batch.wallet);
+            if (reconciled.owned.length > 100 || local.wallet.ownedItemIds.length > 100) throw new CapacityError("O inventário excede 100 itens. Todos os itens foram preservados neste aparelho.");
+            const profile = resolveVisual(local, "profile", user, { displayName: local.engagement.profile.displayName, avatarId: local.engagement.profile.avatarId, avatarTone: local.engagement.profile.avatarTone }, !!cloud.user);
+            const equipped = resolveVisual(local, "equipped", wallet.equipped ?? { ...createDefaultAvatarWallet().equipped }, { ...local.wallet.equipped }, !!cloud.wallet);
+            const unpaid = new Set(Object.entries(metadata.walletOps ?? {}).filter(([id]) => !wallet.processedCoinEventIds.includes(id) && !(id in batch.wallet)).flatMap(([, operation]) => operation.owned));
+            for (const [slot, item] of Object.entries(equipped)) if (typeof item === "string" && unpaid.has(item.split(":")[0])) equipped[slot] = wallet.equipped?.[slot] ?? createDefaultAvatarWallet().equipped[slot as keyof AvatarWalletRecord["equipped"]];
+            const srs = mergeSrsMaps(local.srs, cloud.srs?.items ?? {}).merged;
+            const srsFits = Object.keys(srs).length <= 700;
+            const visuals = { displayName: profile.displayName, avatarId: profile.avatarId, avatarTone: profile.avatarTone };
+            const advance = (target: number, previous = 0, limit = 500) => Math.max(previous, Math.min(target, previous + limit));
+            const weeklyTotal = advance(totalXp, cloud.weekly?.totalXp, cloud.weekly ? 500 : 50000);
+            const weeklyPeriod = Math.min(weeklyTotal, advance(weeklyXp, cloud.weekly?.weeklyXp, cloud.weekly ? 500 : 5000));
+            const monthlyTotal = advance(totalXp, cloud.monthly?.totalXp, cloud.monthly ? 500 : 50000);
+            const monthlyPeriod = Math.min(monthlyTotal, advance(monthlyTarget.periodXp, cloud.monthly?.monthlyXp, cloud.monthly ? 500 : 15000));
+            assertAccount(context);
+            if (getMonthKey() !== monthKey || getWeekKey() !== weekKey || services.auth.currentUser?.uid !== context.uid) throw new Error("O período ou a sessão mudou durante a sincronização. Tente novamente.");
+            wroteThisAttempt = true;
+            everWroteInRun = true;
+            tx.set(refs.user, { ...visuals, totalXp, weeklyXp, weekKey: effectiveWeek, processedEventIds: [...new Set([...(user.processedEventIds ?? []), ...Object.keys(batch.xp)])].slice(-500), updatedAt: serverTimestamp() });
+            tx.set(refs.wallet, { schemaVersion: 1, coins: reconciled.earned - reconciled.spent, lifetimeCoinsEarned: reconciled.earned, lifetimeCoinsSpent: reconciled.spent,
+              ownedItemIds: reconciled.owned, equipped, processedCoinEventIds: retainCoinEventIds([...wallet.processedCoinEventIds, ...Object.keys(batch.wallet)]), updatedAt: serverTimestamp() });
+            if (srsFits) tx.set(refs.srs, { schemaVersion: 1, items: srs, updatedAt: serverTimestamp() });
+            const projection = { ...visuals, avatarLoadout: equipped, updatedAt: serverTimestamp() };
+            if (effectiveWeek === weekKey) tx.set(refs.weekly, { ...projection, weekKey, totalXp: weeklyTotal, weeklyXp: weeklyPeriod });
+            tx.set(refs.monthly, { ...projection, monthKey, monthlyXp: monthlyPeriod, totalXp: monthlyTotal,
+              xpUpdatedAt: !cloud.monthly || monthlyPeriod > cloud.monthly.monthlyXp ? serverTimestamp() : cloud.monthly.xpUpdatedAt });
+            return { weekKey, monthKey, srsFits, profile, equipped,
+              projections: { [`weekly:${weekKey}`]: { target: weeklyTarget, complete: effectiveWeek === weekKey && weeklyTotal >= totalXp && weeklyPeriod >= weeklyXp },
+                [`monthly:${monthKey}`]: { target: monthlyTarget, complete: monthlyTotal >= totalXp && monthlyPeriod >= monthlyTarget.periodXp } } };
+          }, { maxAttempts: 1 });
+          break;
+        } catch (txError) {
+          const txCode = firestoreErrorCode(txError);
+          const ambiguousRetry = everWroteInRun && callbackRuns > 1;
+          const canRetryContention = txAttempt < 4 && !ambiguousRetry && (txCode === "aborted" || !everWroteInRun && txCode === "failed-precondition");
+          if (canRetryContention) continue;
+          throw txError;
+        }
+      }
+    } catch (error) {
+      const ambiguousRetry = everWroteInRun && callbackRuns > 1;
+      const failureKind = ambiguousRetry ? "ambiguous" : classifyTransactionFailure(error, wroteThisAttempt);
+      if (failureKind === "non_committed_retryable") {
+        try { await rollbackUncommittedAttempt(context, batch, prepared.preparedRevision, prepared.previousProjections, prepared.addedProjections); }
+        catch { /* best-effort rollback; preserve original failure */ }
+        throw error;
+      }
+      if (failureKind === "permanent_rejection") {
+        const quarantined = await quarantinePermanentRejection(context, batch, remote.wallet, prepared.preparedRevision, prepared.previousProjections, prepared.addedProjections, firestoreErrorCode(error) || undefined);
+        if (quarantined) {
+          await refreshAccount(context);
+          dispatchSyncUiEvents();
+          if (unsettledRetries++ < 3) { chunk--; continue; }
+          continue;
+        }
+        throw error;
+      }
+      throw error;
+    }
     // This transaction is strictly after the winning remote commit. Failure stops the loop.
     const database = await getProgressDatabase(context), tx = database.transaction(SYNC_STORE, "readwrite"), done = idbDone(tx);
     const current = await idbResult<SyncMetadata>(tx.objectStore(SYNC_STORE).get("active"));
@@ -466,9 +867,7 @@ async function syncChunks(context: AccountContext): Promise<SyncResult> {
     current.revision = crypto.randomUUID(); tx.objectStore(SYNC_STORE).put(current); await done;
     capacity = !receipt.srsFits;
     await refreshAccount(context);
-    window.dispatchEvent(new Event("practice-progress-updated"));
-    window.dispatchEvent(new Event("ingles-em-jogo-engagement-updated"));
-    window.dispatchEvent(new Event("speakup-wallet-updated"));
+    dispatchSyncUiEvents();
     const queued = Object.keys(current.xpEvents ?? {}).length || Object.keys(current.walletOps ?? {}).length || Object.keys(current.intents).length || Object.keys(current.projections).length;
     if (newerWork) return { status: "partial_pending", message: `${capacity ? `${SRS_CAPACITY} ` : ""}Há alterações mais recentes salvas para a próxima sincronização.` };
     if (!queued) return { status: capacity || Object.keys(current.pending).length || Object.keys(current.deferredPeriods ?? {}).length ? "partial_pending" : "synced", ...(capacity ? { message: SRS_CAPACITY } : {}) };
