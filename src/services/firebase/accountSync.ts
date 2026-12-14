@@ -1,6 +1,6 @@
 import { doc, runTransaction, serverTimestamp, type DocumentData } from "firebase/firestore";
 import { getFirebaseServices } from "./config";
-import { assertAccount, captureAccount, getAccountStatus, setAccountPhase, type AccountContext } from "../progress/accountSession";
+import { assertAccount, captureAccount, getAccountStatus, onAccountInvalidated, setAccountPhase, type AccountContext } from "../progress/accountSession";
 import { ENGAGEMENT_STORE, getProgressDatabase, SRS_STORE, WALLET_STORE } from "../progress/localProgress";
 import { DEFAULT_PROFILE, getMonthKey, getWeekKey, newState, ALLOWED_AVATAR_IDS, ALLOWED_AVATAR_TONES, type EngagementRecord } from "../progress/engagement";
 import { createDefaultAvatarWallet, sanitizeAvatarLoadout, reconcileWalletOperations, retainCoinEventIds, PERMANENT_COIN_EVENT_IDS, WALLET_RECEIPT_CHUNK, type AvatarWalletRecord } from "../progress/avatarWallet";
@@ -425,11 +425,61 @@ function resolveVisual(local: LocalAccountState, prefix: string, remote: Record<
   }
   return value;
 }
+const DEFAULT_COALESCE_MS = 2000;
+let scheduledFlush: { key: string; timer: ReturnType<typeof setTimeout> } | null = null;
+function cancelScheduledFlush(expectedKey?: string): boolean {
+  if (scheduledFlush === null) return false;
+  const matched = expectedKey === undefined || scheduledFlush.key === expectedKey;
+  clearTimeout(scheduledFlush.timer);
+  scheduledFlush = null;
+  return matched;
+}
 const syncs = new Map<string, Promise<SyncResult>>();
+const followUpSyncs = new Map<string, Promise<SyncResult>>();
+onAccountInvalidated(() => {
+  cancelScheduledFlush();
+  followUpSyncs.clear();
+});
+export function scheduleAccountFlush(context?: AccountContext, delayMs = DEFAULT_COALESCE_MS): void {
+  let target: AccountContext;
+  try {
+    if (!context && getAccountStatus().phase !== "ready") return;
+    target = context ?? captureAccount();
+    assertAccount(target);
+  } catch {
+    return;
+  }
+  const key = `${target.uid}:${target.generation}`;
+  cancelScheduledFlush();
+  scheduledFlush = {
+    key,
+    timer: setTimeout(() => {
+      if (scheduledFlush?.key === key) scheduledFlush = null;
+      try {
+        assertAccount(target);
+        void flushAccount(target);
+      } catch { /* Invalidated session. */ }
+    }, delayMs),
+  };
+}
 export function flushAccount(context: AccountContext = captureAccount()): Promise<SyncResult> {
   const key = `${context.uid}:${context.generation}`;
+  const hadScheduled = cancelScheduledFlush(key);
   const previous = syncs.get(key);
-  if (previous) return previous;
+  if (previous) {
+    const existingFollowUp = followUpSyncs.get(key);
+    if (existingFollowUp) return existingFollowUp;
+    if (!hadScheduled) return previous;
+    const followUp = previous.catch(() => undefined).then(() => {
+      if (syncs.get(key) === previous) syncs.delete(key);
+      if (followUpSyncs.get(key) === followUp) followUpSyncs.delete(key);
+      try { assertAccount(context); }
+      catch { return { status: "failed" as const, message: "Esta ação pertence a uma sessão encerrada." }; }
+      return flushAccount(context);
+    });
+    followUpSyncs.set(key, followUp);
+    return followUp;
+  }
   const operation = syncAccount(context).catch(error => {
     const message = error instanceof Error ? error.message : "Sincronização pendente.";
     if (getAccountStatus().context === context && getAccountStatus().phase === "ready") {
@@ -445,7 +495,7 @@ export function flushAccount(context: AccountContext = captureAccount()): Promis
           else if (getAccountStatus().issue) setAccountPhase(context, "ready");
         }
       }
-      if (result.status === "partial_pending") setAccountPhase(context, "ready", result.message ?? "Parte do seu progresso ainda não foi confirmada na nuvem e continua salva neste aparelho.", "sync");
+      if (result.status === "partial_pending" && !followUpSyncs.has(key)) setAccountPhase(context, "ready", result.message ?? "Parte do seu progresso ainda não foi confirmada na nuvem e continua salva neste aparelho.", "sync");
     }
     return result;
   });
@@ -750,6 +800,7 @@ async function syncChunks(context: AccountContext): Promise<SyncResult> {
       srsFits: boolean;
       profile: Record<string, unknown>;
       equipped: Record<string, unknown>;
+      committedRemote: RemoteState;
       projections: Record<string, { target: ProjectionTarget; complete: boolean }>;
     };
     try {
@@ -779,7 +830,8 @@ async function syncChunks(context: AccountContext): Promise<SyncResult> {
             const equipped = resolveVisual(local, "equipped", wallet.equipped ?? { ...createDefaultAvatarWallet().equipped }, { ...local.wallet.equipped }, !!cloud.wallet);
             const unpaid = new Set(Object.entries(metadata.walletOps ?? {}).filter(([id]) => !wallet.processedCoinEventIds.includes(id) && !(id in batch.wallet)).flatMap(([, operation]) => operation.owned));
             for (const [slot, item] of Object.entries(equipped)) if (typeof item === "string" && unpaid.has(item.split(":")[0])) equipped[slot] = wallet.equipped?.[slot] ?? createDefaultAvatarWallet().equipped[slot as keyof AvatarWalletRecord["equipped"]];
-            const srs = mergeSrsMaps(local.srs, cloud.srs?.items ?? {}).merged;
+            const srsMerge = mergeSrsMaps(local.srs, cloud.srs?.items ?? {});
+            const srs = srsMerge.merged;
             const srsFits = Object.keys(srs).length <= 700;
             const visuals = { displayName: profile.displayName, avatarId: profile.avatarId, avatarTone: profile.avatarTone };
             const advance = (target: number, previous = 0, limit = 500) => Math.max(previous, Math.min(target, previous + limit));
@@ -789,17 +841,47 @@ async function syncChunks(context: AccountContext): Promise<SyncResult> {
             const monthlyPeriod = Math.min(monthlyTotal, advance(monthlyTarget.periodXp, cloud.monthly?.monthlyXp, cloud.monthly ? 500 : 15000));
             assertAccount(context);
             if (getMonthKey() !== monthKey || getWeekKey() !== weekKey || services.auth.currentUser?.uid !== context.uid) throw new Error("O período ou a sessão mudou durante a sincronização. Tente novamente.");
-            wroteThisAttempt = true;
-            everWroteInRun = true;
-            tx.set(refs.user, { ...visuals, totalXp, weeklyXp, weekKey: effectiveWeek, processedEventIds: [...new Set([...(user.processedEventIds ?? []), ...Object.keys(batch.xp)])].slice(-500), updatedAt: serverTimestamp() });
-            tx.set(refs.wallet, { schemaVersion: 1, coins: reconciled.earned - reconciled.spent, lifetimeCoinsEarned: reconciled.earned, lifetimeCoinsSpent: reconciled.spent,
-              ownedItemIds: reconciled.owned, equipped, processedCoinEventIds: retainCoinEventIds([...wallet.processedCoinEventIds, ...Object.keys(batch.wallet)]), updatedAt: serverTimestamp() });
-            if (srsFits) tx.set(refs.srs, { schemaVersion: 1, items: srs, updatedAt: serverTimestamp() });
-            const projection = { ...visuals, avatarLoadout: equipped, updatedAt: serverTimestamp() };
-            if (effectiveWeek === weekKey) tx.set(refs.weekly, { ...projection, weekKey, totalXp: weeklyTotal, weeklyXp: weeklyPeriod });
-            tx.set(refs.monthly, { ...projection, monthKey, monthlyXp: monthlyPeriod, totalXp: monthlyTotal,
-              xpUpdatedAt: !cloud.monthly || monthlyPeriod > cloud.monthly.monthlyXp ? serverTimestamp() : cloud.monthly.xpUpdatedAt });
-            return { weekKey, monthKey, srsFits, profile, equipped,
+            const nextProcessedEventIds = [...new Set([...(user.processedEventIds ?? []), ...Object.keys(batch.xp)])].slice(-500);
+            const nextProcessedCoinEventIds = retainCoinEventIds([...wallet.processedCoinEventIds, ...Object.keys(batch.wallet)]);
+            const nextUser = { ...visuals, totalXp, weeklyXp, weekKey: effectiveWeek, processedEventIds: nextProcessedEventIds };
+            const nextWallet = { schemaVersion: 1, coins: reconciled.earned - reconciled.spent, lifetimeCoinsEarned: reconciled.earned, lifetimeCoinsSpent: reconciled.spent,
+              ownedItemIds: reconciled.owned, equipped, processedCoinEventIds: nextProcessedCoinEventIds };
+            const nextWeekly = { ...visuals, avatarLoadout: equipped, weekKey, totalXp: weeklyTotal, weeklyXp: weeklyPeriod };
+            const nextMonthly = { ...visuals, avatarLoadout: equipped, monthKey, monthlyXp: monthlyPeriod, totalXp: monthlyTotal };
+            const monthlyXpIncreased = !cloud.monthly || monthlyPeriod > cloud.monthly.monthlyXp;
+            const writeUser = !cloud.user || cloud.user.displayName !== nextUser.displayName || cloud.user.avatarId !== nextUser.avatarId || cloud.user.avatarTone !== nextUser.avatarTone ||
+              cloud.user.totalXp !== nextUser.totalXp || cloud.user.weeklyXp !== nextUser.weeklyXp || cloud.user.weekKey !== nextUser.weekKey ||
+              !same(cloud.user.processedEventIds, nextUser.processedEventIds);
+            const writeWallet = !cloud.wallet || Object.keys(batch.wallet).length > 0 || cloud.wallet.coins !== nextWallet.coins ||
+              cloud.wallet.lifetimeCoinsEarned !== nextWallet.lifetimeCoinsEarned || cloud.wallet.lifetimeCoinsSpent !== nextWallet.lifetimeCoinsSpent ||
+              !same(cloud.wallet.ownedItemIds, nextWallet.ownedItemIds) || !same(cloud.wallet.equipped, nextWallet.equipped) ||
+              !same(cloud.wallet.processedCoinEventIds, nextWallet.processedCoinEventIds);
+            const writeSrs = srsFits && (!cloud.srs || srsMerge.changedRemote);
+            const writeWeekly = effectiveWeek === weekKey && (!cloud.weekly || cloud.weekly.weekKey !== nextWeekly.weekKey || cloud.weekly.totalXp !== nextWeekly.totalXp ||
+              cloud.weekly.weeklyXp !== nextWeekly.weeklyXp || cloud.weekly.displayName !== nextWeekly.displayName || cloud.weekly.avatarId !== nextWeekly.avatarId ||
+              cloud.weekly.avatarTone !== nextWeekly.avatarTone || !same(cloud.weekly.avatarLoadout, nextWeekly.avatarLoadout));
+            const writeMonthly = !cloud.monthly || cloud.monthly.monthKey !== nextMonthly.monthKey || cloud.monthly.totalXp !== nextMonthly.totalXp ||
+              cloud.monthly.monthlyXp !== nextMonthly.monthlyXp || cloud.monthly.displayName !== nextMonthly.displayName || cloud.monthly.avatarId !== nextMonthly.avatarId ||
+              cloud.monthly.avatarTone !== nextMonthly.avatarTone || !same(cloud.monthly.avatarLoadout, nextMonthly.avatarLoadout);
+            if (writeUser || writeWallet || writeSrs || writeWeekly || writeMonthly) {
+              wroteThisAttempt = true;
+              everWroteInRun = true;
+            }
+            if (writeUser) tx.set(refs.user, { ...nextUser, updatedAt: serverTimestamp() });
+            if (writeWallet) tx.set(refs.wallet, { ...nextWallet, updatedAt: serverTimestamp() });
+            if (writeSrs) tx.set(refs.srs, { schemaVersion: 1, items: srs, updatedAt: serverTimestamp() });
+            if (writeWeekly) tx.set(refs.weekly, { ...nextWeekly, updatedAt: serverTimestamp() });
+            if (writeMonthly) tx.set(refs.monthly, { ...nextMonthly, updatedAt: serverTimestamp(),
+              xpUpdatedAt: monthlyXpIncreased ? serverTimestamp() : cloud.monthly!.xpUpdatedAt });
+            const committedAt = new Date().toISOString();
+            const committedRemote: RemoteState = {
+              user: writeUser ? { ...nextUser, updatedAt: committedAt } : cloud.user,
+              wallet: writeWallet ? { ...nextWallet, updatedAt: committedAt } : cloud.wallet,
+              srs: writeSrs ? { schemaVersion: 1, items: srs, updatedAt: committedAt } : cloud.srs,
+              weekly: writeWeekly ? { ...nextWeekly, updatedAt: committedAt } : cloud.weekly,
+              monthly: writeMonthly ? { ...nextMonthly, updatedAt: committedAt, xpUpdatedAt: monthlyXpIncreased ? committedAt : cloud.monthly!.xpUpdatedAt } : cloud.monthly,
+            };
+            return { weekKey, monthKey, srsFits, profile, equipped, committedRemote,
               projections: { [`weekly:${weekKey}`]: { target: weeklyTarget, complete: effectiveWeek === weekKey && weeklyTotal >= totalXp && weeklyPeriod >= weeklyXp },
                 [`monthly:${monthKey}`]: { target: monthlyTarget, complete: monthlyTotal >= totalXp && monthlyPeriod >= monthlyTarget.periodXp } } };
           }, { maxAttempts: 1 });
@@ -864,9 +946,14 @@ async function syncChunks(context: AccountContext): Promise<SyncResult> {
       else retainProjectionTargets(current, { [period]: projection.target });
     }
     const newerWork = Object.entries(current.pending).some(([family, revision]) => revision !== metadata.pending[family as keyof typeof metadata.pending] && family !== "srs");
-    current.revision = crypto.randomUUID(); tx.objectStore(SYNC_STORE).put(current); await done;
+    const ackRevision = crypto.randomUUID();
+    current.revision = ackRevision; tx.objectStore(SYNC_STORE).put(current); await done;
     capacity = !receipt.srsFits;
-    await refreshAccount(context);
+    try { await installRemote(context, receipt.committedRemote, ackRevision); }
+    catch (error) {
+      if (error instanceof Error && error.message === "LOCAL_REVISION_CHANGED") await refreshAccount(context);
+      else throw error;
+    }
     dispatchSyncUiEvents();
     const queued = Object.keys(current.xpEvents ?? {}).length || Object.keys(current.walletOps ?? {}).length || Object.keys(current.intents).length || Object.keys(current.projections).length;
     if (newerWork) return { status: "partial_pending", message: `${capacity ? `${SRS_CAPACITY} ` : ""}Há alterações mais recentes salvas para a próxima sincronização.` };

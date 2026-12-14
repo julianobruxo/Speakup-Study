@@ -6,8 +6,8 @@ import {
   query,
 } from "firebase/firestore";
 import { getAccountUser } from "./auth";
-import { flushAccount, readCloudAccount, type SyncResult } from "./accountSync";
-import { captureAccount, getAccountStatus, assertAccount, onAccountInvalidated } from "../progress/accountSession";
+import { flushAccount, readCloudAccount, scheduleAccountFlush, type SyncResult } from "./accountSync";
+import { captureAccount, getAccountStatus, onAccountInvalidated } from "../progress/accountSession";
 import { getFirebaseServices, isFirebaseConfigured } from "./config";
 import {
   ALLOWED_AVATAR_IDS,
@@ -169,23 +169,40 @@ function toTimestampMs(value: unknown): number {
   return 0;
 }
 
-let avatarSyncTimer: ReturnType<typeof setTimeout> | null = null;
-function cancelAvatarSync() { if (avatarSyncTimer !== null) clearTimeout(avatarSyncTimer); avatarSyncTimer = null; }
-onAccountInvalidated(cancelAvatarSync);
+const STANDINGS_CACHE_TTL_MS = 60_000;
+type WeeklyCacheEntry = {
+  fetchedAt: number;
+  rawSize: number;
+  realEntries: LeagueStanding[];
+};
+type MonthlyCacheEntry = {
+  fetchedAt: number;
+  rawSize: number;
+  entries: MonthlyLeagueStanding[];
+};
+const weeklyStandingsCache = new Map<string, WeeklyCacheEntry>();
+const monthlyStandingsCache = new Map<string, MonthlyCacheEntry>();
+const frozenMonthlyTop5Cache = new Map<string, MonthlyHallOfFameResult>();
+function clearLeaderboardCaches() {
+  weeklyStandingsCache.clear();
+  monthlyStandingsCache.clear();
+  frozenMonthlyTop5Cache.clear();
+}
+onAccountInvalidated(clearLeaderboardCaches);
+
 export function enqueueLeaderboardSync(_snapshot?: EngagementSnapshot, _event?: { eventId: string; deltaXp: number }): Promise<SyncResult> {
   try { return flushAccount(captureAccount()); } catch (error) { return Promise.resolve({ status: "failed", message: String(error) }); }
 }
+export function scheduleLeaderboardSync(): void {
+  if (getAccountStatus().phase !== "ready") return;
+  scheduleAccountFlush();
+}
 export function scheduleLeaderboardAvatarSync(_getSnapshot: () => EngagementSnapshot | null): void {
   if (getAccountStatus().phase !== "ready") return;
-  const context = captureAccount();
-  cancelAvatarSync();
-  avatarSyncTimer = setTimeout(() => {
-    avatarSyncTimer = null;
-    try { assertAccount(context); void flushAccount(context); } catch { /* Invalidated session. */ }
-  }, 800);
+  scheduleAccountFlush();
 }
 export function flushPendingLeaderboardAvatarSync(_getSnapshot?: () => EngagementSnapshot | null): Promise<SyncResult> {
-  cancelAvatarSync(); return enqueueLeaderboardSync();
+  return enqueueLeaderboardSync();
 }
 export async function pullRemoteUserState(uid: string): Promise<RemoteUserState | null> {
   const context = captureAccount();
@@ -229,62 +246,95 @@ export async function fetchGlobalWeeklyStandings(
     }
 
     const weekKey = snapshot.state.league.weekKey;
-    const entriesRef = collection(
-      services.db,
-      "leaderboard_weekly",
-      weekKey,
-      "entries",
-    );
-    const topQuery = query(
-      entriesRef,
-      orderBy("weeklyXp", "desc"),
-      limit(TOP_QUERY_LIMIT),
-    );
-    const querySnap = await getDocs(topQuery);
+    const cacheKey = `${user.uid}:${weekKey}`;
+    const cached = weeklyStandingsCache.get(cacheKey);
+    let cachedRealEntries: LeagueStanding[];
+    let rawSize: number;
 
-    const realEntries: LeagueStanding[] = [];
-    let currentUserFound = false;
+    if (cached && Date.now() - cached.fetchedAt < STANDINGS_CACHE_TTL_MS) {
+      cachedRealEntries = cached.realEntries;
+      rawSize = cached.rawSize;
+    } else {
+      const entriesRef = collection(
+        services.db,
+        "leaderboard_weekly",
+        weekKey,
+        "entries",
+      );
+      const topQuery = query(
+        entriesRef,
+        orderBy("weeklyXp", "desc"),
+        limit(TOP_QUERY_LIMIT),
+      );
+      const querySnap = await getDocs(topQuery);
 
-    querySnap.forEach((docSnap) => {
-      const data = docSnap.data() as {
-        displayName?: string;
-        avatarId?: AvatarId;
-        avatarTone?: string;
-        avatarLoadout?: unknown;
-        weeklyXp?: number;
-      };
-      const isMe = docSnap.id === user.uid;
-      if (isMe) currentUserFound = true;
-      const name = (data.displayName ?? "Estudante").trim() || "Estudante";
-      const avatarLoadout = sanitizePublicAvatarLoadout(data.avatarLoadout);
-      realEntries.push({
-        id: docSnap.id,
-        name,
-        initial: name.charAt(0).toLocaleUpperCase("pt-BR"),
-        avatarId:
-          typeof data.avatarId === "string" &&
-          ALLOWED_AVATAR_IDS.has(data.avatarId)
-            ? data.avatarId
-            : "fox",
-        tone: sanitizeAvatarTone(data.avatarTone),
-        xp: Math.max(0, Math.trunc(data.weeklyXp ?? 0)),
-        isPlayer: isMe,
-        isBot: false,
-        ...(avatarLoadout ? { avatarLoadout } : {}),
+      const queriedEntries: LeagueStanding[] = [];
+      querySnap.forEach((docSnap) => {
+        const data = docSnap.data() as {
+          displayName?: string;
+          avatarId?: AvatarId;
+          avatarTone?: string;
+          avatarLoadout?: unknown;
+          weeklyXp?: number;
+        };
+        const isMe = docSnap.id === user.uid;
+        const name = (data.displayName ?? "Estudante").trim() || "Estudante";
+        const avatarLoadout = sanitizePublicAvatarLoadout(data.avatarLoadout);
+        queriedEntries.push({
+          id: docSnap.id,
+          name,
+          initial: name.charAt(0).toLocaleUpperCase("pt-BR"),
+          avatarId:
+            typeof data.avatarId === "string" &&
+            ALLOWED_AVATAR_IDS.has(data.avatarId)
+              ? data.avatarId
+              : "fox",
+          tone: sanitizeAvatarTone(data.avatarTone),
+          xp: Math.max(0, Math.trunc(data.weeklyXp ?? 0)),
+          isPlayer: isMe,
+          isBot: false,
+          ...(avatarLoadout ? { avatarLoadout } : {}),
+        });
       });
+
+      rawSize = querySnap.size;
+      cachedRealEntries = queriedEntries;
+      if (getAccountUser()?.uid === user.uid) {
+        weeklyStandingsCache.set(cacheKey, {
+          fetchedAt: Date.now(),
+          rawSize,
+          realEntries: queriedEntries,
+        });
+      }
+    }
+
+    const playerName = getPreferredDisplayName(snapshot.profile);
+    let currentUserFound = false;
+    const realEntries: LeagueStanding[] = cachedRealEntries.map((entry) => {
+      if (entry.id !== user.uid) return { ...entry, isPlayer: false };
+      currentUserFound = true;
+      return {
+        ...entry,
+        name: playerName,
+        initial: playerName.charAt(0).toLocaleUpperCase("pt-BR") || "E",
+        avatarId: snapshot.profile.avatarId,
+        tone: sanitizeAvatarTone(snapshot.profile.avatarTone),
+        xp: Math.max(0, Math.trunc(snapshot.state.weeklyXp)),
+        isPlayer: true,
+        isBot: false,
+      };
     });
 
-    const outsideTopLimit = !currentUserFound && querySnap.size >= TOP_QUERY_LIMIT;
+    const outsideTopLimit = !currentUserFound && rawSize >= TOP_QUERY_LIMIT;
 
     if (!currentUserFound) {
-      const playerName = getPreferredDisplayName(snapshot.profile);
       realEntries.push({
         id: user.uid,
         name: playerName,
         initial: playerName.charAt(0).toLocaleUpperCase("pt-BR") || "E",
         avatarId: snapshot.profile.avatarId,
         tone: sanitizeAvatarTone(snapshot.profile.avatarTone),
-        xp: snapshot.state.weeklyXp,
+        xp: Math.max(0, Math.trunc(snapshot.state.weeklyXp)),
         isPlayer: true,
         isBot: false,
       });
@@ -450,24 +500,60 @@ export async function fetchGlobalMonthlyStandings(
       };
     }
 
-    const queried = await queryMonthlyEntries(targetMonthKey, topLimit, user.uid);
-    if (!queried) {
-      return {
-        standings: localFallbackList,
-        mode: "local",
-        monthKey: targetMonthKey,
-        realPlayerCount: localFallbackList.length,
-        outsideTopLimit: false,
-      };
+    const cacheKey = `${user.uid}:${targetMonthKey}:${topLimit}`;
+    const cached = monthlyStandingsCache.get(cacheKey);
+    let rawSize: number;
+    let baseEntries: MonthlyLeagueStanding[];
+
+    if (cached && Date.now() - cached.fetchedAt < STANDINGS_CACHE_TTL_MS) {
+      rawSize = cached.rawSize;
+      baseEntries = cached.entries;
+    } else {
+      const queried = await queryMonthlyEntries(targetMonthKey, topLimit, user.uid);
+      if (!queried) {
+        return {
+          standings: localFallbackList,
+          mode: "local",
+          monthKey: targetMonthKey,
+          realPlayerCount: localFallbackList.length,
+          outsideTopLimit: false,
+        };
+      }
+      rawSize = queried.rawSize;
+      baseEntries = queried.entries;
+      if (getAccountUser()?.uid === user.uid) {
+        monthlyStandingsCache.set(cacheKey, {
+          fetchedAt: Date.now(),
+          rawSize,
+          entries: queried.entries,
+        });
+      }
     }
 
-    const entries = [...queried.entries];
+    const isCurrentMonth = targetMonthKey === (snapshot.state.monthKey || getMonthKey());
+    let currentUserFound = false;
+    const entries: MonthlyLeagueStanding[] = baseEntries.map((entry) => {
+      if (entry.id !== user.uid) return { ...entry, isPlayer: false };
+      currentUserFound = true;
+      return {
+        ...entry,
+        name: localOnlyEntry.name,
+        initial: localOnlyEntry.initial,
+        avatarId: localOnlyEntry.avatarId,
+        tone: localOnlyEntry.tone,
+        xp: isCurrentMonth ? Math.max(entry.xp, localOnlyEntry.xp) : entry.xp,
+        xpUpdatedAtMs: isCurrentMonth ? Math.max(entry.xpUpdatedAtMs, localOnlyEntry.xpUpdatedAtMs) : entry.xpUpdatedAtMs,
+        isPlayer: true,
+        isBot: false,
+      };
+    });
+
     const outsideTopLimit =
       localOnlyEntry.xp > 0 &&
-      !queried.currentUserFound &&
-      queried.rawSize >= topLimit;
+      !currentUserFound &&
+      rawSize >= topLimit;
 
-    if (!queried.currentUserFound && localOnlyEntry.xp > 0) {
+    if (!currentUserFound && localOnlyEntry.xp > 0) {
       entries.push({
         ...localOnlyEntry,
         id: user.uid,
@@ -508,14 +594,29 @@ export async function fetchFrozenMonthlyTop5(
     if (!user) {
       return { entries: [], mode: "local", monthKey };
     }
+    const cacheKey = `${user.uid}:${monthKey}`;
+    const cached = frozenMonthlyTop5Cache.get(cacheKey);
+    if (cached) {
+      return {
+        ...cached,
+        entries: cached.entries.map((entry) => ({ ...entry })),
+      };
+    }
     const queried = await queryMonthlyEntries(monthKey, 5, user.uid);
     if (!queried) {
       return { entries: [], mode: "local", monthKey };
     }
-    return {
+    const result: MonthlyHallOfFameResult = {
       entries: queried.entries.slice(0, 5),
       mode: "live",
       monthKey,
+    };
+    if (getAccountUser()?.uid === user.uid) {
+      frozenMonthlyTop5Cache.set(cacheKey, result);
+    }
+    return {
+      ...result,
+      entries: result.entries.map((entry) => ({ ...entry })),
     };
   } catch {
     return { entries: [], mode: "local", monthKey };

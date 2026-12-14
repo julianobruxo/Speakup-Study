@@ -1,8 +1,5 @@
-import { flushAccount, type SyncResult } from "./accountSync";
-import { captureAccount, getAccountStatus, onAccountInvalidated, assertAccount } from "../progress/accountSession";
-let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-function cancel() { if (debounceTimer !== null) clearTimeout(debounceTimer); debounceTimer = null; }
-onAccountInvalidated(cancel);
+import { flushAccount, scheduleAccountFlush, type SyncResult } from "./accountSync";
+import { captureAccount, getAccountStatus } from "../progress/accountSession";
 export function syncWalletWithCloud(explicitUid?: string): Promise<SyncResult> {
   try {
     const context = captureAccount();
@@ -12,13 +9,8 @@ export function syncWalletWithCloud(explicitUid?: string): Promise<SyncResult> {
 }
 export function scheduleWalletCloudSync(): void {
   if (getAccountStatus().phase !== "ready") return;
-  const context = captureAccount();
-  cancel();
-  debounceTimer = setTimeout(() => {
-    debounceTimer = null;
-    try { assertAccount(context); void flushAccount(context); } catch { /* Invalidated session. */ }
-  }, 800);
+  scheduleAccountFlush();
 }
 export function flushPendingWalletCloudSync(explicitUid?: string): Promise<SyncResult> {
-  cancel(); return syncWalletWithCloud(explicitUid);
+  return syncWalletWithCloud(explicitUid);
 }

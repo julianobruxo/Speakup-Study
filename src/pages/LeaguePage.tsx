@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AppShell, PageHeader } from "../components/AppShell";
 import PixelAvatar from "../components/PixelAvatar";
@@ -91,24 +91,28 @@ export default function LeaguePage() {
   const displayName = snapshot?.profile.displayName ?? "";
   const avatarId = snapshot?.profile.avatarId ?? "fox";
   const avatarTone = snapshot?.profile.avatarTone ?? "cyan";
+  const snapshotRef = useRef(snapshot);
+  snapshotRef.current = snapshot;
 
   useEffect(() => {
-    if (!snapshot) return;
+    const currentSnapshot = snapshotRef.current;
+    if (activeTab !== "semanal" || !weekKey || !currentSnapshot) return;
     let active = true;
-    const fallback = getLeagueStandings(snapshot);
-    void fetchGlobalWeeklyStandings(snapshot, fallback).then((result) => {
+    const fallback = getLeagueStandings(currentSnapshot);
+    void fetchGlobalWeeklyStandings(currentSnapshot, fallback).then((result) => {
       if (!active) return;
       setLiveState(result);
     });
     return () => {
       active = false;
     };
-  }, [snapshot, weeklyXp, weekKey, displayName, avatarId, avatarTone]);
+  }, [activeTab, weeklyXp, weekKey, displayName, avatarId, avatarTone]);
 
   useEffect(() => {
-    if (!snapshot) return;
+    const currentSnapshot = snapshotRef.current;
+    if (activeTab !== "mensal" || !weekKey || !currentSnapshot) return;
     let active = true;
-    void fetchGlobalMonthlyStandings(snapshot, currentMonthKey).then(
+    void fetchGlobalMonthlyStandings(currentSnapshot, currentMonthKey).then(
       (result) => {
         if (!active) return;
         setMonthlyState(result);
@@ -122,7 +126,8 @@ export default function LeaguePage() {
       active = false;
     };
   }, [
-    snapshot,
+    activeTab,
+    weekKey,
     monthlyXp,
     currentMonthKey,
     prevMonthKey,

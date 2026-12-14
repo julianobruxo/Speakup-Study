@@ -115,8 +115,6 @@ export function AppShell({
   const { snapshot } = useEngagement();
   const { wallet, loading: walletLoading, error: walletError } = useAvatarWallet();
   const latestSnapshotRef = useRef<EngagementSnapshot | null>(null);
-  const initialSyncTriggeredRef = useRef(false);
-
 
   latestSnapshotRef.current = snapshot;
 
@@ -156,12 +154,6 @@ export function AppShell({
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, []);
-
-  useEffect(() => {
-    if (!snapshot || initialSyncTriggeredRef.current) return;
-    initialSyncTriggeredRef.current = true;
-    void enqueueLeaderboardSync(snapshot);
-  }, [snapshot]);
 
   const isShopRoute = showGlobalNavigation && activeNav === "shop";
   const isHomeRoute = location.pathname === "/";

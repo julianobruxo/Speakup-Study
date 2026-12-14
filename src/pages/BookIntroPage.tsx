@@ -534,19 +534,22 @@ function EstudarLeaderboardRail({
   const avatarId = snapshot?.profile.avatarId ?? "fox";
   const avatarTone = snapshot?.profile.avatarTone ?? "cyan";
   const tierProgress = getLeagueTierProgress(weeklyXp);
+  const snapshotRef = useRef(snapshot);
+  snapshotRef.current = snapshot;
 
   useEffect(() => {
-    if (!snapshot) return;
+    const currentSnapshot = snapshotRef.current;
+    if (!weekKey || !currentSnapshot) return;
     let active = true;
-    const fallback = getLeagueStandings(snapshot);
-    void fetchGlobalWeeklyStandings(snapshot, fallback).then((result) => {
+    const fallback = getLeagueStandings(currentSnapshot);
+    void fetchGlobalWeeklyStandings(currentSnapshot, fallback).then((result) => {
       if (!active) return;
       setLiveState(result);
     });
     return () => {
       active = false;
     };
-  }, [snapshot, weeklyXp, weekKey, displayName, avatarId, avatarTone]);
+  }, [weeklyXp, weekKey, displayName, avatarId, avatarTone]);
 
   const standings = liveState?.standings ?? localStandings;
   const mode = liveState?.mode ?? "local";

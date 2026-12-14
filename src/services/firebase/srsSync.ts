@@ -1,8 +1,5 @@
-import { flushAccount, type SyncResult } from "./accountSync";
-import { captureAccount, getAccountStatus, onAccountInvalidated, assertAccount } from "../progress/accountSession";
-let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-function cancel() { if (debounceTimer !== null) clearTimeout(debounceTimer); debounceTimer = null; }
-onAccountInvalidated(cancel);
+import { flushAccount, scheduleAccountFlush, type SyncResult } from "./accountSync";
+import { captureAccount, getAccountStatus } from "../progress/accountSession";
 export function syncSrsWithCloud(explicitUid?: string): Promise<SyncResult> {
   try {
     const context = captureAccount();
@@ -12,13 +9,8 @@ export function syncSrsWithCloud(explicitUid?: string): Promise<SyncResult> {
 }
 export function scheduleSrsCloudSync(): void {
   if (getAccountStatus().phase !== "ready") return;
-  const context = captureAccount();
-  cancel();
-  debounceTimer = setTimeout(() => {
-    debounceTimer = null;
-    try { assertAccount(context); void flushAccount(context); } catch { /* Invalidated session. */ }
-  }, 800);
+  scheduleAccountFlush();
 }
 export function flushPendingSrsCloudSync(explicitUid?: string): Promise<SyncResult> {
-  cancel(); return syncSrsWithCloud(explicitUid);
+  return syncSrsWithCloud(explicitUid);
 }

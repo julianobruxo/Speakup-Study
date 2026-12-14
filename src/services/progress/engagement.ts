@@ -16,6 +16,7 @@ import { getLeagueTierForWeeklyXp } from "./leagues";
 import { generateNaturalLeagueBots } from "./leagueBots";
 import {
   enqueueLeaderboardSync,
+  scheduleLeaderboardSync,
   type RemoteUserState,
 } from "../firebase/leaderboardSync";
 
@@ -927,7 +928,7 @@ export async function recordGrammarAnswerEngagement(
     deltaXp = state.totalXp - beforeXp;
   }, answeredAt);
   if (deltaXp > 0) {
-    void enqueueLeaderboardSync(snapshot, { eventId, deltaXp });
+    scheduleLeaderboardSync();
   }
   return snapshot;
 }
@@ -1045,7 +1046,7 @@ export async function recordFlashcardReveal(
     grantActiveDayCoinsIfNew(activeDayResult, date, rewards);
   }, revealedAt);
   if (deltaXp > 0) {
-    void enqueueLeaderboardSync(snapshot, { eventId, deltaXp });
+    scheduleLeaderboardSync();
   }
   return snapshot;
 }
