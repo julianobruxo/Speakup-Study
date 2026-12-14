@@ -96,7 +96,7 @@ export const STARTER_MISSIONS: readonly StarterMissionMeta[] = [
   {
     id: "mission-profile-complete",
     title: "Personalize seu perfil",
-    description: "Escolha seu nome ou apelido",
+    description: "Escolha e salve seu apelido",
     rewardCoins: 30,
   },
   {

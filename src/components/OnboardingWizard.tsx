@@ -126,13 +126,10 @@ export default function OnboardingWizard({
       const cleanLearner = learnerName.trim();
       const cleanNick = nickname.trim();
       if (!cleanLearner && !cleanNick) return;
-      const firstWord = cleanLearner.split(/\s+/).filter(Boolean)[0] ?? "";
-      const chosenDisplay = cleanNick || firstWord;
-      if (!chosenDisplay) return;
       const tone = sanitizeAvatarTone(snapshot?.profile.avatarTone);
       const avatarId = snapshot?.profile.avatarId ?? "fox";
-      await accountAction(accountContext, () => updateLocalProfile(chosenDisplay, tone, avatarId, cleanLearner));
-      if (!isDefaultDisplayName(chosenDisplay)) {
+      const saved = await accountAction(accountContext, () => updateLocalProfile(cleanNick || undefined, tone, avatarId, cleanLearner));
+      if (!isDefaultDisplayName(saved.profile.displayName)) {
         void accountAction(accountContext, () => completeStarterMission("mission-profile-complete")).catch(
           () => undefined,
         );

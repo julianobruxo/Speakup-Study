@@ -1,6 +1,7 @@
 import { accountAction, runAccountAction, accountContextForRender } from "../services/progress/accountSession";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { readUiPreference, writeUiPreference } from "../services/uiPreferences";
 import AppDialog from "../components/AppDialog";
 import AppIcon from "../components/AppIcon";
 import { AppShell } from "../components/AppShell";
@@ -127,7 +128,7 @@ export default function ProfilePage() {
   const { summary } = useProgressSummary();
   const [sound, setSound] = useState(isSoundEnabled);
   const [animations, setAnimations] = useState(
-    () => localStorage.getItem("ingles-em-jogo-animations") !== "false",
+    () => readUiPreference("ingles-em-jogo-animations") !== "false",
   );
   const [editing, setEditing] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -194,15 +195,14 @@ export default function ProfilePage() {
   function toggleAnimations() {
     const next = !animations;
     setAnimations(next);
-    localStorage.setItem("ingles-em-jogo-animations", String(next));
+    writeUiPreference("ingles-em-jogo-animations", String(next));
     document.documentElement.dataset.animations = next ? "on" : "off";
   }
 
   async function saveProfile() {
     return runAccountAction(accountContext, async (accountContext) => {
-      await accountAction(accountContext, () => updateLocalProfile(name, tone, avatarId, learnerName));
-      const effectiveName = name.trim() || learnerName.trim();
-      if (!isDefaultDisplayName(effectiveName)) {
+      const saved = await accountAction(accountContext, () => updateLocalProfile(name, tone, avatarId, learnerName));
+      if (!isDefaultDisplayName(saved.profile.displayName)) {
         await accountAction(accountContext, () => completeStarterMission("mission-profile-complete"));
       }
       await reload();

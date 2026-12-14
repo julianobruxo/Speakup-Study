@@ -798,6 +798,8 @@ async def main():
             await ux_slices(browser, account, run_case, out)
             from onboarding_checks import onboarding_checks
             await onboarding_checks(browser, account, run_case, BASE, out)
+            from batch1a_checks import batch1a_checks
+            await batch1a_checks(browser, account, run_case, BASE, allow_local)
         finally:
             write_error = None
             try:

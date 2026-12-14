@@ -106,10 +106,6 @@ export function getPreferredDisplayName(
   if (alias && alias !== LEGACY_DEFAULT_DISPLAY_NAME) {
     return alias;
   }
-  const learner = profile?.learnerName?.trim() ?? "";
-  if (learner) {
-    return learner.split(/\s+/)[0].slice(0, 28);
-  }
   return DEFAULT_DISPLAY_NAME;
 }
 
@@ -835,7 +831,7 @@ export async function getEngagementSnapshot(): Promise<EngagementSnapshot> {
 }
 
 export async function updateLocalProfile(
-  displayName: string,
+  displayName: string | undefined,
   avatarTone: string,
   avatarId?: AvatarId,
   learnerName?: string,
@@ -845,10 +841,8 @@ export async function updateLocalProfile(
       learnerName !== undefined
         ? learnerName.trim().slice(0, 40)
         : (record.profile.learnerName ?? "");
-    const firstWord = cleanLearner.split(/\s+/).filter(Boolean)[0] ?? "";
     const cleanName =
-      displayName.trim().slice(0, 28) ||
-      firstWord.slice(0, 28) ||
+      (displayName === undefined ? getPreferredDisplayName(record.profile) : displayName.trim().slice(0, 28)) ||
       DEFAULT_DISPLAY_NAME;
     const nextAvatarId =
       avatarId && ALLOWED_AVATAR_IDS.has(avatarId)

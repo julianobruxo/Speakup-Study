@@ -55,6 +55,7 @@ export async function hydrate() { return sync.hydrateAccount(session.getAccountS
 export async function local() { return sync.readLocalAccount(session.getAccountStatus().context!); }
 export async function remote(kind = "user") {
   const services = getFirebaseServices()!, uid = session.getAccountStatus().context!.uid;
+  if (kind === "weekly") return (await getDocFromServer(doc(services.db,"leaderboard_weekly",engagement.getWeekKey(),"entries",uid))).data();
   const ref = kind === "wallet" ? doc(services.db,"users",uid,"wallet","avatar") : kind === "srs" ? doc(services.db,"users",uid,"srs","intro") : kind === "monthly" ? doc(services.db,"leaderboard_monthly",engagement.getMonthKey(),"entries",uid) : doc(services.db,"users",uid);
   return (await getDocFromServer(ref)).data();
 }
