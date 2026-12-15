@@ -77,9 +77,12 @@ service cloud.firestore {
     // Helper Functions
     // ===============================================================
 
-    // Check if the request is from an authenticated Firebase Auth user
+    // Check if the request is from an authenticated Google or Email/Password Firebase Auth user
     function isAuthenticated() {
-      return request.auth != null;
+      return request.auth != null
+        && 'firebase' in request.auth.token
+        && 'sign_in_provider' in request.auth.token.firebase
+        && request.auth.token.firebase.sign_in_provider in ['google.com', 'password'];
     }
 
     // Check if the authenticated user owns the path-scoped document

@@ -1,4 +1,4 @@
-import { accountAction, runAccountAction, accountContextForRender } from "../services/progress/accountSession";
+import { accountAction, runAccountAction, accountContextForRender, reportPersistenceError } from "../services/progress/accountSession";
 import { motion, useReducedMotion, type PanInfo } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -143,7 +143,7 @@ export default function VocabularyFlashcardPage() {
       revealedRunRef.current.size,
       new Date(),
       BODY_FLASHCARDS_ACTIVITY_KEY,
-    ));
+    )).catch(reportPersistenceError);
     setAnnouncement("Sessão de flashcards concluída.");
   }, [clearSpeakTimer, xpYield.multiplier]);
 
@@ -220,7 +220,7 @@ export default function VocabularyFlashcardPage() {
         entry.id,
         new Date(),
         BODY_FLASHCARDS_ACTIVITY_KEY,
-      ));
+      )).catch(reportPersistenceError);
       const spoken = triggerSpeak(entry.term);
       if (spoken) {
         setAnnouncement(`${entry.term}: ${entry.translation}. Pronúncia reproduzida.`);

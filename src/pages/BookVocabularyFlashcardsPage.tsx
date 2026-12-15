@@ -1,4 +1,4 @@
-import { accountAction, accountContextForRender } from "../services/progress/accountSession";
+import { accountAction, accountContextForRender, reportPersistenceError } from "../services/progress/accountSession";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import AppIcon from "../components/AppIcon";
@@ -139,7 +139,8 @@ export default function BookVocabularyFlashcardsPage() {
     if (!current) return;
     playSfx("flip");
     if (!flipped) {
-      void accountAction(accountContext, () => recordFlashcardReveal(current.id, new Date(), activityKey));
+      void accountAction(accountContext, () => recordFlashcardReveal(current.id, new Date(), activityKey))
+        .catch(reportPersistenceError);
       if (!revealedIdsRef.current.has(current.id)) {
         revealedIdsRef.current.add(current.id);
         setRevealedCount(revealedIdsRef.current.size);
@@ -177,7 +178,7 @@ export default function BookVocabularyFlashcardsPage() {
         void accountAction(accountContext, () => recordFlashcardDeckCompletion(
           deckSessionIdRef.current,
           activityKey,
-        ));
+        )).catch(reportPersistenceError);
       }
       return;
     }
@@ -198,7 +199,7 @@ export default function BookVocabularyFlashcardsPage() {
         kind: "vocabulary",
         topicOrSetId: vocabSet.id,
         correct: remembered,
-      })).catch(() => undefined);
+      })).catch(reportPersistenceError);
       goNext();
     },
     [current, vocabSet, isSeasonal, index, items.length, goNext],

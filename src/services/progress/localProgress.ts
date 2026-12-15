@@ -211,8 +211,8 @@ export function summarizeProgress(snapshot: ProgressSnapshot): ProgressSummary {
   };
 }
 
-export async function getProgressSummary(): Promise<ProgressSummary> {
-  return summarizeProgress(await getProgressSnapshot());
+export async function getProgressSummary(context = captureAccount()): Promise<ProgressSummary> {
+  return summarizeProgress(await getProgressSnapshot(context));
 }
 
 export async function clearLocalProgress(): Promise<void> {

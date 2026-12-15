@@ -12,6 +12,7 @@ import * as catalog from "../../src/content/avatars/catalog";
 import * as courses from "../../src/services/progress/grammarCourseProgress";
 import * as metadata from "../../src/services/progress/syncMetadata";
 export const api = { session, sync, engagement, wallet, srs, storage, auth, catalog, courses, metadata };
+export const firestore = { doc, getDocFromServer, setDoc, serverTimestamp };
 export async function reactModules() {
   const [React, dom, router] = await Promise.all([import("react"), import("react-dom/client"), import("react-router-dom")]);
   return { React, createRoot: dom.createRoot, MemoryRouter: router.MemoryRouter, Routes: router.Routes, Route: router.Route };

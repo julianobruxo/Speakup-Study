@@ -1,14 +1,16 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { Navigate, Outlet, useLocation } from "react-router-dom";
+import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
+import { Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { startAccountAuth } from "../services/firebase/auth";
 import { getAccountStatus, subscribeAccountStatus } from "../services/progress/accountSession";
 import LoginPage from "../pages/LoginPage";
 import { browserLoginPolicy } from "../services/firebase/browserGuard";
 import { dismissQuarantineNotice, flushAccount, resolveAccountConflict } from "../services/firebase/accountSync";
 import AudioNotice from "./AudioNotice";
+import ErrorBoundary from "./ErrorBoundary";
 export default function AccountGate() {
   const status = useSyncExternalStore(subscribeAccountStatus, getAccountStatus);
   const location = useLocation();
+  const navigate = useNavigate();
   const [legacy, setLegacy] = useState(false);
   const [resolving, setResolving] = useState(false);
   const [resolutionError, setResolutionError] = useState("");
@@ -48,7 +50,11 @@ export default function AccountGate() {
     </aside>}
     <AudioNotice />
     {resolutionError && !status.message && <aside className="account-notice" role="alert">{resolutionError}</aside>}
-    <Outlet />
+    <ErrorBoundary resetKey={location.pathname} onGoHome={() => navigate("/", { replace: true })}>
+      <Suspense fallback={<div className="account-loading-route" role="status" aria-live="polite">Carregando…</div>}>
+        <Outlet />
+      </Suspense>
+    </ErrorBoundary>
     {status.phase === "draining" && <div className="account-draining" role="status">Salvando suas alterações e encerrando a sessão…</div>}
   </div>;
 }

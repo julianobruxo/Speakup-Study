@@ -1,4 +1,4 @@
-import { captureAccount, trackAccountWork } from "./accountSession";
+import { captureAccount, trackAccountWork, type AccountContext } from "./accountSession";
 import { progressTransaction } from "./syncMetadata";
 import { getProgressDatabase, SRS_STORE } from "./localProgress";
 
@@ -279,8 +279,8 @@ function announceSrsUpdated(localMutation: boolean) {
   }
 }
 
-export async function readAllSrsItems(): Promise<SrsItemRecord[]> {
-  const database = await getProgressDatabase();
+export async function readAllSrsItems(context: AccountContext = captureAccount()): Promise<SrsItemRecord[]> {
+  const database = await getProgressDatabase(context);
   const transaction = progressTransaction(database, SRS_STORE, "readonly");
   const raw = (await requestResult(
     transaction.objectStore(SRS_STORE).getAll(),
@@ -289,8 +289,8 @@ export async function readAllSrsItems(): Promise<SrsItemRecord[]> {
   return raw;
 }
 
-export async function readAllSrsMap(): Promise<Record<string, SrsItemRecord>> {
-  const items = await readAllSrsItems();
+export async function readAllSrsMap(context: AccountContext = captureAccount()): Promise<Record<string, SrsItemRecord>> {
+  const items = await readAllSrsItems(context);
   const map: Record<string, SrsItemRecord> = {};
   for (const item of items) {
     if (item?.itemId) {

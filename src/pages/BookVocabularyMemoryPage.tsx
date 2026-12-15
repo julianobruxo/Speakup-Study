@@ -1,4 +1,4 @@
-import { accountAction, runAccountAction, accountContextForRender } from "../services/progress/accountSession";
+import { accountAction, runAccountAction, accountContextForRender, reportPersistenceError } from "../services/progress/accountSession";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import AppIcon from "../components/AppIcon";
@@ -349,7 +349,7 @@ export default function BookVocabularyMemoryPage() {
               totalPairs,
               new Date(),
               `vocab:${setId ?? "unknown"}:memory`,
-            ));
+            )).catch(reportPersistenceError);
           }
         } else {
           playSfx("correct");

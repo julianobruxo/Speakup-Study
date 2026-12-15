@@ -804,6 +804,8 @@ async def main():
             await batch1b_checks(browser, account, run_case, BASE, PROJECT)
             from batch2_checks import batch2_checks
             await batch2_checks(browser, account, run_case, BASE, PROJECT)
+            from batch3_checks import batch3_checks
+            await batch3_checks(browser, account, run_case, BASE, allow_local)
         finally:
             write_error = None
             try:
