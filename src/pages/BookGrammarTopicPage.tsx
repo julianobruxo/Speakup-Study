@@ -308,12 +308,12 @@ export default function BookGrammarTopicPage() {
   if (!topic) {
     return (
       <AppShell activeNav="study" className="standard-page">
-        <PageHeader backTo="/livro/intro/gramatica" title="Livro Intro · Gramática" />
+        <PageHeader backTo="/livro/intro/gramatica" title="Iniciante (A1) · Gramática" />
         <div className="activity-page-container">
           <section className="empty-state">
             <h2 className="empty-state__title">Tópico não encontrado</h2>
             <p className="empty-state__body">
-              Escolha outro tópico de gramática do Livro Intro.
+              Escolha outro tópico de gramática da trilha Iniciante (A1) · Livro Intro.
             </p>
             <button
               className="btn-3d-primary"
@@ -346,7 +346,7 @@ export default function BookGrammarTopicPage() {
 
       <div className="activity-page-container">
         <section className="activity-lead-card">
-          <span className="pill-tag pill-tag--blue">Livro Intro · Gramática</span>
+          <span className="pill-tag pill-tag--blue">Iniciante (A1) · Gramática</span>
           <h2>{topic.title}</h2>
           <p>{topic.summary}</p>
         </section>

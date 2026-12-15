@@ -119,8 +119,52 @@ export interface DailyMission {
   gameGrammarCompleted: boolean;
   gameVocabularyCompleted: boolean;
   gameValidChallengesResolved: number;
+  reviewMissionDone?: boolean;
+  learningMissionDone?: boolean;
+  applicationMissionDone?: boolean;
+  completedActivityKeys?: string[];
+  tier2CoinGranted?: boolean;
+  tier3CoinGranted?: boolean;
   completed: boolean;
   bonusGranted: boolean;
+}
+
+export interface DailyMissionStatusSummary {
+  reviewDone: boolean;
+  learningDone: boolean;
+  applicationDone: boolean;
+  completedCount: number;
+  dailyGoalComplete: boolean;
+  allThreeComplete: boolean;
+}
+
+export function getDailyMissionStatus(
+  mission: DailyMission | undefined,
+): DailyMissionStatusSummary {
+  const reviewDone = Boolean(
+    mission?.reviewMissionDone ||
+      mission?.reviewCompleted ||
+      (mission?.vocabularyCardsRevealed.length ?? 0) >= 5,
+  );
+  const learningDone = Boolean(
+    mission?.learningMissionDone ||
+      (mission?.completed && mission?.grammarSessionCompleted),
+  );
+  const applicationDone = Boolean(
+    mission?.applicationMissionDone ||
+      (mission?.completed &&
+        (mission?.gameGrammarCompleted || mission?.gameVocabularyCompleted)),
+  );
+  const completedCount =
+    Number(reviewDone) + Number(learningDone) + Number(applicationDone);
+  return {
+    reviewDone,
+    learningDone,
+    applicationDone,
+    completedCount,
+    dailyGoalComplete: Boolean(mission?.completed) || completedCount >= 2,
+    allThreeComplete: completedCount >= 3,
+  };
 }
 
 export interface AchievementState {
@@ -455,6 +499,12 @@ function newMission(date = localDate()): DailyMission {
     gameGrammarCompleted: false,
     gameVocabularyCompleted: false,
     gameValidChallengesResolved: 0,
+    reviewMissionDone: false,
+    learningMissionDone: false,
+    applicationMissionDone: false,
+    completedActivityKeys: [],
+    tier2CoinGranted: false,
+    tier3CoinGranted: false,
     completed: false,
     bonusGranted: false,
   };
@@ -532,6 +582,15 @@ function normalizeRecord(record: EngagementRecord, now = new Date()): Engagement
   state.dailyMission.gameGrammarCompleted ??= false;
   state.dailyMission.gameVocabularyCompleted ??= false;
   state.dailyMission.gameValidChallengesResolved ??= 0;
+  state.dailyMission.reviewMissionDone ??= Boolean(
+    state.dailyMission.reviewCompleted ||
+      state.dailyMission.vocabularyCardsRevealed.length >= 5,
+  );
+  state.dailyMission.learningMissionDone ??= false;
+  state.dailyMission.applicationMissionDone ??= false;
+  state.dailyMission.completedActivityKeys ??= [];
+  state.dailyMission.tier2CoinGranted ??= false;
+  state.dailyMission.tier3CoinGranted ??= false;
   if (state.league.weekKey !== weekKey) {
     state.weeklyXp = 0;
     state.league = { weekKey, simulatedParticipants: PARTICIPANTS };
@@ -630,24 +689,34 @@ function grantXp(
   state.weeklyActivity[date] = (state.weeklyActivity[date] ?? 0) + amount;
 }
 
+function recordMissionActivityKey(state: EngagementState, activityKey?: string) {
+  if (!activityKey) return;
+  state.dailyMission.completedActivityKeys ??= [];
+  if (!state.dailyMission.completedActivityKeys.includes(activityKey)) {
+    state.dailyMission.completedActivityKeys.push(activityKey);
+  }
+}
+
 function completeMissionIfReady(
   state: EngagementState,
   date: string,
   atMs = Date.now(),
+  rewards?: CoinReward[],
 ) {
   const mission = state.dailyMission;
-  const warmupDone =
-    mission.vocabularyCardsRevealed.length >= 5 ||
-    mission.gameVocabularyCompleted ||
-    Boolean(mission.reviewCompleted);
-  const tobeDone =
-    mission.grammarSessionCompleted || mission.gameGrammarCompleted;
-  const guidedDone =
-    mission.grammarAnswers >= 5 || mission.gameGrammarCompleted;
-  mission.completed = warmupDone && tobeDone && guidedDone;
+  const status = getDailyMissionStatus(mission);
+  mission.completed = status.completedCount >= 2;
   if (mission.completed && !mission.bonusGranted) {
     mission.bonusGranted = true;
     grantXp(state, 80, date, atMs);
+  }
+  if (mission.completed && !mission.tier2CoinGranted) {
+    mission.tier2CoinGranted = true;
+    rewards?.push({ eventId: `coin:mission:${date}:t2`, amount: 5 });
+  }
+  if (status.allThreeComplete && !mission.tier3CoinGranted) {
+    mission.tier3CoinGranted = true;
+    rewards?.push({ eventId: `coin:mission:${date}:t3`, amount: 3 });
   }
 }
 
@@ -972,13 +1041,27 @@ export async function recordGrammarSessionEngagement(
     const awardedXp = applyMonthlyXpDecay(20, yieldInfo.multiplier);
     grantXp(state, awardedXp, date, completedAt.getTime());
     incrementActivityCompletion(state, resolvedActivityKey, sp.monthKey);
+    recordMissionActivityKey(state, resolvedActivityKey);
     if (meta?.kind === "review") {
       state.dailyMission.reviewCompleted = true;
+      state.dailyMission.reviewMissionDone = true;
+    } else if (meta?.kind === "game") {
+      state.dailyMission.gameVocabularyCompleted = true;
+      if (percentage >= 70) {
+        state.dailyMission.applicationMissionDone = true;
+      }
     } else {
       state.dailyMission.grammarSessionCompleted = true;
+      if (meta?.mode === "word_scramble") {
+        if (percentage >= 70) {
+          state.dailyMission.applicationMissionDone = true;
+        }
+      } else if (percentage >= 70) {
+        state.dailyMission.learningMissionDone = true;
+      }
     }
     activeDayResult = recordActiveDay(state, date);
-    completeMissionIfReady(state, date, completedAt.getTime());
+    completeMissionIfReady(state, date, completedAt.getTime(), rewards);
     updateDerivedAchievements(state, completedAt.toISOString(), {
       sessions: 1,
       accuracy: percentage,
@@ -1001,8 +1084,11 @@ export async function recordGrammarSessionEngagement(
         };
       }
     } else if (meta?.kind === "game" && percentage >= 80) {
+      const coinEventId = resolvedActivityKey
+        ? `coin:daily-act:${date}:${resolvedActivityKey}`
+        : `coin:game80:${sessionId}`;
       pendingCoinReward = {
-        eventId: `coin:game80:${sessionId}`,
+        eventId: coinEventId,
         amount: 2,
       };
     }
@@ -1039,9 +1125,10 @@ export async function recordFlashcardReveal(
       state.dailyMission.vocabularyCardsRevealed.push(cardId);
     }
     if (state.dailyMission.vocabularyCardsRevealed.length >= 5) {
+      state.dailyMission.reviewMissionDone = true;
       activeDayResult = recordActiveDay(state, date);
     }
-    completeMissionIfReady(state, date, revealedAt.getTime());
+    completeMissionIfReady(state, date, revealedAt.getTime(), rewards);
     deltaXp = state.totalXp - beforeXp;
     grantActiveDayCoinsIfNew(activeDayResult, date, rewards);
   }, revealedAt);
@@ -1125,16 +1212,23 @@ export async function recordGameRoundEngagement(
     const awardedXp = applyMonthlyXpDecay(xpEarned, yieldInfo.multiplier);
     grantXp(state, awardedXp, date, completedAt.getTime());
     incrementActivityCompletion(state, activityKey, sp.monthKey);
+    recordMissionActivityKey(state, activityKey);
     state.dailyMission.gameValidChallengesResolved += totalChallenges;
     if (contentDomain === "grammar") state.dailyMission.gameGrammarCompleted = true;
     if (contentDomain === "vocabulary") state.dailyMission.gameVocabularyCompleted = true;
     if (totalChallenges >= 1) {
+      state.dailyMission.applicationMissionDone = true;
       activeDayResult = recordActiveDay(state, date);
     }
-    completeMissionIfReady(state, date, completedAt.getTime());
+    completeMissionIfReady(state, date, completedAt.getTime(), rewards);
     deltaXp = state.totalXp - beforeXp;
     grantActiveDayCoinsIfNew(activeDayResult, sessionDate, rewards);
-    if (totalChallenges >= 1) rewards.push({ eventId: `coin:memory:${sessionId}`, amount: 1 });
+    if (totalChallenges >= 1) {
+      const coinEventId = activityKey
+        ? `coin:daily-act:${date}:${activityKey}`
+        : `coin:memory:${sessionId}`;
+      rewards.push({ eventId: coinEventId, amount: 1 });
+    }
   }, completedAt);
   if (deltaXp > 0) {
     void enqueueLeaderboardSync(snapshot, { eventId, deltaXp });

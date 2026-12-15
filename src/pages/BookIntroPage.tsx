@@ -16,7 +16,10 @@ import {
   type LeagueStanding,
 } from "../services/progress/engagement";
 import { useEngagement } from "../services/progress/useEngagement";
-import { getCollectionMasteryRatio } from "../services/progress/spacedRepetition";
+import {
+  getCollectionMasterySummary,
+  type CollectionMasteryStatus,
+} from "../services/progress/spacedRepetition";
 import { useSpacedRepetition } from "../services/progress/useSpacedRepetition";
 import { getLeagueTierProgress } from "../services/progress/leagues";
 import { fetchGlobalWeeklyStandings } from "../services/firebase/leaderboardSync";
@@ -29,10 +32,27 @@ const BOOKS = [
   {
     id: "intro",
     label: LIVRO_INTRO.title,
+    bookSubtitle: "Livro Intro",
     active: true,
     route: "/livro/intro/vocabulario",
   },
 ] as const;
+
+const COMING_SOON_TRACKS = [
+  { id: "book-1", label: "Básico (A2)", bookSubtitle: "Livro 1" },
+  { id: "book-2", label: "Intermediário (B1)", bookSubtitle: "Livro 2" },
+  { id: "book-3", label: "Avançado (B2)", bookSubtitle: "Livro 3" },
+] as const;
+
+function masteryBadgeCopy(status: CollectionMasteryStatus, dueCount: number): string {
+  if (status === "mastered") return "Dominado";
+  if (status === "in_review") {
+    return dueCount > 0
+      ? `Em revisão · ${dueCount} para revisar`
+      : "Estudado · Em revisão";
+  }
+  return "Não iniciado";
+}
 
 type PickerTarget = {
   kind: "vocabulary";
@@ -227,7 +247,7 @@ export default function BookIntroPage({
             className="book-selector-wrap"
             ref={selectorRef}
             role="navigation"
-            aria-label="Seletor de livro"
+            aria-label="Seletor de trilha"
           >
             <button
               aria-expanded={bookMenuOpen}
@@ -246,7 +266,10 @@ export default function BookIntroPage({
                   src="/ui/home/icon-book.png"
                   width={26}
                 />
-                <span className="book-selector__label">{LIVRO_INTRO.title}</span>
+                <span className="book-selector__label-group">
+                  <span className="book-selector__label">{LIVRO_INTRO.title}</span>
+                  <span className="book-selector__sublabel">Livro Intro</span>
+                </span>
               </span>
               <span className="book-selector__chevron" aria-hidden="true">
                 <svg
@@ -282,25 +305,34 @@ export default function BookIntroPage({
                     role="option"
                     type="button"
                   >
-                    <span>{book.label}</span>
+                    <span className="book-selector-option__text">
+                      <span>{book.label}</span>
+                      <small>{book.bookSubtitle}</small>
+                    </span>
                     <span className="pill-tag pill-tag--blue">Ativo</span>
                   </button>
                 ))}
-                <button
-                  className="book-selector-option"
-                  disabled
-                  role="option"
-                  type="button"
-                >
-                  <span>Livro 1</span>
-                  <span className="pill-tag">Em breve</span>
-                </button>
+                {COMING_SOON_TRACKS.map((track) => (
+                  <button
+                    className="book-selector-option"
+                    disabled
+                    key={track.id}
+                    role="option"
+                    type="button"
+                  >
+                    <span className="book-selector-option__text">
+                      <span>{track.label}</span>
+                      <small>{track.bookSubtitle}</small>
+                    </span>
+                    <span className="pill-tag">Em breve</span>
+                  </button>
+                ))}
               </div>
             )}
           </div>
 
           <div
-            aria-label="Áreas do Livro Intro"
+            aria-label={`Áreas da trilha ${LIVRO_INTRO.title}`}
             className="su-segmented-tabs estudar-segmented-tabs"
             role="tablist"
           >
@@ -385,118 +417,186 @@ export default function BookIntroPage({
               </button>
             </section>
 
-            {section === "vocabulario" ? (
-              <div
-                aria-label="Conjuntos de vocabulário do Livro Intro"
-                className="category-grid"
-                role="region"
-              >
-                {LIVRO_INTRO.vocabularySets.map((set, idx) => {
-                  const tone = BADGE_TONES[idx % 4];
-                  const variant = set.items[0]?.svgVariant ?? "school";
-                  const studiedCount = set.items.filter((it) =>
-                    revealedSet.has(it.id),
-                  ).length;
-                  const dailyRatio =
-                    set.items.length > 0 ? studiedCount / set.items.length : 0;
-                  const srsRatio = getCollectionMasteryRatio(
-                    srsItemsById,
-                    set.items.map((it) => it.id),
-                  );
-                  const ratio = Math.max(srsRatio, dailyRatio);
+            {section === "vocabulario" ? (() => {
+              const vocabSummaries = LIVRO_INTRO.vocabularySets.map((set) => ({
+                set,
+                mastery: getCollectionMasterySummary(
+                  srsItemsById,
+                  set.items.map((it) => it.id),
+                  undefined,
+                  { kind: "vocabulary" },
+                ),
+              }));
+              const masteredSets = vocabSummaries.filter(
+                (entry) => entry.mastery.status === "mastered",
+              ).length;
+              const inReviewSets = vocabSummaries.filter(
+                (entry) => entry.mastery.status === "in_review",
+              ).length;
 
-                  return (
-                    <button
-                      className="category-card"
-                      key={set.id}
-                      onClick={() =>
-                        setPickerTarget({
-                          kind: "vocabulary",
-                          setId: set.id,
-                          title: set.title,
-                          subtitle: `${set.items.length} palavras · escolha como praticar`,
-                        })
-                      }
-                      type="button"
-                    >
-                      <div className="category-card__top">
-                        <div className={`category-badge category-badge--${tone}`}>
-                          <CategoryBadgeIcon size={36} variant={variant} />
-                        </div>
-                        <XpYieldBadge
-                          percent={bestYieldPercent([
-                            `vocab:${set.id}:flashcards`,
-                            `vocab:${set.id}:memory`,
-                            `vocab:${set.id}:quiz`,
-                          ])}
-                        />
-                      </div>
-                      <h3 className="category-card__title">{set.title}</h3>
-                      <p className="category-card__meta">
-                        {set.items.length} palavras
-                      </p>
-                      <div className="category-card__footer">
-                        <ProgressBar ratio={ratio} />
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <div
-                aria-label="Tópicos de gramática do Livro Intro"
-                className="category-grid"
-                role="region"
-              >
-                {LIVRO_INTRO.grammarTopics.map((topic, idx) => {
-                  const tone = BADGE_TONES[idx % 4];
-                  const exerciseIds = [
-                    ...topic.fill_in_gaps.map((item) => item.id),
-                    ...topic.multiple_choice.map((item) => item.id),
-                    ...topic.word_scramble.map((item) => item.id),
-                  ];
-                  const exerciseCount = exerciseIds.length;
-                  const masteryRatio = getCollectionMasteryRatio(
+              return (
+                <>
+                  <div
+                    className="track-mastery-bar"
+                    data-testid="track-mastery-summary"
+                  >
+                    <strong className="track-mastery-bar__title">
+                      {LIVRO_INTRO.title} · Vocabulário
+                    </strong>
+                    <span className="track-mastery-bar__counts tabular-nums">
+                      {masteredSets}/{LIVRO_INTRO.vocabularySets.length} conjuntos dominados · {inReviewSets} em revisão
+                    </span>
+                  </div>
+                  <div
+                    aria-label={`Conjuntos de vocabulário de ${LIVRO_INTRO.title}`}
+                    className="category-grid"
+                    role="region"
+                  >
+                    {vocabSummaries.map(({ set, mastery }, idx) => {
+                      const tone = BADGE_TONES[idx % 4];
+                      const variant = set.items[0]?.svgVariant ?? "school";
+                      const studiedCount = set.items.filter((it) =>
+                        revealedSet.has(it.id),
+                      ).length;
+                      const dailyRatio =
+                        set.items.length > 0 ? studiedCount / set.items.length : 0;
+                      const ratio = Math.max(mastery.ratio, dailyRatio);
+
+                      return (
+                        <button
+                          className="category-card"
+                          data-mastery-status={mastery.status}
+                          key={set.id}
+                          onClick={() =>
+                            setPickerTarget({
+                              kind: "vocabulary",
+                              setId: set.id,
+                              title: set.title,
+                              subtitle: `${set.items.length} palavras · escolha como praticar`,
+                            })
+                          }
+                          type="button"
+                        >
+                          <div className="category-card__top">
+                            <div className={`category-badge category-badge--${tone}`}>
+                              <CategoryBadgeIcon size={36} variant={variant} />
+                            </div>
+                            <XpYieldBadge
+                              percent={bestYieldPercent([
+                                `vocab:${set.id}:flashcards`,
+                                `vocab:${set.id}:memory`,
+                                `vocab:${set.id}:quiz`,
+                              ])}
+                            />
+                          </div>
+                          <h3 className="category-card__title">{set.title}</h3>
+                          <p className="category-card__meta">
+                            {set.items.length} palavras
+                          </p>
+                          <div className="category-card__footer category-card__footer--stacked">
+                            <span
+                              className={`mastery-pill mastery-pill--${mastery.status}`}
+                            >
+                              {masteryBadgeCopy(mastery.status, mastery.dueCount)}
+                            </span>
+                            <ProgressBar ratio={ratio} />
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              );
+            })() : (() => {
+              const grammarSummaries = LIVRO_INTRO.grammarTopics.map((topic) => {
+                const exerciseIds = [
+                  ...topic.fill_in_gaps.map((item) => item.id),
+                  ...topic.multiple_choice.map((item) => item.id),
+                  ...topic.word_scramble.map((item) => item.id),
+                ];
+                return {
+                  topic,
+                  exerciseCount: exerciseIds.length,
+                  mastery: getCollectionMasterySummary(
                     srsItemsById,
                     exerciseIds,
-                  );
+                    undefined,
+                    { kind: "grammar" },
+                  ),
+                };
+              });
+              const masteredTopics = grammarSummaries.filter(
+                (entry) => entry.mastery.status === "mastered",
+              ).length;
+              const inReviewTopics = grammarSummaries.filter(
+                (entry) => entry.mastery.status === "in_review",
+              ).length;
 
-                  return (
-                    <button
-                      className="category-card"
-                      key={topic.id}
-                      onClick={() =>
-                        navigate(`/livro/intro/gramatica/${topic.id}`)
-                      }
-                      type="button"
-                    >
-                      <div className="category-card__top">
-                        <div className={`category-badge category-badge--${tone}`}>
-                          <span className="category-badge__order">
-                            {String(topic.order).padStart(2, "0")}
-                          </span>
-                        </div>
-                        <XpYieldBadge
-                          percent={bestYieldPercent([
-                            `grammar:${topic.id}:fill_in_gaps`,
-                            `grammar:${topic.id}:multiple_choice`,
-                            `grammar:${topic.id}:word_scramble`,
-                          ])}
-                        />
-                      </div>
-                      <h3 className="category-card__title">{topic.title}</h3>
-                      <p className="category-card__meta">
-                        {exerciseCount} exercícios
-                      </p>
-                      <p className="category-card__summary">{topic.summary}</p>
-                      <div className="category-card__footer">
-                        <ProgressBar ratio={masteryRatio} />
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+              return (
+                <>
+                  <div
+                    className="track-mastery-bar"
+                    data-testid="track-mastery-summary"
+                  >
+                    <strong className="track-mastery-bar__title">
+                      {LIVRO_INTRO.title} · Gramática
+                    </strong>
+                    <span className="track-mastery-bar__counts tabular-nums">
+                      {masteredTopics}/{LIVRO_INTRO.grammarTopics.length} tópicos dominados · {inReviewTopics} em revisão
+                    </span>
+                  </div>
+                  <div
+                    aria-label={`Tópicos de gramática de ${LIVRO_INTRO.title}`}
+                    className="category-grid"
+                    role="region"
+                  >
+                    {grammarSummaries.map(({ topic, exerciseCount, mastery }, idx) => {
+                      const tone = BADGE_TONES[idx % 4];
+
+                      return (
+                        <button
+                          className="category-card"
+                          data-mastery-status={mastery.status}
+                          key={topic.id}
+                          onClick={() =>
+                            navigate(`/livro/intro/gramatica/${topic.id}`)
+                          }
+                          type="button"
+                        >
+                          <div className="category-card__top">
+                            <div className={`category-badge category-badge--${tone}`}>
+                              <span className="category-badge__order">
+                                {String(topic.order).padStart(2, "0")}
+                              </span>
+                            </div>
+                            <XpYieldBadge
+                              percent={bestYieldPercent([
+                                `grammar:${topic.id}:fill_in_gaps`,
+                                `grammar:${topic.id}:multiple_choice`,
+                                `grammar:${topic.id}:word_scramble`,
+                              ])}
+                            />
+                          </div>
+                          <h3 className="category-card__title">{topic.title}</h3>
+                          <p className="category-card__meta">
+                            {exerciseCount} exercícios
+                          </p>
+                          <p className="category-card__summary">{topic.summary}</p>
+                          <div className="category-card__footer category-card__footer--stacked">
+                            <span
+                              className={`mastery-pill mastery-pill--${mastery.status}`}
+                            >
+                              {masteryBadgeCopy(mastery.status, mastery.dueCount)}
+                            </span>
+                            <ProgressBar ratio={mastery.ratio} />
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              );
+            })()}
           </div>
 
           <EstudarLeaderboardRail snapshot={snapshot} />

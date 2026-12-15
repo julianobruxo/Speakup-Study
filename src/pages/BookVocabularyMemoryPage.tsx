@@ -249,7 +249,7 @@ export default function BookVocabularyMemoryPage() {
           <section className="empty-state">
             <h2 className="empty-state__title">Conjunto não encontrado</h2>
             <p className="empty-state__body">
-              Volte ao vocabulário do Livro Intro para escolher um conjunto.
+              Volte ao vocabulário da trilha Iniciante (A1) para escolher um conjunto.
             </p>
             <button
               className="btn-3d-primary"

@@ -74,7 +74,7 @@ export default function VocabularyPage() {
             </span>
             <span className="catalog-card__body">
               <strong className="catalog-card__title">
-                Livro Intro · Vocabulário
+                Iniciante (A1) · Vocabulário
               </strong>
               <span className="catalog-card__desc">
                 14 conjuntos com flashcards em áudio (en-US), Jogo da Memória e

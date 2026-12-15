@@ -1036,3 +1036,107 @@
   font-size: var(--text-sm);
   color: var(--text-secondary);
 }
+
+
+/* ---- Product Batch 1: CEFR Track Selector & Mastery Badges ---- */
+
+.book-selector-wrap {
+  width: min(290px, 100%);
+}
+
+.book-selector {
+  height: auto;
+  min-height: 52px;
+  padding: 6px 14px;
+}
+
+.book-selector__label-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  line-height: 1.15;
+}
+
+.book-selector__sublabel {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.book-selector-option__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.book-selector-option__text small {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.track-mastery-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  background: var(--surface-card);
+  border: 2px solid var(--border-ink);
+  border-radius: var(--radius-md);
+  font-family: var(--font-sans);
+}
+
+.track-mastery-bar__title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.track-mastery-bar__counts {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.category-card__footer--stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.mastery-pill {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-ink);
+  font-family: var(--font-sans);
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.mastery-pill--not_started {
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+}
+
+.mastery-pill--in_review {
+  background: #FEF3C7;
+  color: #78350F;
+}
+
+.mastery-pill--mastered {
+  background: #D1FAE5;
+  color: #065F46;
+}

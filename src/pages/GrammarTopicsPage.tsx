@@ -150,11 +150,11 @@ export default function GrammarTopicsPage() {
                     <AppIcon name="clock" size={20} />
                   </span>
                   <span className="catalog-card__body">
-                    <span className="catalog-card__eyebrow">Livro Intro</span>
+                    <span className="catalog-card__eyebrow">Iniciante (A1) · Livro Intro</span>
                     <strong className="catalog-card__title">Simple Past</strong>
                     <span className="catalog-card__desc">
-                      Explicação com exemplos em áudio e 3 formatos de prática no
-                      Livro Intro.
+                      Explicação com exemplos em áudio e 3 formatos de prática na trilha
+                      Iniciante (A1).
                     </span>
                   </span>
                   <span className="catalog-card__trailing">

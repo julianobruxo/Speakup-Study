@@ -100,6 +100,7 @@ export interface BookGrammarTopic {
 export interface BookDefinition {
   id: BookId;
   title: string;
+  bookSubtitle?: string;
   subtitle: string;
   grammarTopics: BookGrammarTopic[];
   vocabularySets: BookVocabularySet[];

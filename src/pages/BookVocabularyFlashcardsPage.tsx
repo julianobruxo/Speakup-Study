@@ -252,7 +252,7 @@ export default function BookVocabularyFlashcardsPage() {
             <p className="empty-state__body">
               {isSeasonal
                 ? "Volte ao início para explorar os conteúdos e especiais disponíveis."
-                : "Escolha outro conjunto de vocabulário do Livro Intro para praticar."}
+                : "Escolha outro conjunto de vocabulário da trilha Iniciante (A1) para praticar."}
             </p>
             <button
               className="btn-3d-primary"

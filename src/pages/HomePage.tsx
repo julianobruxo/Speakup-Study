@@ -12,6 +12,7 @@ import {
 import { fetchGlobalWeeklyStandings } from "../services/firebase/leaderboardSync";
 import {
   computeActiveDayCoinReward,
+  getDailyMissionStatus,
   getEngagementSnapshot,
   getLeagueStandings,
   getLevelSummary,
@@ -22,6 +23,7 @@ import {
   type DailyMission,
   type LeagueStanding,
 } from "../services/progress/engagement";
+import { computeNextBestActivity } from "../services/progress/nextBestActivity";
 import {
   getLeagueTierForWeeklyXp,
   type LeagueTierInfo,
@@ -79,7 +81,7 @@ export default function HomePage() {
   const [searchParams] = useSearchParams();
   const { snapshot, reload: reloadEngagement } = useEngagement();
   const { wallet, loading: walletLoading } = useAvatarWallet();
-  const { dueCount, reload: reloadReviews } = useSpacedRepetition();
+  const { itemsById: srsItemsById, dueItems, dueCount, reload: reloadReviews } = useSpacedRepetition();
   const [missionDate, setMissionDate] = useState(() => getSaoPauloDateParts().dateKey);
   const [refreshedMission, setRefreshedMission] = useState<DailyMission | null>(null);
   useEffect(() => {
@@ -123,9 +125,28 @@ export default function HomePage() {
   const [memoryPickerOpen, setMemoryPickerOpen] = useState(false);
 
   const seasonQuery = searchParams.get("season");
+  const nextBest = useMemo(
+    () => computeNextBestActivity({ srsItemsById, dueItems }),
+    [srsItemsById, dueItems],
+  );
   const heroSlides = useMemo(
-    () => resolveHeroSlides(new Date(), seasonQuery),
-    [seasonQuery],
+    () =>
+      resolveHeroSlides(new Date(), seasonQuery).map((slide) =>
+        slide.id === "initial-default"
+          ? {
+              ...slide,
+              theme: {
+                ...slide.theme,
+                badge: nextBest.badge,
+                headline: nextBest.headline,
+                subtitle: nextBest.subtitle,
+                ctaLabel: nextBest.ctaLabel,
+              },
+              ctaTo: nextBest.ctaTo,
+            }
+          : slide,
+      ),
+    [seasonQuery, nextBest],
   );
   const [slideIndex, setSlideIndex] = useState(0);
   const [carouselPaused, setCarouselPaused] = useState(false);
@@ -200,23 +221,28 @@ export default function HomePage() {
   const weeklyXp = snapshot?.state.weeklyXp ?? 0;
   const tier = getLeagueTierForWeeklyXp(weeklyXp);
 
-  // Daily mission real completion flags (aligned with engagement.ts)
-  const warmupDone =
-    (mission?.vocabularyCardsRevealed.length ?? 0) >= 5 ||
-    (mission?.gameVocabularyCompleted ?? false) ||
-    (mission?.reviewCompleted ?? false);
-  const tobeDone =
-    (mission?.grammarSessionCompleted ?? false) ||
-    (mission?.gameGrammarCompleted ?? false);
-  const guidedDone =
-    (mission?.grammarAnswers ?? 0) >= 5 ||
-    (mission?.gameGrammarCompleted ?? false);
+  // Daily mission real completion flags (2-of-3 choice model aligned with engagement.ts)
+  const missionStatus = getDailyMissionStatus(mission);
+  const reviewMissionDone = missionDate === currentMissionDate && missionStatus.reviewDone;
+  const learningMissionDone = missionDate === currentMissionDate && missionStatus.learningDone;
+  const applicationMissionDone = missionDate === currentMissionDate && missionStatus.applicationDone;
+  const completedMissionCount = missionDate === currentMissionDate ? missionStatus.completedCount : 0;
 
   const todayKey = getSaoPauloDateParts().dateKey;
   const todayActiveClaimed = Boolean(
     snapshot?.state.activeDates.includes(todayKey),
   );
+  const tier2Claimed = Boolean(
+    wallet?.processedCoinEvents?.[`coin:mission:${currentMissionDate}:t2`],
+  );
+  const tier3Claimed = Boolean(
+    wallet?.processedCoinEvents?.[`coin:mission:${currentMissionDate}:t3`],
+  );
   const nextActiveDayCoin = computeActiveDayCoinReward(weeklyGoal.activeDays + 1);
+  const learningTargetRoute =
+    nextBest.reason === "reinforce" || nextBest.reason === "next_topic"
+      ? nextBest.ctaTo
+      : "/livro/intro/gramatica";
 
   return (
     <AppShell
@@ -417,14 +443,20 @@ export default function HomePage() {
             <div className="home-mission-card__title-wrap">
               <h2 className="home-card-title">Missão de hoje</h2>
               <p className="home-card-subtitle">
-                {missionComplete ? "Missão concluída. Continue no seu ritmo!" : <>Conclua as atividades e ganhe <strong>moedas</strong>!</>}
+                {missionComplete
+                  ? completedMissionCount >= 3
+                    ? "3 de 3 concluídas! Bônus extra garantido."
+                    : "Missão concluída (2 de 3). Faça a 3ª para +3 moedas!"
+                  : tier2Claimed
+                    ? "Recompensa de hoje já garantida em outro aparelho."
+                    : <>Escolha <strong>2 de 3</strong> atividades e ganhe <strong>moedas</strong>!</>}
               </p>
             </div>
           </div>
 
           <div className="home-mission-list" role="list">
             <HomeMissionRow
-              done={warmupDone}
+              done={reviewMissionDone}
               icon={<HomePixelSprite height={42} src="/ui/home/icon-coffee.png" width={42} />}
               onClick={() =>
                 navigate(
@@ -434,28 +466,34 @@ export default function HomePage() {
               rewardText={todayActiveClaimed ? null : `+${nextActiveDayCoin}`}
               subtitle={
                 dueCount > 0
-                  ? `${dueCount} ${dueCount === 1 ? "item" : "itens"} para revisar no seu ritmo.`
-                  : "Revise o conteúdo no seu ritmo."
+                  ? `${dueCount} ${dueCount === 1 ? "item" : "itens"} para revisar hoje.`
+                  : "Revele 5 flashcards ou faça a revisão."
               }
-              title="Aquecimento"
+              title="Revisão"
             />
             <HomeMissionRow
-              done={tobeDone}
+              done={learningMissionDone}
               icon={<HomePixelSprite height={34} src="/ui/home/icon-book.png" width={46} />}
-              onClick={() => navigate("/gramatica/present_tobe")}
-              rewardText="+2"
-              subtitle="Aprenda e pratique o verbo to be."
-              title="Present: TO BE"
+              onClick={() => navigate(learningTargetRoute)}
+              rewardText={tier2Claimed ? null : "+5"}
+              subtitle="Conclua um tópico de gramática (70%+)."
+              title="Aprendizado"
             />
             <HomeMissionRow
-              done={guidedDone}
+              done={applicationMissionDone}
               icon={<HomePixelSprite height={34} src="/ui/home/icon-gamepad.png" width={46} />}
               onClick={() => navigate("/livro/intro/gramatica")}
-              rewardText="+2"
-              subtitle="Fixe o conteúdo com exercícios."
-              title="Prática guiada"
+              rewardText={tier3Claimed ? null : "+3"}
+              subtitle="Desembaralhar palavras, Quiz (70%+) ou Memória."
+              title="Aplicação"
             />
           </div>
+          {tier2Claimed && !missionComplete && (
+            <div className="home-mission-synced-note" role="status">
+              <AppIcon name="check" size={16} />{" "}
+              <span>Recompensa de hoje já garantida</span>
+            </div>
+          )}
           {missionComplete && (
             <div className="home-mission-complete">
               <p role="status"><AppIcon name="check" size={20} /> <strong>Tudo certo por hoje</strong></p>

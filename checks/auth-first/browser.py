@@ -806,6 +806,8 @@ async def main():
             await batch2_checks(browser, account, run_case, BASE, PROJECT)
             from batch3_checks import batch3_checks
             await batch3_checks(browser, account, run_case, BASE, allow_local)
+            from product_batch1_checks import product_batch1_checks
+            await product_batch1_checks(browser, account, run_case, BASE)
         finally:
             write_error = None
             try:

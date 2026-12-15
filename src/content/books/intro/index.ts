@@ -4,8 +4,9 @@ import { INTRO_VOCABULARY_SETS, getIntroVocabularySet } from "./vocabulary.ts";
 
 export const LIVRO_INTRO: BookDefinition = {
   id: "intro",
-  title: "Livro Intro",
-  subtitle: "Interchange Intro — gramática e vocabulário",
+  title: "Iniciante (A1)",
+  bookSubtitle: "Livro Intro · Interchange Intro",
+  subtitle: "Livro Intro · Interchange Intro — gramática e vocabulário",
   grammarTopics: INTRO_GRAMMAR_TOPICS,
   vocabularySets: INTRO_VOCABULARY_SETS,
 };

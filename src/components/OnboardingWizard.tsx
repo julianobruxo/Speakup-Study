@@ -307,7 +307,7 @@ export default function OnboardingWizard({
               />
             </span>
             <div>
-              <strong>Estudar · Livro Intro</strong>
+              <strong>Estudar · Iniciante (A1)</strong>
               <p>
                 Explore os 19 tópicos de Gramática e 14 conjuntos visuais de
                 Vocabulário com flashcards 3D, Memória e Quiz Rápido.

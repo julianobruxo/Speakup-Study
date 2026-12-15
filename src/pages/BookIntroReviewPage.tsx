@@ -529,7 +529,7 @@ export default function BookIntroReviewPage() {
                 ? nextDueText
                   ? `Você já acompanhou ${allTrackedCount} itens. Próxima revisão programada ${nextDueText}.`
                   : `Você já acompanhou ${allTrackedCount} itens e não tem pendências agora.`
-                : "Pratique qualquer tópico de Gramática ou conjunto de Vocabulário do Livro Intro para montar sua revisão inteligente."}
+                : "Pratique qualquer tópico de Gramática ou conjunto de Vocabulário da trilha Iniciante (A1) para montar sua revisão inteligente."}
             </p>
             <div className="activity-completion__actions">
               <button

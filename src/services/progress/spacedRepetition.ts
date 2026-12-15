@@ -271,6 +271,95 @@ export function getCollectionMasteryRatio(
   return Math.max(0, Math.min(1, score / itemIds.length));
 }
 
+export type CollectionMasteryStatus = "not_started" | "in_review" | "mastered";
+
+export interface CollectionMasterySummary {
+  status: CollectionMasteryStatus;
+  ratio: number;
+  totalCount: number;
+  attemptedCount: number;
+  masteredCount: number;
+  dueCount: number;
+  lapsedCount: number;
+  accuracy: number | null;
+}
+
+export interface CollectionMasteryOptions {
+  kind?: SrsItemKind;
+}
+
+/**
+ * Computes honest mastery (Domínio != Conclusão) from persisted SRS records.
+ * - `not_started`: no items attempted yet.
+ * - `mastered`: spaced recall proven (`box >= 2` on >= 10 grammar items or >= 60% / >= 6 vocab items),
+ *   accuracy >= 80%, and 0 overdue items (`dueCount === 0`).
+ * - `in_review`: attempted, or previously mastered with overdue items needing review.
+ */
+export function getCollectionMasterySummary(
+  itemsById: Readonly<Record<string, SrsItemRecord>>,
+  itemIds: readonly string[],
+  nowMs = Date.now(),
+  options?: CollectionMasteryOptions,
+): CollectionMasterySummary {
+  const totalCount = itemIds.length;
+  let attemptedCount = 0;
+  let masteredCount = 0;
+  let dueCount = 0;
+  let lapsedCount = 0;
+  let totalCorrect = 0;
+  let totalAttempts = 0;
+
+  for (const id of itemIds) {
+    const rec = itemsById[id];
+    if (!rec || rec.attempts === 0) continue;
+    attemptedCount += 1;
+    if (rec.box >= 2) masteredCount += 1;
+    if (rec.dueAt <= nowMs) dueCount += 1;
+    if (rec.box === 0 || !rec.lastResult) lapsedCount += 1;
+    totalCorrect += rec.correctCount;
+    totalAttempts += Math.max(rec.attempts, rec.correctCount + rec.wrongCount);
+  }
+
+  const ratio = getCollectionMasteryRatio(itemsById, itemIds);
+  const accuracy =
+    totalAttempts > 0 ? Math.round((totalCorrect / totalAttempts) * 100) : null;
+
+  if (attemptedCount === 0) {
+    return {
+      status: "not_started",
+      ratio,
+      totalCount,
+      attemptedCount,
+      masteredCount,
+      dueCount,
+      lapsedCount,
+      accuracy,
+    };
+  }
+
+  const requiredMastered =
+    options?.kind === "vocabulary"
+      ? Math.min(totalCount, Math.max(6, Math.ceil(totalCount * 0.6)))
+      : Math.min(totalCount, 10);
+
+  const isMastered =
+    totalCount > 0 &&
+    masteredCount >= requiredMastered &&
+    (accuracy ?? 0) >= 80 &&
+    dueCount === 0;
+
+  return {
+    status: isMastered ? "mastered" : "in_review",
+    ratio,
+    totalCount,
+    attemptedCount,
+    masteredCount,
+    dueCount,
+    lapsedCount,
+    accuracy,
+  };
+}
+
 function announceSrsUpdated(localMutation: boolean) {
   if (typeof window === "undefined") return;
   window.dispatchEvent(new CustomEvent(SRS_UPDATED_EVENT));

@@ -54,11 +54,11 @@ export default function PracticeLandingPage() {
             ? [
                 {
                   id: "livro-intro-grammar",
-                  title: "Livro Intro · Gramática",
-                  description: `${LIVRO_INTRO.grammarTopics.length} tópicos com explicação, áudio en-US e 3 modos de prática.`,
+                  title: "Iniciante (A1) · Gramática",
+                  description: `${LIVRO_INTRO.grammarTopics.length} tópicos com explicação, áudio en-US e 3 modos de prática (Livro Intro).`,
                   available: true,
                   action: () => navigate("/livro/intro/gramatica"),
-                  tag: "Livro Intro",
+                  tag: "Iniciante (A1)",
                 },
                 ...ACTIVE_GRAMMAR_TOPICS.map((topic) => ({
                   id: topic.id,
@@ -91,12 +91,12 @@ export default function PracticeLandingPage() {
             ? [
                 {
                   id: "livro-intro-vocab",
-                  title: "Livro Intro · Vocabulário",
+                  title: "Iniciante (A1) · Vocabulário",
                   description:
-                    "14 conjuntos com flashcards clássicos (EN-US -> PT-BR) e Jogo da Memória.",
+                    "14 conjuntos com flashcards clássicos (EN-US -> PT-BR) e Jogo da Memória (Livro Intro).",
                   available: true,
                   action: () => navigate("/livro/intro/vocabulario"),
-                  tag: "Livro Intro",
+                  tag: "Iniciante (A1)",
                 },
                 ...ACTIVE_VOCABULARY_CATEGORIES.filter(
                   (category) =>

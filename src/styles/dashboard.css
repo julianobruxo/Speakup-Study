@@ -9,6 +9,20 @@
 .dash-home .home-mission-complete [role="status"] { display: flex; align-items: center; gap: 8px; }
 .dash-home .home-mission-complete__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .dash-home .home-mission-complete__actions button { white-space: normal; }
+.dash-home .home-mission-synced-note {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 2px solid var(--border-ink);
+  border-radius: 10px;
+  background: #D1FAE5;
+  color: #065F46;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-sans);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
 .dash-profile .dash-profile-avatar-preview { display: flex; align-items: center; gap: 16px; padding: 12px; border-radius: 12px; background: var(--surface-card); }
 .dash-profile .dash-profile-avatar-preview > span { font-size: 14px; }
 .dash-profile .dash-profile-edit-dialog .dialog-panel { max-height: calc(100dvh - 24px); overflow-y: auto; }
